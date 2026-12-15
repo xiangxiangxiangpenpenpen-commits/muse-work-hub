@@ -1,0 +1,78 @@
+# agenthub 多智能体调度网关 · 云端全自动模式
+#
+# 工作原理：任何人（主要是 Muse）把任务 push 到 tasks/ 目录，GitHub 自动在云端
+# 运行网关 → 调用 AI 完成任务 → 结果与评审自动 commit + push 回本仓库。
+#
+# 前置条件（一次性配置，仓库 Settings → Secrets and variables → Actions）：
+#   DEEPSEEK_API_KEY   DeepSeek 平台申请
+#   OPENAI_API_KEY     OpenAI 平台申请（Codex 适配器 + 默认评审模型）
+#   可选：DEEPSEEK_BASE_URL / DEEPSEEK_MODEL / OPENAI_BASE_URL / OPENAI_MODEL
+#
+# 说明：
+# - 未配置密钥时任务仍会执行，但产出为"离线占位文本"，评审结论为 REVIEW。
+#   请先配好 Secrets 再投递正式任务。
+# - 结果回写的 commit message 带 [skip ci]，且本工作流只监听 tasks/ 与
+#   agent-hub/ 的变更，不会自我触发死循环。
+
+name: agenthub 自动调度
+
+on:
+  push:
+    paths:
+      - "tasks/**"
+      - "agent-hub/**"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: agenthub
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 配置 git 提交身份
+        run: |
+          git config user.name "agenthub-bot"
+          git config user.email "agenthub-bot@users.noreply.github.com"
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r agent-hub/requirements.txt || echo "无可安装依赖，跳过"
+
+      - name: 冒烟自检
+        working-directory: agent-hub
+        run: python -m agenthub.main --selftest
+
+      - name: 执行一轮调度
+        working-directory: agent-hub
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          DEEPSEEK_BASE_URL: ${{ secrets.DEEPSEEK_BASE_URL }}
+          DEEPSEEK_MODEL: ${{ secrets.DEEPSEEK_MODEL }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+          OPENAI_MODEL: ${{ secrets.OPENAI_MODEL }}
+          AUTO_PULL: "false" # checkout 已是最新，避免多余网络往返
+          AUTO_COMMIT: "true"
+          AUTO_PUSH: "true" # 用 GITHUB_TOKEN 把结果推回仓库
+        run: python -m agenthub.main --once
+
+      - name: 汇总
+        if: always()
+        run: echo "本轮调度结束。结果见 results/ 目录。"

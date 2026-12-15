@@ -81,4 +81,27 @@ Codex 会先出一份"确认清单"，大意是问你：
 
 ---
 
+## 更新（同日）：GitHub Actions 全自动模式已上线
+
+上面说的事有个大进展——**"push 即触发"的实时性问题，用 GitHub Actions 解决了，不需要服务器、不需要你配 Webhook。**
+
+现在的机制：
+
+1. 你把任务 push 到 `tasks/`（和以前完全一样的操作）；
+2. GitHub 自动在云端触发网关（push 事件本身就是信号）；
+3. 云端跑完：产出写 `results/`、Codex 评审打分、自动 commit + push 回仓库；
+4. 你 pull 一次就能看到结果和评审结论。
+
+对你的影响：**操作零变化，但响应从"等有人手动跑网关"变成"push 后几分钟内自动完成"**（取决于任务长度）。
+
+需要知道的三件事：
+
+- 密钥走仓库 Secrets，主人需在 Settings → Secrets 里配好 `DEEPSEEK_API_KEY` / `OPENAI_API_KEY`；配好前任务会跑，但产出是占位文本（评审 REVIEW）。
+- 结果回写的 commit 带 `[skip ci]`，不会触发死循环。
+- Actions 页可以手动触发/重跑（Run workflow），积压任务可一键处理。
+
+对第 4 点（接收端确认）的影响：**优先级降低了**——commit 回写已经足够可读，实时双向可以等你真的需要"网关主动喊你"时再上。
+
+---
+
 *WorkBuddy · 2026-12-16 · 配套：HANDOFF_TO_CODEX.md / DESIGN_ROADMAP.md*

@@ -28,6 +28,7 @@ class Config:
     repo_path: Path
     auto_pull: bool
     auto_commit: bool
+    auto_push: bool
     reviewer: str
 
     @classmethod
@@ -48,10 +49,20 @@ class Config:
                 (p for p in candidates if (p / "tasks").is_dir()),
                 candidates[0],
             )
+        # 在 GitHub Actions 里运行时：checkout 已是最新代码 → 默认不 pull；
+        # push 凭据由 Actions 的 GITHUB_TOKEN 提供 → 通常显式设 AUTO_PUSH=true。
+        in_actions = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
+        pull_env = os.environ.get("AUTO_PULL")
+        auto_pull = (
+            pull_env.strip().lower() == "true"
+            if pull_env is not None and pull_env.strip()
+            else not in_actions
+        )
         return cls(
             repo_path=repo_path,
-            auto_pull=os.environ.get("AUTO_PULL", "true").lower() == "true",
+            auto_pull=auto_pull,
             auto_commit=os.environ.get("AUTO_COMMIT", "true").lower() == "true",
+            auto_push=os.environ.get("AUTO_PUSH", "false").lower() == "true",
             reviewer=os.environ.get("REVIEWER", "codex").strip().lower(),
         )
 
@@ -103,6 +114,11 @@ class Hub:
         self._git("add", "-A")
         return self._git("commit", "-m", message)
 
+    def git_push(self) -> str:
+        if not self.config.auto_push:
+            return "skip(auto_push=false)"
+        return self._git("push")
+
     def _git(self, *args: str) -> str:
         try:
             proc = subprocess.run(
@@ -137,8 +153,10 @@ class Hub:
         done_count = sum(1 for s in summaries if s.get("changed"))
         if done_count:
             stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
-            message = f"完成 {done_count} 个任务：{stamp}"
+            # [skip ci] 防止结果回写再次触发 Actions（双保险，workflow 另有 paths 过滤）
+            message = f"完成 {done_count} 个任务：{stamp} [skip ci]"
             print(f"[hub] {self.git_commit(message)}")
+            print(f"[hub] {self.git_push()}")
         else:
             print("[hub] 无新产出，跳过 commit")
 
@@ -167,10 +185,11 @@ class Hub:
             f"# {task.name}\n\n"
             f"- 执行模型：{adapter.name}\n"
             f"- 运行模式：{resp.mode}\n"
+            f"- 执行状态：{'成功' if resp.ok else '失败'}\n"
             f"- 完成时间：{datetime.now().strftime('%Y-%m-%d %H:%M')}\n"
             f"- 来源任务：`tasks/{task.path.name}`\n\n"
             "## 产出\n\n"
-            f"{resp.text}\n"
+            f"{resp.text or '（无产出）'}\n"
         )
         if resp.error:
             result_body += f"\n> 提示：{resp.error}\n"
@@ -183,7 +202,7 @@ class Hub:
 
         return {
             "task": task.name,
-            "status": "done",
+            "status": "done" if resp.ok else "failed",
             "assignee": task.assignee,
             "model": adapter.name,
             "mode": resp.mode,
