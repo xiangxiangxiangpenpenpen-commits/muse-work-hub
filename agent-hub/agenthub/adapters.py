@@ -1,0 +1,159 @@
+"""AI 适配器层。
+
+每种 AI 被封装成统一接口：run(prompt) -> str。
+所有适配器走 OpenAI 兼容的 /chat/completions 接口，仅靠环境变量区分端点与模型，
+所以 DeepSeek / Codex / 任何兼容 OpenAI 的服务都能用同一套代码接入。
+
+设计原则：
+- 密钥只从 os.environ 读取，绝不写文件、绝不打日志。
+- 无密钥时适配器会降级为"离线回显"模式，保证流程可无网跑通（便于验证与开源演示）。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import urllib.error
+import urllib.request
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+
+
+@dataclass
+class AdapterResult:
+    """适配器执行结果。"""
+
+    text: str
+    ok: bool
+    mode: str  # "api" 真实调用 / "offline" 离线降级
+    error: str = ""
+
+
+class BaseAdapter(ABC):
+    """所有 AI 适配器的基类。"""
+
+    name = "base"
+
+    def __init__(self, api_key_env: str, base_url_env: str, model_env: str,
+                 default_base_url: str, default_model: str):
+        self.api_key = os.environ.get(api_key_env, "").strip()
+        self.base_url = os.environ.get(base_url_env, default_base_url).strip().rstrip("/")
+        self.model = os.environ.get(model_env, default_model).strip()
+        self.system_prompt = (
+            "你是一个协作工作流中的 AI 工人。请认真完成用户给出的任务，"
+            "直接输出结果本身，不要解释你是谁。"
+        )
+
+    @property
+    def available(self) -> bool:
+        return bool(self.api_key)
+
+    def run(self, prompt: str) -> AdapterResult:
+        if not self.available:
+            return AdapterResult(
+                text=self._offline_reply(prompt),
+                ok=True,
+                mode="offline",
+                error="未配置密钥，使用离线回显（非真实 AI 输出）",
+            )
+        try:
+            text = self._call_api(prompt)
+            return AdapterResult(text=text, ok=True, mode="api")
+        except Exception as exc:  # noqa: BLE001 - 网关需要兜住一切上游错误
+            return AdapterResult(text="", ok=False, mode="api", error=str(exc))
+
+    def _call_api(self, prompt: str) -> str:
+        """按 OpenAI chat completions 协议调用。"""
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": self.system_prompt},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": 0.7,
+        }
+        data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            url=f"{self.base_url}/chat/completions",
+            data=data,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.api_key}",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        return body["choices"][0]["message"]["content"]
+
+    def _offline_reply(self, prompt: str) -> str:
+        head = prompt.strip().splitlines()[0] if prompt.strip() else "(空任务)"
+        return (
+            f"[离线模拟输出 · {self.name}]\n"
+            f"未检测到 API 密钥，这是本地占位结果。\n"
+            f"任务摘要：{head[:80]}\n"
+            f"配置密钥后将自动切换为真实调用。"
+        )
+
+
+class DeepSeekAdapter(BaseAdapter):
+    """DeepSeek —— 兼容 OpenAI 接口。"""
+
+    name = "deepseek"
+
+    def __init__(self):
+        super().__init__(
+            api_key_env="DEEPSEEK_API_KEY",
+            base_url_env="DEEPSEEK_BASE_URL",
+            model_env="DEEPSEEK_MODEL",
+            default_base_url="https://api.deepseek.com/v1",
+            default_model="deepseek-chat",
+        )
+
+
+class CodexAdapter(BaseAdapter):
+    """Codex / OpenAI —— 兼容 OpenAI 接口。既可作为工人，也可作为评审模型。"""
+
+    name = "codex"
+
+    def __init__(self):
+        super().__init__(
+            api_key_env="OPENAI_API_KEY",
+            base_url_env="OPENAI_BASE_URL",
+            model_env="OPENAI_MODEL",
+            default_base_url="https://api.openai.com/v1",
+            default_model="gpt-4o",
+        )
+
+
+class AdapterRegistry:
+    """适配器注册表：按名字取适配器，便于扩展更多 AI。"""
+
+    def __init__(self):
+        self._adapters: dict[str, BaseAdapter] = {}
+
+    def register(self, adapter: BaseAdapter) -> None:
+        self._adapters[adapter.name] = adapter
+
+    def get(self, name: str) -> BaseAdapter | None:
+        name = name.strip().lower()
+        # 兼容常见别名
+        alias = {
+            "deepseek": "deepseek",
+            "deepseek-harness": "deepseek",
+            "codex": "codex",
+            "workbuddy": "codex",  # MVP：WorkBuddy 暂由 OpenAI 兼容端点代表
+        }
+        key = alias.get(name, name)
+        return self._adapters.get(key)
+
+    def names(self) -> list[str]:
+        return list(self._adapters.keys())
+
+
+def build_registry() -> AdapterRegistry:
+    """构建默认注册表。新增 AI 只需在这里 register 一个新适配器。"""
+    registry = AdapterRegistry()
+    registry.register(DeepSeekAdapter())
+    registry.register(CodexAdapter())
+    return registry
