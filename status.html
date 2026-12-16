@@ -1,222 +1,218 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Muse 中转站 · 状态看板</title>
-<style>
-:root{
-  --bg:#080e1a; --panel:rgba(18,28,46,.72); --line:rgba(110,168,255,.18);
-  --txt:#e7eefc; --dim:#93a4c1; --accent:#6ea8ff; --ice:#8fe3ff;
-  --ok:#4ade80; --warn:#fbbf24; --bad:#f87171;
-}
-*{box-sizing:border-box}
-body{
-  margin:0; padding:24px 16px 40px; color:var(--txt); background:var(--bg);
-  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-  background-image:
-    radial-gradient(900px 480px at 12% -8%, rgba(70,130,255,.22), transparent 60%),
-    radial-gradient(760px 420px at 92% 6%, rgba(90,220,255,.14), transparent 62%);
-  background-attachment:fixed; line-height:1.6; -webkit-font-smoothing:antialiased;
-}
-.wrap{max-width:1080px;margin:0 auto}
-h1{font-size:22px;margin:0 0 6px;letter-spacing:.5px}
-h1 span{color:var(--ice);font-weight:600}
-.sub{color:var(--dim);font-size:13px;margin:0 0 18px}
-.sub code{color:var(--ice);background:rgba(110,168,255,.1);padding:1px 6px;border-radius:5px;font-size:12px}
-.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:0 0 22px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;
-  backdrop-filter:blur(8px)}
-.card .k{color:var(--dim);font-size:12px;letter-spacing:.4px}
-.card .v{font-size:24px;font-weight:650;margin-top:4px}
-.card .v small{font-size:12px;color:var(--dim);font-weight:400;margin-left:4px}
-section{margin:0 0 26px}
-h2{font-size:14px;color:var(--ice);letter-spacing:1.2px;margin:0 0 10px;font-weight:600}
-h2::before{content:"// ";color:rgba(143,227,255,.45)}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
-thead th{text-align:left;color:var(--dim);font-weight:500;font-size:12px;padding:8px 10px;
-  border-bottom:1px solid var(--line);white-space:nowrap}
-tbody td{padding:10px;border-bottom:1px solid rgba(110,168,255,.09);vertical-align:top}
-tbody tr:last-child td{border-bottom:none}
-tbody tr:hover{background:rgba(110,168,255,.05)}
-a{color:var(--accent);text-decoration:none;word-break:break-all}
-a:hover{text-decoration:underline}
-.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;border:1px solid;white-space:nowrap}
-.done{color:var(--ok);border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.1)}
-.dispatched{color:var(--warn);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.1)}
-.doing{color:var(--accent);border-color:rgba(110,168,255,.4);background:rgba(110,168,255,.1)}
-.dropped{color:var(--dim);border-color:rgba(147,164,193,.35);background:rgba(147,164,193,.1)}
-.pass{color:var(--ok);font-weight:600}
-.fail{color:var(--bad);font-weight:600}
-.muted{color:var(--dim)}
-ul.list{list-style:none;padding:0;margin:0}
-ul.list li{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid rgba(110,168,255,.09);font-size:13.5px}
-ul.list li:last-child{border-bottom:none}
-ul.list .h{color:var(--ice);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;min-width:58px}
-ul.list .d{color:var(--dim);font-size:12px;min-width:76px}
-ul.list .m{flex:1}
-.queue{margin:0;padding-left:18px;font-size:13.5px}
-.queue li{margin:9px 0}
-.queue .meta{display:block;color:var(--dim);font-size:12px}
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Muse 中转站 · 状态看板</title><style>
+:root{--bg:#080e1a;--panel:rgba(18,28,46,.72);--line:rgba(110,168,255,.18);--txt:#e7eefc;
+--dim:#93a4c1;--accent:#6ea8ff;--ice:#8fe3ff;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:24px 16px 40px;color:var(--txt);background:var(--bg);line-height:1.6;
+font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+background-image:radial-gradient(900px 480px at 12% -8%,rgba(70,130,255,.22),transparent 60%),
+radial-gradient(760px 420px at 92% 6%,rgba(90,220,255,.14),transparent 62%);background-attachment:fixed}
+.wrap{max-width:1180px;margin:0 auto}h1{font-size:22px;margin:0 0 6px;letter-spacing:.5px}
+h1 span{color:var(--ice);font-weight:600}.sub{color:var(--dim);font-size:13px;margin:0 0 12px}
+code{color:var(--ice);background:rgba(110,168,255,.1);padding:1px 5px;border-radius:4px;font-size:12px}
+.stale{margin:12px 0 18px;padding:10px 14px;border:1px solid rgba(248,113,113,.55);border-radius:10px;
+color:var(--bad);background:rgba(248,113,113,.1);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:18px 0 22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;backdrop-filter:blur(8px)}
+.card .k{color:var(--dim);font-size:12px}.card .v{font-size:24px;font-weight:650;margin-top:4px}
+.card .v small{font-size:12px;color:var(--dim);font-weight:400;margin-left:4px}section{margin:0 0 26px}
+h2{font-size:14px;color:var(--ice);letter-spacing:1.2px;margin:0 0 10px}h2::before{content:"// ";opacity:.5}
+table{width:100%;border-collapse:collapse;font-size:13px}thead th{text-align:left;color:var(--dim);
+font-weight:500;font-size:12px;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody td{padding:10px 8px;border-bottom:1px solid rgba(110,168,255,.09);vertical-align:top}
+a{color:var(--accent);text-decoration:none;word-break:break-all}.tag{display:inline-block;padding:1px 8px;
+border-radius:999px;font-size:11.5px;border:1px solid;white-space:nowrap}.done{color:var(--ok);border-color:#4ade8066;background:#4ade801a}
+.dispatched,.structure{color:var(--warn);border-color:#fbbf2466;background:#fbbf241a}.doing,.pending_review{color:var(--accent);border-color:#6ea8ff66;background:#6ea8ff1a}
+.dropped,.void{color:var(--dim);border-color:#93a4c159;background:#93a4c11a}.review,.fail{color:var(--bad);border-color:#f8717166;background:#f871711a}
+.pass{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}.muted{color:var(--dim)}
+.reason{display:block;color:var(--dim);font-size:11px;margin-top:3px;white-space:normal}.queue{margin:0;padding-left:18px;font-size:13.5px}
+.queue li{margin:9px 0}.queue .meta{display:block;color:var(--dim);font-size:12px}.list{list-style:none;padding:0;margin:0}
+.list li{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid rgba(110,168,255,.09);font-size:13px}
+.list .h{color:var(--ice);font-family:monospace;min-width:58px}.list .d{color:var(--dim);font-size:12px;min-width:76px}.list .m{flex:1}
 footer{color:var(--dim);font-size:12px;border-top:1px solid var(--line);padding-top:14px;margin-top:8px}
-footer code{color:var(--ice);background:rgba(110,168,255,.1);padding:1px 5px;border-radius:4px}
-@media(max-width:760px){
-  body{padding:18px 12px 32px}
-  .grid{grid-template-columns:repeat(2,1fr)}
-  .card .v{font-size:20px}
-  thead{display:none}
-  tbody td{display:block;border:none;padding:2px 0}
-  tbody tr{display:block;border-bottom:1px solid rgba(110,168,255,.12);padding:10px 0}
-  tbody td::before{content:attr(data-label);display:block;color:var(--dim);
-    font-size:11px;letter-spacing:.5px;margin:0 0 1px}
-  tbody tr:last-child{border-bottom:none}
-  ul.list li{flex-wrap:wrap;gap:6px}
-  ul.list .m{flex:1 1 100%}
-}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <h1>Muse 中转站 · <span>状态看板</span></h1>
-  <p class="sub">生成于 2026-12-16 23:36 · 分支 <code>main</code> · HEAD <code>9253ced</code> 新增工作流：状态看板自动刷新（只回写 status.html，云端实测）</p>
-
-  <div class="grid">
-    <div class="card"><div class="k">任务总数</div><div class="v">15</div></div>
-    <div class="card"><div class="k">已完成</div><div class="v">13<small>/ 15</small></div></div>
-    <div class="card"><div class="k">待回写</div><div class="v">2</div></div>
-    <div class="card"><div class="k">评审平均分</div><div class="v">34.7<small>PASS 13</small></div></div>
-    <div class="card"><div class="k">网关自检</div><div class="v">25/25<small>项</small></div></div>
-  </div>
-
-  <section>
-    <h2>任务状态</h2>
-    <table>
-      <thead><tr><th>任务</th><th>指派</th><th>状态</th><th>评审</th><th>文件</th></tr></thead>
-      <tbody>
-      <tr>
-        <td data-label="任务"><div>写一首古诗</div><a href="tasks/2026-12-15-workbuddy-gushi.md" class="muted" style="font-size:12px">tasks/2026-12-15-workbuddy-gushi.md</a></td>
-        <td data-label="指派">WorkBuddy</td>
-        <td data-label="状态"><span class="tag done">已完成</span></td>
-        <td data-label="评审"><span class="pass">PASS</span> <span class="muted">35/40</span></td>
-        <td data-label="文件"><a href="results/2026-12-15-gushi.md">结果</a> · <a href="results/2026-12-15-gushi.review.md">评审</a></td>
-      </tr>
-      <tr>
-        <td data-label="任务"><div>Codex 深化 agenthub 六个设计切入点</div><a href="tasks/2026-12-16-codex-design.md" class="muted" style="font-size:12px">tasks/2026-12-16-codex-design.md</a></td>
-        <td data-label="指派">WorkBuddy</td>
-        <td data-label="状态"><span class="tag done">已完成</span></td>
-        <td data-label="评审"><span class="pass">PASS</span> <span class="muted">36/40</span></td>
-        <td data-label="文件"><a href="results/2026-12-16-codex-design.result.md">结果</a> · <a href="results/2026-12-16-codex-design.review.md">评审</a></td>
-      </tr>
-      <tr>
-        <td data-label="任务"><div>写平台使用与运维手册（直接能用的说明书）</div><a href="tasks/2026-12-16-doubao-platform-guide.md" class="muted" style="font-size:12px">tasks/2026-12-16-doubao-platform-guide.md</a></td>
-        <td data-label="指派">豆包</td>
-        <td data-label="状态"><span class="tag done">已完成</span></td>
-        <td data-label="评审"><span class="pass">PASS</span> <span class="muted">35/40</span></td>
-        <td data-label="文件"><a href="results/2026-12-16-doubao-platform-guide.result.md">结果</a> · <a href="results/2026-12-16-doubao-platform-guide.review.md">评审</a></td>
-      </tr>
-      <tr>
-        <td data-label="任务"><div>状态看板自动刷新（Actions 工作流）</div><a href="tasks/2026-12-16-doubao-status-auto-refresh.md" class="muted" style="font-size:12px">tasks/2026-12-16-doubao-status-auto-refresh.md</a></td>
-        <td data-label="指派">豆包</td>
-        <td data-label="状态"><span class="tag done">已完成</span></td>
-        <td data-label="评审"><span class="pass">PASS</span> <span class="muted">31/40</span></td>
-        <td data-label="文件"><a href="results/2026-12-16-doubao-status-auto-refresh.result.md">结果</a> · <a href="results/2026-12-16-doubao-status-auto-refresh.review.md">评审</a></td>
-      </tr>
-      <tr>
-        <td data-label="任务"><div>做状态看板（项目一览页）</div><a href="tasks/2026-12-16-doubao-status-board.md" class="muted" style="font-size:12px">tasks/2026-12-16-doubao-status-board.md</a></td>
-        <td data-label="指派">豆包</td>
-        <td data-label="状态"><span class="tag done">已完成</span></td>
-        <td data-label="评审"><span class="pass">PASS</span> <span class="muted">35/40</span></td>
-        <td data-label="文件"><a href="results/2026-12-16-doubao-status-board.result.md">结果</a> · <a href="results/2026-12-16-doubao-status-board.review.md">评审</a></td>
-      </tr>
-      <tr>
-        <td data-label="任务"><div>重新推送状态看板自动刷新工作流</div><a href="tasks/2026-12-16-doubao-workflow-retry.md" class="muted" style="font-size:12px">tasks/2026-12-16-doubao-workflow-retry.md</a></td>
-        <td data-label="指派">豆包</td>
-        <td data-label="状态"><span class="tag dispatched">已派发</span></td>
-        <td data-label="评审"><span class="muted">待评审</span></td>
-        <td data-label="文件"><span class="muted">—</span> · <span class="muted">—</span></td>
-      </tr>
-      <tr>
-        <td data-label="任务"><div>实现成本看板（05，用量计数 + 阈值提醒）</div><a href="tasks/2026-12-16-workbuddy-cost-dashboard.md" class="muted" style="font-size:12px">tasks/2026-12-16-workbuddy-cost-dashboard.md</a></td>
-        <td data-label="指派">WorkBuddy</td>
-        <td data-label="状态"><span class="tag done">已完成</span></td>
-        <td data-label="评审"><span class="pass">PASS</span> <span class="muted">35/40</span></td>
-        <td data-label="文件"><a href="results/2026-12-16-workbuddy-cost-dashboard.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-cost-dashboard.review.md">评审</a></td>
-      </tr>
-      <tr>
-        <td data-label="任务"><div>实现 DAG 编排（02）</div><a href="tasks/2026-12-16-workbuddy-dag.md" class="muted" style="font-size:12px">tasks/2026-12-16-workbuddy-dag.md</a></td>
-        <td data-label="指派">WorkBuddy</td>
-        <td data-label="状态"><span class="tag done">已完成</span></td>
-        <td data-label="评审"><span class="pass">PASS</span> <span class="muted">35/40</span></td>
-        <td data-label="文件"><a href="results/2026-12-16-workbuddy-dag.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-dag.review.md">评审</a></td>
-      </tr>
-      <tr>
-        <td data-label="任务"><div>实现 02/03 的前置代码改动——失败处理 + 默认评审改豆包</div><a href="tasks/2026-12-16-workbuddy-failure-handling.md" class="muted" style="font-size:12px">tasks/2026-12-16-workbuddy-failure-handling.md</a></td>
-        <td data-label="指派">WorkBuddy</td>
-        <td data-label="状态"><span class="tag done">已完成</span></td>
-        <td data-label="评审"><span class="pass">PASS</span> <span class="muted">35/40</span></td>
-        <td data-label="文件"><a href="results/2026-12-16-workbuddy-failure-handling.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-failure-handling.review.md">评审</a></td>
-      </tr>
-      <tr>
-        <td data-label="任务"><div>实现文件队列（01，常驻模式用）</div><a href="tasks/2026-12-16-workbuddy-file-queue.md" class="muted" style="font-size:12px">tasks/2026-12-16-workbuddy-file-queue.md</a></td>
-        <td data-label="指派">WorkBuddy</td>
-        <td data-label="状态"><span class="tag done">已完成</span></td>
-        <td data-label="评审"><span class="pass">PASS</span> <span class="muted">35/40</span></td>
-        <td data-label="文件"><a href="results/2026-12-16-workbuddy-file-queue.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-file-queue.review.md">评审</a></td>
-      </tr>
-      <tr>
-        <td data-label="任务"><div>修正六份设计文档（Muse 独立抽查 29/40 的扣分项）</div><a href="tasks/2026-12-16-workbuddy-fix-design-docs.md" class="muted" style="font-size:12px">tasks/2026-12-16-workbuddy-fix-design-docs.md</a></td>
-        <td data-label="指派">WorkBuddy</td>
-        <td data-label="状态"><span class="tag done">已完成</span></td>
-        <td data-label="评审"><span class="pass">PASS</span> <span class="muted">34/40</span></td>
-        <td data-label="文件"><a href="results/2026-12-16-workbuddy-fix-design-docs.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-fix-design-docs.review.md">评审</a></td>
-      </tr>
-      <tr>
-        <td data-label="任务"><div>实现幂等 SQLite（03）</div><a href="tasks/2026-12-16-workbuddy-idempotency.md" class="muted" style="font-size:12px">tasks/2026-12-16-workbuddy-idempotency.md</a></td>
-        <td data-label="指派">WorkBuddy</td>
-        <td data-label="状态"><span class="tag done">已完成</span></td>
-        <td data-label="评审"><span class="pass">PASS</span> <span class="muted">34/40</span></td>
-        <td data-label="文件"><a href="results/2026-12-16-workbuddy-idempotency.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-idempotency.review.md">评审</a></td>
-      </tr>
-      <tr>
-        <td data-label="任务"><div>实现常驻运行器（网关一直跑着）</div><a href="tasks/2026-12-16-workbuddy-resident-runner.md" class="muted" style="font-size:12px">tasks/2026-12-16-workbuddy-resident-runner.md</a></td>
-        <td data-label="指派">WorkBuddy</td>
-        <td data-label="状态"><span class="tag dispatched">已派发</span></td>
-        <td data-label="评审"><span class="muted">待评审</span></td>
-        <td data-label="文件"><span class="muted">—</span> · <span class="muted">—</span></td>
-      </tr>
-      <tr>
-        <td data-label="任务"><div>实现安全审计（06）</div><a href="tasks/2026-12-16-workbuddy-security-audit.md" class="muted" style="font-size:12px">tasks/2026-12-16-workbuddy-security-audit.md</a></td>
-        <td data-label="指派">WorkBuddy</td>
-        <td data-label="状态"><span class="tag done">已完成</span></td>
-        <td data-label="评审"><span class="pass">PASS</span> <span class="muted">36/40</span></td>
-        <td data-label="文件"><a href="results/2026-12-16-workbuddy-security-audit.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-security-audit.review.md">评审</a></td>
-      </tr>
-      <tr>
-        <td data-label="任务"><div>实现 v0.2 增强 — 04 号文档的三个 Muse 接收端增强项</div><a href="tasks/2026-12-16-workbuddy-v02-enhance.md" class="muted" style="font-size:12px">tasks/2026-12-16-workbuddy-v02-enhance.md</a></td>
-        <td data-label="指派">WorkBuddy</td>
-        <td data-label="状态"><span class="tag done">已完成</span></td>
-        <td data-label="评审"><span class="pass">PASS</span> <span class="muted">35/40</span></td>
-        <td data-label="文件"><a href="results/2026-12-16-workbuddy-v02-enhance.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-v02-enhance.review.md">评审</a></td>
-      </tr>
-      </tbody>
-    </table>
-  </section>
-
-  <section>
-    <h2>待办队列</h2>
-    <ul class="queue" style="list-style:none;padding:0"><li><span class="tag doing">进行中</span> 重新推送状态看板自动刷新工作流<span class="meta">豆包 · 已派发待回写</span></li><li><span class="tag doing">进行中</span> 实现常驻运行器（网关一直跑着）<span class="meta">WorkBuddy · 已派发待回写</span></li><li><span class="tag dropped">已取消</span> N5 豆包真实 API 联调<span class="meta">已取消：豆包现为桌面端工人直连仓库，不走 API 网关</span></li></ul>
-  </section>
-
-  <section>
-    <h2>最近提交</h2>
-    <ul class="list"><li><span class="h">9253ced</span><span class="d">12-16 23:24</span><span class="m">新增工作流：状态看板自动刷新（只回写 status.html，云端实测）</span></li><li><span class="h">3abc3b4</span><span class="d">12-16 23:24</span><span class="m">结果：看板工作流重推因凭证认证失败停止 [skip ci]</span></li><li><span class="h">0adc12c</span><span class="d">12-16 22:27</span><span class="m">新任务：豆包重新推送状态看板工作流 [skip ci]</span></li><li><span class="h">5e82aa5</span><span class="d">12-16 21:58</span><span class="m">新任务：WorkBuddy 做常驻运行器 + 豆包写平台手册 [skip ci]</span></li><li><span class="h">bab16b6</span><span class="d">12-16 21:57</span><span class="m">新任务：WorkBuddy 做常驻运行器 + 豆包写平台手册 [skip ci]</span></li><li><span class="h">4dc70a8</span><span class="d">12-16 21:49</span><span class="m">建议：豆包提交下一轮任务候选（仓库体检/评审看板/离线演练）[skip ci]</span></li><li><span class="h">1be8da1</span><span class="d">12-16 21:26</span><span class="m">完成任务：平台使用与运维手册 docs/PLATFORM_GUIDE.md（豆包本体），自评 PASS 35/40 [skip ci]</span></li><li><span class="h">c5cac74</span><span class="d">12-16 21:20</span><span class="m">新任务：WorkBuddy 做常驻运行器 + 豆包写平台手册 [skip ci]</span></li></ul>
-  </section>
-
-  <footer>
-    数据口径：任务来自 <code>tasks/</code>，完成状态按结果文件 <code>&lt;任务&gt;.result.md</code> 是否存在判定，
-    评审分取自 <code>*.review.md</code> 首行 VERDICT；自检项数静态统计 main.py 的 [n/N] 标记。
-    重新生成：<code>python3 tools/status_board.py</code>（只读仓库，覆盖本页）。
-  </footer>
-</div>
-</body>
-</html>
+@media(max-width:760px){body{padding:18px 12px 32px}.grid{grid-template-columns:repeat(2,1fr)}.card .v{font-size:20px}
+thead{display:none}tbody td{display:block;border:none;padding:2px 0}tbody tr{display:block;border-bottom:1px solid var(--line);padding:10px 0}
+tbody td::before{content:attr(data-label);display:block;color:var(--dim);font-size:11px}.list li{flex-wrap:wrap;gap:6px}.list .m{flex:1 1 100%}}
+</style></head>
+<body><div class="wrap"><h1>Muse 中转站 · <span>状态看板</span></h1>
+<p class="sub">生成于 <time id="generated-at" datetime="2026-12-17T00:37:44+08:00">2026-12-17 00:37:44 +0800</time> · <span id="snapshot-age">距今 0 分钟</span> · 分支 <code>main</code> · HEAD <code>fee90ab</code> 认领任务：评审闸门与看板时效（doubao）[skip ci]</p>
+<div id="stale-warning" class="stale" hidden>快照已过期，请运行 <code>python tools/status_board.py</code></div>
+<div class="grid"><div class="card"><div class="k">任务总数</div><div class="v">27</div></div>
+<div class="card"><div class="k">独立评审完成</div><div class="v">1<small>独立均分 35.0</small></div></div>
+<div class="card"><div class="k">待独立评审</div><div class="v">19</div></div>
+<div class="card"><div class="k">待回写 / 回炉</div><div class="v">6</div></div>
+<div class="card"><div class="k">网关自检</div><div class="v">34/34<small>静态标记</small></div></div></div>
+<section><h2>任务状态</h2><table><thead><tr><th>任务</th><th>指派</th><th>状态</th><th>自评</th><th>独立评审</th><th>文件</th></tr></thead>
+<tbody><tr>
+<td data-label="任务"><div>写一首古诗</div><a href="tasks/2026-12-15-workbuddy-gushi.md" class="muted">tasks/2026-12-15-workbuddy-gushi.md</a></td>
+<td data-label="指派">WorkBuddy</td>
+<td data-label="状态"><span class="tag done">已完成</span></td>
+<td data-label="自评"><span class="muted">—</span></td>
+<td data-label="独立评审"><span class="pass">PASS</span> <span class="muted">35/40</span> <span class="muted">Muse</span></td>
+<td data-label="文件"><a href="results/2026-12-15-gushi.md">结果</a> · <a href="results/2026-12-15-gushi.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>Codex 深化 agenthub 六个设计切入点</div><a href="tasks/2026-12-16-codex-design.md" class="muted">tasks/2026-12-16-codex-design.md</a></td>
+<td data-label="指派">WorkBuddy</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">36/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-codex-design.result.md">结果</a> · <a href="results/2026-12-16-codex-design.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>平台手册时效性更新</div><a href="tasks/2026-12-16-doubao-guide-freshness.md" class="muted">tasks/2026-12-16-doubao-guide-freshness.md</a></td>
+<td data-label="指派">豆包</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">35/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-doubao-guide-freshness.result.md">结果</a> · <a href="results/2026-12-16-doubao-guide-freshness.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>把 results/INDEX.md 补全到最新</div><a href="tasks/2026-12-16-doubao-index-refresh.md" class="muted">tasks/2026-12-16-doubao-index-refresh.md</a></td>
+<td data-label="指派">豆包</td>
+<td data-label="状态"><span class="tag structure">待补 VERDICT</span><span class="reason">评审文件缺 VERDICT 行</span></td>
+<td data-label="自评"><span class="muted">—</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-doubao-index-refresh.result.md">结果</a> · <span class="muted">—</span></td></tr><tr>
+<td data-label="任务"><div>写平台使用与运维手册（直接能用的说明书）</div><a href="tasks/2026-12-16-doubao-platform-guide.md" class="muted">tasks/2026-12-16-doubao-platform-guide.md</a></td>
+<td data-label="指派">豆包</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">35/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-doubao-platform-guide.result.md">结果</a> · <a href="results/2026-12-16-doubao-platform-guide.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>给平台手册配一张一页纸速览</div><a href="tasks/2026-12-16-doubao-platform-quickref.md" class="muted">tasks/2026-12-16-doubao-platform-quickref.md</a></td>
+<td data-label="指派">豆包</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">35/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-doubao-platform-quickref.result.md">结果</a> · <a href="results/2026-12-16-doubao-platform-quickref.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>状态看板自动刷新（Actions 工作流）</div><a href="tasks/2026-12-16-doubao-status-auto-refresh.md" class="muted">tasks/2026-12-16-doubao-status-auto-refresh.md</a></td>
+<td data-label="指派">豆包</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">31/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-doubao-status-auto-refresh.result.md">结果</a> · <a href="results/2026-12-16-doubao-status-auto-refresh.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>做状态看板（项目一览页）</div><a href="tasks/2026-12-16-doubao-status-board.md" class="muted">tasks/2026-12-16-doubao-status-board.md</a></td>
+<td data-label="指派">豆包</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">35/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-doubao-status-board.result.md">结果</a> · <a href="results/2026-12-16-doubao-status-board.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>核查并修复 6 处 v0.2 网关遗留问题</div><a href="tasks/2026-12-16-doubao-v02-fixes-audit.md" class="muted">tasks/2026-12-16-doubao-v02-fixes-audit.md</a></td>
+<td data-label="指派">豆包</td>
+<td data-label="状态"><span class="tag void">占位作废、未完成</span><span class="reason">保留防重消费标记</span></td>
+<td data-label="自评"><span class="muted">—</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-doubao-v02-fixes-audit.result.md">结果</a> · <a href="results/2026-12-16-doubao-v02-fixes-audit.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>重新推送状态看板自动刷新工作流</div><a href="tasks/2026-12-16-doubao-workflow-retry.md" class="muted">tasks/2026-12-16-doubao-workflow-retry.md</a></td>
+<td data-label="指派">豆包</td>
+<td data-label="状态"><span class="tag structure">待补 VERDICT</span><span class="reason">评审文件缺 VERDICT 行</span></td>
+<td data-label="自评"><span class="muted">—</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-doubao-status-auto-refresh-retry.result.md">结果</a> · <span class="muted">—</span></td></tr><tr>
+<td data-label="任务"><div>实现成本看板（05，用量计数 + 阈值提醒）</div><a href="tasks/2026-12-16-workbuddy-cost-dashboard.md" class="muted">tasks/2026-12-16-workbuddy-cost-dashboard.md</a></td>
+<td data-label="指派">WorkBuddy</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">35/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-workbuddy-cost-dashboard.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-cost-dashboard.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>实现 DAG 编排（02）</div><a href="tasks/2026-12-16-workbuddy-dag.md" class="muted">tasks/2026-12-16-workbuddy-dag.md</a></td>
+<td data-label="指派">WorkBuddy</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">35/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-workbuddy-dag.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-dag.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>实现 02/03 的前置代码改动——失败处理 + 默认评审改豆包</div><a href="tasks/2026-12-16-workbuddy-failure-handling.md" class="muted">tasks/2026-12-16-workbuddy-failure-handling.md</a></td>
+<td data-label="指派">WorkBuddy</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">35/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-workbuddy-failure-handling.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-failure-handling.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>实现文件队列（01，常驻模式用）</div><a href="tasks/2026-12-16-workbuddy-file-queue.md" class="muted">tasks/2026-12-16-workbuddy-file-queue.md</a></td>
+<td data-label="指派">WorkBuddy</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">35/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-workbuddy-file-queue.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-file-queue.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>修正六份设计文档（Muse 独立抽查 29/40 的扣分项）</div><a href="tasks/2026-12-16-workbuddy-fix-design-docs.md" class="muted">tasks/2026-12-16-workbuddy-fix-design-docs.md</a></td>
+<td data-label="指派">WorkBuddy</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">34/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-workbuddy-fix-design-docs.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-fix-design-docs.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>实现幂等 SQLite（03）</div><a href="tasks/2026-12-16-workbuddy-idempotency.md" class="muted">tasks/2026-12-16-workbuddy-idempotency.md</a></td>
+<td data-label="指派">WorkBuddy</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">34/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-workbuddy-idempotency.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-idempotency.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>实现常驻运行器（网关一直跑着）</div><a href="tasks/2026-12-16-workbuddy-resident-runner.md" class="muted">tasks/2026-12-16-workbuddy-resident-runner.md</a></td>
+<td data-label="指派">WorkBuddy</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">35/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-workbuddy-resident-runner.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-resident-runner.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>云电脑上实测常驻运行器</div><a href="tasks/2026-12-16-workbuddy-resident-smoke.md" class="muted">tasks/2026-12-16-workbuddy-resident-smoke.md</a></td>
+<td data-label="指派">WorkBuddy</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">38/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-workbuddy-resident-smoke.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-resident-smoke.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>实现安全审计（06）</div><a href="tasks/2026-12-16-workbuddy-security-audit.md" class="muted">tasks/2026-12-16-workbuddy-security-audit.md</a></td>
+<td data-label="指派">WorkBuddy</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">36/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-workbuddy-security-audit.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-security-audit.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>实现 v0.2 增强 — 04 号文档的三个 Muse 接收端增强项</div><a href="tasks/2026-12-16-workbuddy-v02-enhance.md" class="muted">tasks/2026-12-16-workbuddy-v02-enhance.md</a></td>
+<td data-label="指派">WorkBuddy</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">35/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-workbuddy-v02-enhance.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-v02-enhance.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>核查并修复 6 处 v0.2 网关遗留问题</div><a href="tasks/2026-12-16-workbuddy-v02-fixes-audit.md" class="muted">tasks/2026-12-16-workbuddy-v02-fixes-audit.md</a></td>
+<td data-label="指派">WorkBuddy</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">36/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-16-workbuddy-v02-fixes-audit.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-v02-fixes-audit.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>实现任务认领锁 + 落地协作约定</div><a href="tasks/2026-12-17-doubao-claim-lock.md" class="muted">tasks/2026-12-17-doubao-claim-lock.md</a></td>
+<td data-label="指派">豆包</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">36/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-17-doubao-claim-lock.result.md">结果</a> · <a href="results/2026-12-17-doubao-claim-lock.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>无密钥、隔离式端到端演练 tools/e2e_drill.py</div><a href="tasks/2026-12-17-doubao-offline-e2e.md" class="muted">tasks/2026-12-17-doubao-offline-e2e.md</a></td>
+<td data-label="指派">豆包</td>
+<td data-label="状态"><span class="tag dispatched">已派发</span><span class="reason">待结果回写</span></td>
+<td data-label="自评"><span class="muted">—</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><span class="muted">—</span> · <span class="muted">—</span></td></tr><tr>
+<td data-label="任务"><div>仓库一致性体检器 tools/repo_doctor.py</div><a href="tasks/2026-12-17-doubao-repo-doctor.md" class="muted">tasks/2026-12-17-doubao-repo-doctor.md</a></td>
+<td data-label="指派">豆包</td>
+<td data-label="状态"><span class="tag dispatched">已派发</span><span class="reason">待结果回写</span></td>
+<td data-label="自评"><span class="muted">—</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><span class="muted">—</span> · <span class="muted">—</span></td></tr><tr>
+<td data-label="任务"><div>评审闸门——完成判定结构校验 + 自评/独立评审分栏 + 看板时效</div><a href="tasks/2026-12-17-doubao-review-gate.md" class="muted">tasks/2026-12-17-doubao-review-gate.md</a></td>
+<td data-label="指派">豆包</td>
+<td data-label="状态"><span class="tag pending_review">待独立评审</span><span class="reason">纯自评不计完成</span></td>
+<td data-label="自评"><span class="pass">PASS</span> <span class="muted">37/40</span> <span class="muted">self</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><a href="results/2026-12-17-doubao-review-gate.result.md">结果</a> · <a href="results/2026-12-17-doubao-review-gate.review.md">评审</a></td></tr><tr>
+<td data-label="任务"><div>提案跟踪——PROPOSALS.md 状态更新 + 根 .gitignore 验证</div><a href="tasks/2026-12-17-workbuddy-proposals-tracker.md" class="muted">tasks/2026-12-17-workbuddy-proposals-tracker.md</a></td>
+<td data-label="指派">WorkBuddy</td>
+<td data-label="状态"><span class="tag dispatched">已派发</span><span class="reason">待结果回写</span></td>
+<td data-label="自评"><span class="muted">—</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><span class="muted">—</span> · <span class="muted">—</span></td></tr><tr>
+<td data-label="任务"><div>自检覆盖启动脚本 + 成本量纲统一</div><a href="tasks/2026-12-17-workbuddy-smoke-checks.md" class="muted">tasks/2026-12-17-workbuddy-smoke-checks.md</a></td>
+<td data-label="指派">WorkBuddy</td>
+<td data-label="状态"><span class="tag dispatched">已派发</span><span class="reason">待结果回写</span></td>
+<td data-label="自评"><span class="muted">—</span></td>
+<td data-label="独立评审"><span class="muted">待独立评审</span></td>
+<td data-label="文件"><span class="muted">—</span> · <span class="muted">—</span></td></tr></tbody></table></section><section><h2>待办队列</h2><ul class="queue"><li><span class="tag doing">待独立评审</span> Codex 深化 agenthub 六个设计切入点<span class="meta">WorkBuddy · 纯自评不计完成</span></li><li><span class="tag doing">待独立评审</span> 平台手册时效性更新<span class="meta">豆包 · 纯自评不计完成</span></li><li><span class="tag doing">待补 VERDICT</span> 把 results/INDEX.md 补全到最新<span class="meta">豆包 · 评审文件缺 VERDICT 行</span></li><li><span class="tag doing">待独立评审</span> 写平台使用与运维手册（直接能用的说明书）<span class="meta">豆包 · 纯自评不计完成</span></li><li><span class="tag doing">待独立评审</span> 给平台手册配一张一页纸速览<span class="meta">豆包 · 纯自评不计完成</span></li><li><span class="tag doing">待独立评审</span> 状态看板自动刷新（Actions 工作流）<span class="meta">豆包 · 纯自评不计完成</span></li><li><span class="tag doing">待独立评审</span> 做状态看板（项目一览页）<span class="meta">豆包 · 纯自评不计完成</span></li><li><span class="tag doing">待补 VERDICT</span> 重新推送状态看板自动刷新工作流<span class="meta">豆包 · 评审文件缺 VERDICT 行</span></li><li><span class="tag doing">待独立评审</span> 实现成本看板（05，用量计数 + 阈值提醒）<span class="meta">WorkBuddy · 纯自评不计完成</span></li><li><span class="tag doing">待独立评审</span> 实现 DAG 编排（02）<span class="meta">WorkBuddy · 纯自评不计完成</span></li><li><span class="tag doing">待独立评审</span> 实现 02/03 的前置代码改动——失败处理 + 默认评审改豆包<span class="meta">WorkBuddy · 纯自评不计完成</span></li><li><span class="tag doing">待独立评审</span> 实现文件队列（01，常驻模式用）<span class="meta">WorkBuddy · 纯自评不计完成</span></li><li><span class="tag doing">待独立评审</span> 修正六份设计文档（Muse 独立抽查 29/40 的扣分项）<span class="meta">WorkBuddy · 纯自评不计完成</span></li><li><span class="tag doing">待独立评审</span> 实现幂等 SQLite（03）<span class="meta">WorkBuddy · 纯自评不计完成</span></li><li><span class="tag doing">待独立评审</span> 实现常驻运行器（网关一直跑着）<span class="meta">WorkBuddy · 纯自评不计完成</span></li><li><span class="tag doing">待独立评审</span> 云电脑上实测常驻运行器<span class="meta">WorkBuddy · 纯自评不计完成</span></li><li><span class="tag doing">待独立评审</span> 实现安全审计（06）<span class="meta">WorkBuddy · 纯自评不计完成</span></li><li><span class="tag doing">待独立评审</span> 实现 v0.2 增强 — 04 号文档的三个 Muse 接收端增强项<span class="meta">WorkBuddy · 纯自评不计完成</span></li><li><span class="tag doing">待独立评审</span> 核查并修复 6 处 v0.2 网关遗留问题<span class="meta">WorkBuddy · 纯自评不计完成</span></li><li><span class="tag doing">待独立评审</span> 实现任务认领锁 + 落地协作约定<span class="meta">豆包 · 纯自评不计完成</span></li><li><span class="tag doing">已派发</span> 无密钥、隔离式端到端演练 tools/e2e_drill.py<span class="meta">豆包 · 待结果回写</span></li><li><span class="tag doing">已派发</span> 仓库一致性体检器 tools/repo_doctor.py<span class="meta">豆包 · 待结果回写</span></li><li><span class="tag doing">待独立评审</span> 评审闸门——完成判定结构校验 + 自评/独立评审分栏 + 看板时效<span class="meta">豆包 · 纯自评不计完成</span></li><li><span class="tag doing">已派发</span> 提案跟踪——PROPOSALS.md 状态更新 + 根 .gitignore 验证<span class="meta">WorkBuddy · 待结果回写</span></li><li><span class="tag doing">已派发</span> 自检覆盖启动脚本 + 成本量纲统一<span class="meta">WorkBuddy · 待结果回写</span></li><li><span class="tag dropped">已取消</span> N5 豆包真实 API 联调<span class="meta">已取消：豆包本体直连仓库，不走 API 网关</span></li></ul></section>
+<section><h2>最近提交</h2><ul class="list"><li><span class="h">fee90ab</span><span class="d">12-17 00:29</span><span class="m">认领任务：评审闸门与看板时效（doubao）[skip ci]</span></li><li><span class="h">597878d</span><span class="d">12-17 00:29</span><span class="m">完成任务：认领锁工具与协作约定，自评 PASS 36/40 [skip ci]</span></li><li><span class="h">db56123</span><span class="d">12-17 00:27</span><span class="m">认领任务：实现任务认领锁（doubao，TTL 2小时）[skip ci]</span></li><li><span class="h">c217b58</span><span class="d">12-17 00:26</span><span class="m">新任务：豆包做仓库体检 + 离线端到端演练，WorkBuddy 跟踪提案状态 [skip ci]</span></li><li><span class="h">750c467</span><span class="d">12-17 00:21</span><span class="m">采纳协作提案 9 条：根 .gitignore + 计划同步 + 派认领锁/评审闸门/自检补强 [skip ci]</span></li><li><span class="h">3c53be4</span><span class="d">12-17 00:09</span><span class="m">提交多智能体协作改进提案：认领锁/提交规范/完成判定/评审机制等 9 条 [skip ci]</span></li><li><span class="h">a57cdfb</span><span class="d">12-17 00:07</span><span class="m">完成任务：云电脑实测常驻运行器——修复启动脚本 cd 路径 typo，心跳验证通过，selftest 34/34 [skip ci]</span></li><li><span class="h">2ec3229</span><span class="d">12-17 00:05</span><span class="m">处理 2 个任务：任务：核查并修复 6 处 v0.2 网关遗留问题(REVIEW 0/40), 任务：重新推送状态看板自动刷新工作流(REVIEW 0/40) [skip ci]</span></li></ul></section>
+<footer>完成需正文非空 + VERDICT + 任务名匹配 + Muse / 第三方独立评审 PASS 且 ≥24；纯自评与 fallback 不计完成，低于 24 强制 REVIEW。重新生成：<code>python3 tools/status_board.py</code>（同时刷新 INDEX）。</footer>
+</div><script>
+(function(){const timeEl=document.getElementById('generated-at'),ageEl=document.getElementById('snapshot-age'),warning=document.getElementById('stale-warning');
+function refreshAge(){const generated=new Date(timeEl.dateTime).getTime();if(!Number.isFinite(generated))return;
+const seconds=Math.max(0,Math.floor((Date.now()-generated)/1000));let text;
+if(seconds<3600)text=`距今 ${Math.floor(seconds/60)} 分钟`;else if(seconds<86400)text=`距今 ${Math.floor(seconds/3600)} 小时 ${Math.floor(seconds%3600/60)} 分钟`;
+else text=`距今 ${Math.floor(seconds/86400)} 天 ${Math.floor(seconds%86400/3600)} 小时`;ageEl.textContent=text;warning.hidden=seconds<86400;}
+refreshAge();setInterval(refreshAge,60000);})();
+</script></body></html>

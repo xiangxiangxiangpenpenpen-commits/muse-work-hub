@@ -20,8 +20,8 @@
 
 ## 2. 看结果：2 个位置
 
-- **`results/`**：看 `<任务名>.result.md`（交付与验证）和 `<任务名>.review.md`（评审）；0–40 分，≥24 为 PASS。
-- **`status.html`**：看整体任务进度与分数；需要手动刷新时，在仓库根目录跑 `python3 tools/status_board.py`。
+- **`results/`**：看 `<任务名>.result.md`（交付与验证）和 `<任务名>.review.md`（首行自评 + 末尾“独立评审”段）；Muse / 第三方独立评审 PASS 且 ≥24 才计完成，纯自评只计待独立评审。
+- **`status.html` / `results/INDEX.md`**：看完成判定、自评与独立评审两列；在仓库根目录跑 `python3 tools/status_board.py` 同时刷新。看板快照超过 24 小时会提示过期。
 
 ## 3. 常见故障：5 条速查
 
@@ -29,9 +29,9 @@
    现象：推工作流报 `without workflow scope`，或写入 API 返回 403。  
    处理：细粒度 Token 补 **Workflows: Read and write**（classic 勾 `workflow`）后重推，本地提交不会丢。
 
-2. **任务被占位结果消费**  
-   现象：`results/<任务名>.result.md` 已存在，但内容是离线占位文本，网关因此跳过任务。  
-   处理：由 Muse 决定删除或改名该结果文件再重跑；正式任务前配好 Secrets，或明确改派本体工人。
+2. **任务被离线占位消费**
+   现象：canonical `results/<任务名>.result.md` 是 none/fallback 占位，旧网关因文件存在而跳过。
+   处理：标记 `placeholder_invalid: true`，看板与 INDEX 会显示“占位作废、未完成”。旧网关尚未识别取消状态和显式结果路径前，**保留作废墓碑、不要直接删除**，否则会被重新消费；真实交付另按任务指定路径保留。
 
 3. **`[skip ci]` 漏写**  
    现象：回写后多触发一轮 Actions，可能出现空跑或重复评审。  

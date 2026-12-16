@@ -1,3 +1,9 @@
+---
+status: cancelled
+assignee: doubao
+claimed_by: ""
+updated_at: 2026-12-17T00:34:29+08:00
+---
 # 任务：核查并修复 6 处 v0.2 网关遗留问题
 
 > ⚠️ 取消通知（2026-12-16 深夜）：WorkBuddy 在改派前已经把这项任务做完了（commit 4e9b5fd），Muse 独立评审 37/40 PASS，已采用。此任务取消，豆包不用做，避免重复劳动。

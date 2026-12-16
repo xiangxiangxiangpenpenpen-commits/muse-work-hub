@@ -1,25 +1,42 @@
-# 任务结果索引（自动生成，请勿手改）
+# 任务结果索引（评审闸门口径）
 
-由 agenthub 网关在每轮产出后刷新；结论与总分提取自各评审文件的 VERDICT 行。
+生成于 2026-12-17 00:37:44 +0800；由 `python3 tools/status_board.py` 刷新。
 
-| 任务 | 评审结论 | 总分 | 结果文件 |
-|---|---|---|---|
-| 2026-12-15-gushi | - | -/40 | `2026-12-15-gushi.md`（旧命名） |
-| 2026-12-16-codex-design | PASS | 36/40 | `2026-12-16-codex-design.result.md` |
-| 2026-12-16-doubao-guide-freshness | PASS | 35/40 | `2026-12-16-doubao-guide-freshness.result.md` |
-| 2026-12-16-doubao-platform-guide | PASS | 35/40 | `2026-12-16-doubao-platform-guide.result.md` |
-| 2026-12-16-doubao-platform-quickref | PASS | 35/40 | `2026-12-16-doubao-platform-quickref.result.md` |
-| 2026-12-16-doubao-status-auto-refresh | PASS | 31/40 | `2026-12-16-doubao-status-auto-refresh.result.md` |
-| 2026-12-16-doubao-status-board | PASS | 35/40 | `2026-12-16-doubao-status-board.result.md` |
-| 2026-12-16-doubao-v02-fixes-audit | REVIEW | 0/40 | `2026-12-16-doubao-v02-fixes-audit.result.md` |
-| 2026-12-16-doubao-workflow-retry | REVIEW | 0/40 | `2026-12-16-doubao-workflow-retry.result.md` |
-| 2026-12-16-workbuddy-cost-dashboard | PASS | 35/40 | `2026-12-16-workbuddy-cost-dashboard.result.md` |
-| 2026-12-16-workbuddy-dag | PASS | 35/40 | `2026-12-16-workbuddy-dag.result.md` |
-| 2026-12-16-workbuddy-failure-handling | PASS | 35/40 | `2026-12-16-workbuddy-failure-handling.result.md` |
-| 2026-12-16-workbuddy-file-queue | PASS | 35/40 | `2026-12-16-workbuddy-file-queue.result.md` |
-| 2026-12-16-workbuddy-fix-design-docs | PASS | 34/40 | `2026-12-16-workbuddy-fix-design-docs.result.md` |
-| 2026-12-16-workbuddy-idempotency | PASS | 34/40 | `2026-12-16-workbuddy-idempotency.result.md` |
-| 2026-12-16-workbuddy-resident-runner | PASS | 35/40 | `2026-12-16-workbuddy-resident-runner.result.md` |
-| 2026-12-16-workbuddy-security-audit | PASS | 36/40 | `2026-12-16-workbuddy-security-audit.result.md` |
-| 2026-12-16-workbuddy-v02-enhance | PASS | 35/40 | `2026-12-16-workbuddy-v02-enhance.result.md` |
-| 2026-12-16-workbuddy-v02-fixes-audit | PASS | 36/40 | `2026-12-16-workbuddy-v02-fixes-audit.result.md` |
+完成需结果正文非空、VERDICT 存在、任务名匹配，并由 Muse / 第三方独立评审 PASS 且 ≥24；纯自评与 fallback 不计完成。
+
+| 任务 | 完成判定 | 自评 | 独立评审 | 结果文件 |
+|---|---|---|---|---|
+| 2026-12-15-workbuddy-gushi | 已完成 | — | Muse · PASS · 35/40 | `2026-12-15-gushi.md` |
+| 2026-12-16-codex-design | 待独立评审 | self · PASS · 36/40 | — | `2026-12-16-codex-design.result.md` |
+| 2026-12-16-doubao-guide-freshness | 待独立评审 | self · PASS · 35/40 | — | `2026-12-16-doubao-guide-freshness.result.md` |
+| 2026-12-16-doubao-index-refresh | 待补 VERDICT | — | — | `2026-12-16-doubao-index-refresh.result.md` |
+| 2026-12-16-doubao-platform-guide | 待独立评审 | self · PASS · 35/40 | — | `2026-12-16-doubao-platform-guide.result.md` |
+| 2026-12-16-doubao-platform-quickref | 待独立评审 | self · PASS · 35/40 | — | `2026-12-16-doubao-platform-quickref.result.md` |
+| 2026-12-16-doubao-status-auto-refresh | 待独立评审 | self · PASS · 31/40 | — | `2026-12-16-doubao-status-auto-refresh.result.md` |
+| 2026-12-16-doubao-status-board | 待独立评审 | self · PASS · 35/40 | — | `2026-12-16-doubao-status-board.result.md` |
+| 2026-12-16-doubao-v02-fixes-audit | 占位作废、未完成 | — | — | `2026-12-16-doubao-v02-fixes-audit.result.md` |
+| 2026-12-16-doubao-workflow-retry | 待补 VERDICT | — | — | `2026-12-16-doubao-status-auto-refresh-retry.result.md` |
+| 2026-12-16-workbuddy-cost-dashboard | 待独立评审 | self · PASS · 35/40 | — | `2026-12-16-workbuddy-cost-dashboard.result.md` |
+| 2026-12-16-workbuddy-dag | 待独立评审 | self · PASS · 35/40 | — | `2026-12-16-workbuddy-dag.result.md` |
+| 2026-12-16-workbuddy-failure-handling | 待独立评审 | self · PASS · 35/40 | — | `2026-12-16-workbuddy-failure-handling.result.md` |
+| 2026-12-16-workbuddy-file-queue | 待独立评审 | self · PASS · 35/40 | — | `2026-12-16-workbuddy-file-queue.result.md` |
+| 2026-12-16-workbuddy-fix-design-docs | 待独立评审 | self · PASS · 34/40 | — | `2026-12-16-workbuddy-fix-design-docs.result.md` |
+| 2026-12-16-workbuddy-idempotency | 待独立评审 | self · PASS · 34/40 | — | `2026-12-16-workbuddy-idempotency.result.md` |
+| 2026-12-16-workbuddy-resident-runner | 待独立评审 | self · PASS · 35/40 | — | `2026-12-16-workbuddy-resident-runner.result.md` |
+| 2026-12-16-workbuddy-resident-smoke | 待独立评审 | self · PASS · 38/40 | — | `2026-12-16-workbuddy-resident-smoke.result.md` |
+| 2026-12-16-workbuddy-security-audit | 待独立评审 | self · PASS · 36/40 | — | `2026-12-16-workbuddy-security-audit.result.md` |
+| 2026-12-16-workbuddy-v02-enhance | 待独立评审 | self · PASS · 35/40 | — | `2026-12-16-workbuddy-v02-enhance.result.md` |
+| 2026-12-16-workbuddy-v02-fixes-audit | 待独立评审 | self · PASS · 36/40 | — | `2026-12-16-workbuddy-v02-fixes-audit.result.md` |
+| 2026-12-17-doubao-claim-lock | 待独立评审 | self · PASS · 36/40 | — | `2026-12-17-doubao-claim-lock.result.md` |
+| 2026-12-17-doubao-offline-e2e | 已派发 | — | — | （缺失） |
+| 2026-12-17-doubao-repo-doctor | 已派发 | — | — | （缺失） |
+| 2026-12-17-doubao-review-gate | 待独立评审 | self · PASS · 37/40 | — | `2026-12-17-doubao-review-gate.result.md` |
+| 2026-12-17-workbuddy-proposals-tracker | 已派发 | — | — | （缺失） |
+| 2026-12-17-workbuddy-smoke-checks | 已派发 | — | — | （缺失） |
+
+## 作废占位（不计任务完成）
+
+| 占位任务名 | 状态 | 自评 | 独立评审 | 占位文件 |
+|---|---|---|---|---|
+| 2026-12-16-doubao-v02-fixes-audit | 占位作废、未完成 | — | — | `2026-12-16-doubao-v02-fixes-audit.result.md` |
+| 2026-12-16-doubao-workflow-retry | 占位作废、未完成 | — | — | `2026-12-16-doubao-workflow-retry.result.md` |

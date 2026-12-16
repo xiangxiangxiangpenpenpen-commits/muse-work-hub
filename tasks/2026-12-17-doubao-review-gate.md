@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: ""
-updated_at: 2026-12-17T00:30:00+08:00
+claimed_by: "doubao"
+updated_at: 2026-12-17T00:37:58+08:00
 ---
 # 任务：评审闸门——完成判定结构校验 + 自评/独立评审分栏 + 看板时效
 

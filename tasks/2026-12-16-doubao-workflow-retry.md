@@ -1,3 +1,9 @@
+---
+status: done
+assignee: doubao
+claimed_by: "doubao"
+updated_at: 2026-12-17T00:34:29+08:00
+---
 # 任务：重新推送状态看板自动刷新工作流
 
 指派给：豆包
