@@ -66,7 +66,7 @@ muse-work-hub/
 Muse 写 tasks/<日期>-<角色>-<主题>.md 并 push
         │
         ├─ 云端：push 命中 tasks/** 或 agent-hub/** → Actions 自动跑网关
-        └─ 本地：工人（WorkBuddy / 豆包）按约定 git pull，认领自己的任务
+        └─ 本地：工人（WorkBuddy / 豆包）按约定 git pull，claim 认领自己的任务
         │
         ▼
 解析「指派(给)：xxx」→ 决定谁干
@@ -74,7 +74,7 @@ Muse 写 tasks/<日期>-<角色>-<主题>.md 并 push
         ▼
 干活 → 写 results/<任务名>.result.md
      → 写 results/<任务名>.review.md（首行 VERDICT + 总分）
-     → commit（带 [skip ci]）→ push
+     → release 释放认领 → 显式路径 commit（带 [skip ci]）→ push
         │
         ▼
 Muse pull → 独立评审 → 通过就派下一个任务，不通过就派返工任务
@@ -103,12 +103,18 @@ Muse pull → 独立评审 → 通过就派下一个任务，不通过就派返�
 
 ### 3.1 任务怎么写（`tasks/`）
 
-文件名建议 `<日期>-<角色>-<主题>.md`，例如 `tasks/2026-12-16-doubao-platform-guide.md`。最小模板：
+文件名建议 `<日期>-<角色>-<主题>.md`，例如 `tasks/2026-12-16-doubao-platform-guide.md`。新任务由 Muse 发出时就带 front-matter 状态头，最小模板：
 
 ```markdown
+---
+status: open        # open | claimed | done | cancelled
+assignee: doubao
+claimed_by: ""
+updated_at: 2026-12-17T00:00:00+08:00
+---
 # 任务：写一首古诗
 
-- 指派：doubao（本体执行）
+指派给：doubao
 
 ## 要做的事
 
@@ -120,9 +126,23 @@ Muse pull → 独立评审 → 通过就派下一个任务，不通过就派返�
 - 自评写 results/2026-12-16-doubao-gushi.review.md
 ```
 
-- `指派：` 和 `指派给：` 两种写法都认，括号注解会被剥掉；
+- 状态头字段只写 `status / assignee / claimed_by / updated_at`；派活、改派、认领、完成的状态变化只改这个头，不在正文另写一套状态。扫描器的新口径只读头。
+- **兼容期注意**：旧网关与旧看板仍可能解析正文 `指派：` / `指派给：`；在扫描器另行改造前，新任务保留正文指派行，不能只留 front-matter。`cancelled` 任务还要在正文开头明确写“取消通知”，避免旧消费者误执行。
 - 适配器别名：`豆包` / `ark` → doubao，`deepseek-harness` → deepseek，`openai` → codex；
 - 任务里写清**约束**（不许碰哪些目录）和**交付路径**，工人才不会越界。
+
+**开工前先认领，完成或放弃都释放：**
+
+```bash
+python3 tools/claim.py claim <任务名> <worker>   # 默认 TTL 2 小时
+python3 tools/claim.py check <任务名>            # 查单个；list 查全部活跃锁
+python3 tools/claim.py release <任务名>
+```
+
+- 认领会原子创建 `tasks/<任务名>.claim.json`；已有未过期锁时拒绝重复认领，过期锁可被接管。锁文件要显式提交并推送，其他工人才能看见。
+- 工人认领后把状态头改为 `status: claimed`、填写 `claimed_by` 和 `updated_at`；交付时改为 `done` 并 release。放弃时也 release，状态头交 Muse 决定改回 `open` 或改派。
+- 改派顺序固定为：**Muse 先 release / 删除旧 claim，再改状态头的 `assignee` 与 `claimed_by`**；不要先改人后删锁。
+- 长任务要及时提交可复核的进展；锁过期后别人可以接管。若已被接管，以最新 claim 为准，不覆盖对方成果。
 
 ### 3.2 结果与评审（`results/`）
 
@@ -138,6 +158,7 @@ Muse pull → 独立评审 → 通过就派下一个任务，不通过就派返�
 ### 3.3 提交规矩
 
 - **提交信息一律带 `[skip ci]`**，避免自己的回写又触发 Actions 空跑或自我循环；
+- **一律显式路径暂存，禁用 `git add -A` / `git add .`**。例如：`git add tasks/xxx.md results/xxx.result.md results/xxx.review.md`；认领锁、工具或文档改动也要逐项列路径，避免误收其他工人的临时文件；
 - 密钥只走环境变量 / GitHub Secrets，**任何 token、key 都不进文件、不进提交**；
 - `agent-hub/data/`（幂等库、队列、审计、成本记录）已被 `.gitignore` 排除，不要强制 `git add -f`；
 - 提交前网关会扫 `github_pat_` / `ghp_` / `sk-` / `AKIA` 特征串，命中会拒绝提交。

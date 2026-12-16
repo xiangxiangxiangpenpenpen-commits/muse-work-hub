@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: ""
-updated_at: 2026-12-17T00:30:00+08:00
+claimed_by: "doubao"
+updated_at: 2026-12-17T00:29:13+08:00
 ---
 # 任务：实现任务认领锁 + 落地协作约定
 

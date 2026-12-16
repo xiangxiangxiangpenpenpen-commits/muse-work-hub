@@ -2,11 +2,21 @@
 
 > 详版见 `docs/PLATFORM_GUIDE.md`；这里只保留派任务、看结果和最常用排障。
 
-## 1. 派任务：3 步
+## 1. 派任务与认领：4 步
 
-1. **写任务**：在 `tasks/` 新建 `<日期>-<角色>-<主题>.md`，写清 `指派：doubao` 或 `workbuddy`、要做的事、约束与交付路径。
-2. **提交**：`git add tasks/<任务文件>.md && git commit -m "新任务：说明 [skip ci]" && git push origin main`。
-3. **叫人拉任务**：WorkBuddy 由老大通知；豆包按小时轮询，也可以直接吩咐。
+1. **写任务**：在 `tasks/` 新建 `<日期>-<角色>-<主题>.md`，写清要做的事、约束与交付路径；新任务头部带：
+   ```yaml
+   ---
+   status: open        # open | claimed | done | cancelled
+   assignee: doubao
+   claimed_by: ""
+   updated_at: 2026-12-17T00:00:00+08:00
+   ---
+   ```
+   兼容期正文仍保留 `指派给：doubao` 或 `workbuddy`，直到旧扫描器完成切换。
+2. **显式提交**：`git add tasks/<任务文件>.md && git commit -m "新任务：说明 [skip ci]" && git push origin main`。禁用 `git add -A` / `git add .`。
+3. **开工先 claim**：工人运行 `python3 tools/claim.py claim <任务名> <worker>`，重复认领会被拒；`check` 查单个、`list` 查全部。认领后把状态头改为 `claimed` 并填 `claimed_by / updated_at`，锁文件显式提交推送。
+4. **交付后 release**：完成或放弃都运行 `python3 tools/claim.py release <任务名>`；完成时状态头改 `done`。改派时 Muse **先删旧 claim，再改指派字段**。WorkBuddy 由老大通知；豆包按小时轮询，也可以直接吩咐。
 
 ## 2. 看结果：2 个位置
 
