@@ -1,0 +1,11 @@
+# 根目录临时产物忽略规则（P0-2，2026-12-17）
+# 注意：不用 `_*.py` 这类无锚定通配——它会误伤 agent-hub/agenthub/__init__.py。
+# 只忽略根目录与 scripts/ 下的临时探针/诊断文件。
+/_probe*
+/_diag*
+/_*.tmp
+*.tmp
+__pycache__/
+*.pyc
+scripts/_probe*
+scripts/_diag*
