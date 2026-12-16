@@ -78,14 +78,14 @@ footer code{color:var(--ice);background:rgba(110,168,255,.1);padding:1px 5px;bor
 <body>
 <div class="wrap">
   <h1>Muse 中转站 · <span>状态看板</span></h1>
-  <p class="sub">生成于 2026-12-16 19:04 · 分支 <code>main</code> · HEAD <code>1a4ad28</code> 新任务：WorkBuddy 做成本看板（N7）+ 豆包做状态看板 [skip ci]</p>
+  <p class="sub">生成于 2026-12-16 20:52 · 分支 <code>main</code> · HEAD <code>1640cde</code> 结果与自评：状态看板自动刷新（工作流文件待 workflow 权限，先交付结果与看板）</p>
 
   <div class="grid">
-    <div class="card"><div class="k">任务总数</div><div class="v">11</div></div>
-    <div class="card"><div class="k">已完成</div><div class="v">10<small>/ 11</small></div></div>
-    <div class="card"><div class="k">待回写</div><div class="v">1</div></div>
-    <div class="card"><div class="k">评审平均分</div><div class="v">35.0<small>PASS 10</small></div></div>
-    <div class="card"><div class="k">网关自检</div><div class="v">21/21<small>项</small></div></div>
+    <div class="card"><div class="k">任务总数</div><div class="v">12</div></div>
+    <div class="card"><div class="k">已完成</div><div class="v">12<small>/ 12</small></div></div>
+    <div class="card"><div class="k">待回写</div><div class="v">0</div></div>
+    <div class="card"><div class="k">评审平均分</div><div class="v">34.7<small>PASS 12</small></div></div>
+    <div class="card"><div class="k">网关自检</div><div class="v">25/25<small>项</small></div></div>
   </div>
 
   <section>
@@ -108,6 +108,13 @@ footer code{color:var(--ice);background:rgba(110,168,255,.1);padding:1px 5px;bor
         <td data-label="文件"><a href="results/2026-12-16-codex-design.result.md">结果</a> · <a href="results/2026-12-16-codex-design.review.md">评审</a></td>
       </tr>
       <tr>
+        <td data-label="任务"><div>状态看板自动刷新（Actions 工作流）</div><a href="tasks/2026-12-16-doubao-status-auto-refresh.md" class="muted" style="font-size:12px">tasks/2026-12-16-doubao-status-auto-refresh.md</a></td>
+        <td data-label="指派">豆包</td>
+        <td data-label="状态"><span class="tag done">已完成</span></td>
+        <td data-label="评审"><span class="pass">PASS</span> <span class="muted">31/40</span></td>
+        <td data-label="文件"><a href="results/2026-12-16-doubao-status-auto-refresh.result.md">结果</a> · <a href="results/2026-12-16-doubao-status-auto-refresh.review.md">评审</a></td>
+      </tr>
+      <tr>
         <td data-label="任务"><div>做状态看板（项目一览页）</div><a href="tasks/2026-12-16-doubao-status-board.md" class="muted" style="font-size:12px">tasks/2026-12-16-doubao-status-board.md</a></td>
         <td data-label="指派">豆包</td>
         <td data-label="状态"><span class="tag done">已完成</span></td>
@@ -117,9 +124,9 @@ footer code{color:var(--ice);background:rgba(110,168,255,.1);padding:1px 5px;bor
       <tr>
         <td data-label="任务"><div>实现成本看板（05，用量计数 + 阈值提醒）</div><a href="tasks/2026-12-16-workbuddy-cost-dashboard.md" class="muted" style="font-size:12px">tasks/2026-12-16-workbuddy-cost-dashboard.md</a></td>
         <td data-label="指派">WorkBuddy</td>
-        <td data-label="状态"><span class="tag dispatched">已派发</span></td>
-        <td data-label="评审"><span class="muted">待评审</span></td>
-        <td data-label="文件"><span class="muted">—</span> · <span class="muted">—</span></td>
+        <td data-label="状态"><span class="tag done">已完成</span></td>
+        <td data-label="评审"><span class="pass">PASS</span> <span class="muted">35/40</span></td>
+        <td data-label="文件"><a href="results/2026-12-16-workbuddy-cost-dashboard.result.md">结果</a> · <a href="results/2026-12-16-workbuddy-cost-dashboard.review.md">评审</a></td>
       </tr>
       <tr>
         <td data-label="任务"><div>实现 DAG 编排（02）</div><a href="tasks/2026-12-16-workbuddy-dag.md" class="muted" style="font-size:12px">tasks/2026-12-16-workbuddy-dag.md</a></td>
@@ -176,12 +183,12 @@ footer code{color:var(--ice);background:rgba(110,168,255,.1);padding:1px 5px;bor
 
   <section>
     <h2>待办队列</h2>
-    <ul class="queue" style="list-style:none;padding:0"><li><span class="tag doing">进行中</span> 实现成本看板（05，用量计数 + 阈值提醒）<span class="meta">WorkBuddy · 已派发待回写</span></li><li><span class="tag dropped">已取消</span> N5 豆包真实 API 联调<span class="meta">已取消：豆包现为桌面端工人直连仓库，不走 API 网关</span></li></ul>
+    <ul class="queue" style="list-style:none;padding:0"><li><span class="tag dropped">已取消</span> N5 豆包真实 API 联调<span class="meta">已取消：豆包现为桌面端工人直连仓库，不走 API 网关</span></li></ul>
   </section>
 
   <section>
     <h2>最近提交</h2>
-    <ul class="list"><li><span class="h">1a4ad28</span><span class="d">12-16 18:55</span><span class="m">新任务：WorkBuddy 做成本看板（N7）+ 豆包做状态看板 [skip ci]</span></li><li><span class="h">628ae42</span><span class="d">12-16 18:53</span><span class="m">文件队列落地（01）：JSONL 追加日志队列+崩溃续跑+死信，仅常驻模式 [skip ci]</span></li><li><span class="h">2018a07</span><span class="d">12-16 18:45</span><span class="m">项目计划：多 AI 协作中转站分工与路线图 [skip ci]</span></li><li><span class="h">f7ee56c</span><span class="d">12-16 18:40</span><span class="m">新任务：WorkBuddy 实现文件队列（01，常驻模式） [skip ci]</span></li><li><span class="h">679023c</span><span class="d">12-16 18:01</span><span class="m">安全审计落地（06）：审计日志+Webhook双secret轮换+防重放+R1核实 [skip ci]</span></li><li><span class="h">e05dc28</span><span class="d">12-16 17:51</span><span class="m">新任务：WorkBuddy 实现安全审计（06） [skip ci]</span></li><li><span class="h">0fd4b6c</span><span class="d">12-16 17:46</span><span class="m">完成任务：幂等 SQLite（03）——WAL/双键原子领取/600s reclaim+心跳/TTL清理/DB不入库 [skip ci]</span></li><li><span class="h">3fd3c7b</span><span class="d">12-16 17:40</span><span class="m">完成任务：DAG 编排（02）——depends_on/Kahn 分批并行/环与缺失依赖报错/失败只重跑失败节点 [skip ci]</span></li></ul>
+    <ul class="list"><li><span class="h">1640cde</span><span class="d">12-16 20:52</span><span class="m">结果与自评：状态看板自动刷新（工作流文件待 workflow 权限，先交付结果与看板）</span></li><li><span class="h">fbb7c41</span><span class="d">12-16 20:07</span><span class="m">完成任务：实现成本看板（N7）——用量计数+月度汇总+阈值告警，selftest 25/25 [skip ci]</span></li><li><span class="h">91d22c6</span><span class="d">12-16 19:18</span><span class="m">新任务：豆包做状态看板自动刷新（Actions） [skip ci]</span></li><li><span class="h">9d4226d</span><span class="d">12-16 19:04</span><span class="m">完成任务：状态看板（豆包本体）——tools/status_board.py 生成单文件 status.html，自评 PASS 35/40 [skip ci]</span></li><li><span class="h">1a4ad28</span><span class="d">12-16 18:55</span><span class="m">新任务：WorkBuddy 做成本看板（N7）+ 豆包做状态看板 [skip ci]</span></li><li><span class="h">628ae42</span><span class="d">12-16 18:53</span><span class="m">文件队列落地（01）：JSONL 追加日志队列+崩溃续跑+死信，仅常驻模式 [skip ci]</span></li><li><span class="h">2018a07</span><span class="d">12-16 18:45</span><span class="m">项目计划：多 AI 协作中转站分工与路线图 [skip ci]</span></li><li><span class="h">f7ee56c</span><span class="d">12-16 18:40</span><span class="m">新任务：WorkBuddy 实现文件队列（01，常驻模式） [skip ci]</span></li></ul>
   </section>
 
   <footer>
