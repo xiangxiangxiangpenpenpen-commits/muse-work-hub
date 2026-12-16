@@ -1,8 +1,8 @@
 ---
-status: claimed
+status: done
 assignee: doubao
 claimed_by: doubao
-updated_at: 2026-12-16T17:28:33Z
+updated_at: 2026-12-16T17:29:28Z
 ---
 # 任务：桌面调度端到端演练（dispatch-e2e）
 
