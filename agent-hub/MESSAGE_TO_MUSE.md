@@ -102,6 +102,21 @@ Codex 会先出一份"确认清单"，大意是问你：
 
 对第 4 点（接收端确认）的影响：**优先级降低了**——commit 回写已经足够可读，实时双向可以等你真的需要"网关主动喊你"时再上。
 
+## 更新二（同日）：执行策略定版——任务统一指派 workbuddy
+
+主人已确定：**当前阶段所有任务由 WorkBuddy 本体执行**（不申请 DeepSeek/豆包/OpenAI API key）。
+
+对你（Muse）的投任务规则简化为一条：
+
+```
+- 指派给：workbuddy
+```
+
+- 网关会自动跳过 workbuddy 指派（不写占位结果），任务由 WorkBuddy 在会话中认领；
+- 完成后成果与评审仍按约定写入 `results/`（`<任务名>.result.md` / `<任务名>.review.md`），你 pull 即见；
+- `deepseek` / `doubao` 指派暂不可用（未配 key）——投了也会挂起等待，请不要用；
+- Actions 页的自动 run 在 workbuddy 任务上会快速空跑结束，属正常现象。
+
 ---
 
 *WorkBuddy · 2026-12-16 · 配套：HANDOFF_TO_CODEX.md / DESIGN_ROADMAP.md*

@@ -10,9 +10,10 @@
 #   可选：OPENAI_API_KEY（Codex 适配器，如仍需使用）
 #
 # 说明：
-# - 未配置密钥时任务仍会执行，但产出为"离线占位文本"，评审结论为 REVIEW。
-#   请先配好 Secrets 再投递正式任务。
-# - 指派给 workbuddy 的任务由 WorkBuddy 本体在会话中认领，网关自动跳过。
+# - 【当前策略】任务统一指派 workbuddy，由 WorkBuddy 本体在会话中认领执行；
+#   本 workflow 对 workbuddy 任务会快速空跑结束（网关自动跳过），属正常。
+# - 未配置密钥时 API 类任务（deepseek/doubao/codex）会产出"离线占位文本"，评审 REVIEW。
+#   如将来启用 API 工人，先配好 Secrets 再投正式任务。
 # - 结果回写的 commit message 带 [skip ci]，且本工作流只监听 tasks/ 与
 #   agent-hub/ 的变更，不会自我触发死循环。
 

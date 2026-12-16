@@ -8,10 +8,13 @@
 
 ## 当前状态
 
-- ✅ 适配器层：DeepSeek、Codex（均走 OpenAI 兼容接口）
+- ✅ 适配器层：DeepSeek、豆包（火山方舟）、Codex（均走 OpenAI 兼容接口，作为后备）
 - ✅ 轮询调度、任务解析、结果写回、模型评审
 - ✅ **GitHub Actions 云端全自动模式**（push 即触发，无需本机开机）
 - ✅ 冒烟自检（`--selftest`）、AUTO_PUSH 结果回写
+- 📌 **当前执行策略（2026-12-16 用户确定）**：任务统一由 **WorkBuddy 本体认领执行**
+  （指派给 `workbuddy`，网关自动跳过、由 WorkBuddy 在会话中直接干活）。
+  DeepSeek/豆包 API 未配置且暂不申请；如将来要启用，配好 Secrets 即可，代码已就绪。
 - ⏳ Webhook 信号（已有 Actions 事件驱动，此为锦上添花项）
 - ⏳ GUI 桌面端自动化（反重力、豆包桌面版等，后续按需要接）
 
