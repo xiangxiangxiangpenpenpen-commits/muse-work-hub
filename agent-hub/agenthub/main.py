@@ -42,6 +42,7 @@ def cmd_status() -> None:
     print(f"  自动 commit：{cfg.auto_commit}")
     print(f"  自动 push：{cfg.auto_push}")
     print(f"  评审模型：{cfg.reviewer}")
+    print(f"  幂等存储：{'启用（agent-hub/data/idempotency.db，常驻模式）' if cfg.idempotency else '关闭'}")
     if os.environ.get("GITHUB_ACTIONS", "").lower() == "true":
         print("  运行环境：GitHub Actions（pull 已自动禁用）")
     print("提示：密钥只在环境变量中读取，不会出现在本程序输出的文件里。")
@@ -75,7 +76,7 @@ def cmd_selftest() -> None:
         )
         t2 = parse_task(p2)
         assert t2.assignee == "workbuddy", f"「指派：」格式或括号注解剥离失败: {t2.assignee}"
-    print("  [1/11] 任务解析          OK")
+    print("  [1/14] 任务解析          OK")
 
     # 2) 评审 JSON 解析（容忍 ```json 包裹）
     sample = (
@@ -84,30 +85,30 @@ def cmd_selftest() -> None:
     )
     parsed = _try_parse_json(sample)
     assert parsed and parsed["total"] == 35, "评审 JSON 解析失败"
-    print("  [2/11] 评审 JSON 解析    OK")
+    print("  [2/14] 评审 JSON 解析    OK")
 
     # 3) 阈值判定
     assert PASS_SCORE == 24, "PASS_SCORE 阈值异常"
-    print("  [3/11] 评审阈值          OK")
+    print("  [3/14] 评审阈值          OK")
 
     # 4) 评审渲染 + VERDICT 结论头（04 号方案 B 增强项 3）
     md = render_review_md(parsed, "测试任务")
     assert "评审：测试任务" in md and "35 / 40" in md, "评审渲染失败"
     assert md.startswith("**VERDICT: PASS**"), "评审文件缺少 VERDICT 结论头"
     assert parse_verdict_line(md.splitlines()[0]) == ("PASS", 35), "VERDICT 行解析失败"
-    print("  [4/11] 评审渲染+VERDICT  OK")
+    print("  [4/14] 评审渲染+VERDICT  OK")
 
     # 5) 注册表与别名
     reg = build_registry()
     assert reg.get("deepseek-harness") is not None, "别名 deepseek-harness 失效"
     assert reg.get("豆包") is not None, "别名 豆包 失效"
     assert reg.get("no-such-adapter") is None, "未知适配器应返回 None"
-    print("  [5/11] 适配器注册表      OK")
+    print("  [5/14] 适配器注册表      OK")
 
     # 6) 配置探测（仓库路径自动发现）
     cfg = Config.from_env()
     assert (cfg.repo_path / "tasks").is_dir(), f"仓库探测失败: {cfg.repo_path}"
-    print("  [6/11] 仓库路径探测      OK")
+    print("  [6/14] 仓库路径探测      OK")
 
     # 7) 失败处理（design/02、03 P0 前置改动）：
     #    失败不写结果文件 → 下一轮重跑 → 成功后写出 → 再下一轮被正确去重
@@ -172,7 +173,7 @@ def cmd_selftest() -> None:
         for t in hub.scan_tasks():
             assert t.path.stem not in seen or False, "同轮重复处理"
             seen.add(t.path.stem)
-    print("  [7/11] 失败重跑+去重    OK")
+    print("  [7/14] 失败重跑+去重    OK")
 
     # ===== 以下为 DAG 编排用例（design/02）=====
 
@@ -208,7 +209,7 @@ def cmd_selftest() -> None:
     s8 = hub8.run_once()
     assert all(x["status"] in {"skipped_cycle"} for x in s8), f"环依赖任务应全链 skipped: {s8}"
     assert not list((root8 / "results").glob("*.result.md")), "环依赖不应写任何结果文件"
-    print("  [8/11] 环依赖报错       OK")
+    print("  [8/14] 环依赖报错       OK")
 
     # 9) 缺失依赖报错（design/02 §2）：引用不存在的 id → "依赖缺失"而非环依赖
     root9, hub9 = _make_temp_hub({
@@ -224,7 +225,7 @@ def cmd_selftest() -> None:
     assert statuses9.get("x") == "skipped_missing", f"x 应报依赖缺失: {statuses9}"
     y_status = statuses9.get("y") or statuses9.get("任务：y")
     assert y_status == "done", f"无依赖任务 y 应照常执行: {statuses9}"
-    print("  [9/11] 缺失依赖报错     OK")
+    print("  [9/14] 缺失依赖报错     OK")
 
     # 10) 失败只重跑失败节点（design/02 §5）：base 成功复用，mid 失败重跑，leaf 随后就绪
     class _FailOnceAdapter:
@@ -270,7 +271,7 @@ def cmd_selftest() -> None:
     leaf_prompt = ad10.prompts["LEAF"][0]
     assert "===== 上游任务 mid 的产出 =====" in leaf_prompt, "leaf 未收到 mid 的上游产出"
     assert "产出[MID]" in leaf_prompt, "上游产出内容未进入下游 prompt"
-    print("  [10/11] 失败只重跑失败节点 OK")
+    print("  [10/14] 失败只重跑失败节点 OK")
 
     # 11) 并行上限（design/02 §3）：6 个无依赖任务，max_concurrent=3，观测并发 ≤3 且 ≥2
     import threading as _threading
@@ -300,9 +301,81 @@ def cmd_selftest() -> None:
     hub11.run_once(max_concurrent=3)
     assert slow.max_observed <= 3, f"并发超出上限: {slow.max_observed}"
     assert slow.max_observed >= 2, f"未发生并行（max={slow.max_observed}）"
-    print("  [11/11] 并行上限        OK")
+    print("  [11/14] 并行上限        OK")
 
-    print("=== 自检通过 11/11 ===")
+    # ===== 以下为幂等存储用例（design/03）=====
+
+    # 12) 重复投递去重 + 状态语义（design/03 §3、§4）
+    from .idempotency import IdempotencyStore
+
+    with tempfile.TemporaryDirectory() as td:
+        store = IdempotencyStore(_Path(td) / "data" / "idempotency.db")
+        # 新投递领取成功；同 (delivery_id, task_id) 再次领取被拒（去重）
+        assert store.try_claim("d1", "t1") is True, "首次领取应成功"
+        assert store.try_claim("d1", "t1") is False, "重复领取应被拒绝"
+        # done 不可重跑（与 results 存在性一致）
+        store.mark_done("d1", "t1")
+        assert store.try_claim("d1", "t1") is False, "done 后不应可重跑"
+        # failed 允许重试，attempt 递增（先领取 → 失败 → 再领取）
+        assert store.try_claim("d1", "t2") is True, "t2 首次领取应成功"
+        store.mark_failed("d1", "t2")
+        assert store.try_claim("d1", "t2") is True, "failed 应允许重试"
+        attempt = store.conn.execute(
+            "SELECT attempt FROM idempotency WHERE delivery_id='d1' AND task_id='t2'"
+        ).fetchone()[0]
+        assert attempt == 2, f"failed 重试后 attempt 应为 2: {attempt}"
+        # 心跳刷新 updated_at
+        before = store.conn.execute(
+            "SELECT updated_at FROM idempotency WHERE delivery_id='d1' AND task_id='t2'"
+        ).fetchone()[0]
+        store.heartbeat("d1", "t2")
+        after = store.conn.execute(
+            "SELECT updated_at FROM idempotency WHERE delivery_id='d1' AND task_id='t2'"
+        ).fetchone()[0]
+        assert after >= before, "心跳应刷新 updated_at"
+        store.close()
+    print("  [12/14] 重复投递去重    OK")
+
+    # 13) claimed 超时回收（design/03 §3：崩溃残留 600s 后 → failed，可重试）
+    with tempfile.TemporaryDirectory() as td:
+        store = IdempotencyStore(_Path(td) / "data" / "idempotency.db")
+        assert store.try_claim("d2", "t2") is True
+        assert store.try_claim("d2", "t2") is False, "未超时 claimed 不应被抢"
+        # 模拟崩溃残留：把 updated_at 回拨 700 秒（超过 600s 回收线）
+        store.conn.execute(
+            "UPDATE idempotency SET updated_at = datetime('now', '-700 seconds', 'localtime')"
+            " WHERE delivery_id='d2' AND task_id='t2'"
+        )
+        store.conn.commit()
+        reclaimed = store.reclaim_stale()
+        assert reclaimed == 1, f"应回收 1 条超时 claimed: {reclaimed}"
+        status = store.conn.execute(
+            "SELECT status FROM idempotency WHERE delivery_id='d2' AND task_id='t2'"
+        ).fetchone()[0]
+        assert status == "failed", f"回收后应为 failed: {status}"
+        # failed 可再次领取（重试），同投递下一 delivery 也可
+        assert store.try_claim("d3", "t2") is True, "回收后新投递应能领取"
+        # 未超时的 claimed 不被误回收
+        assert store.reclaim_stale() == 0, "未超时 claimed 不应被回收"
+        store.close()
+    print("  [13/14] claimed 超时回收 OK")
+
+    # 14) 数据库文件不被 git 提交（design/03 §2：.gitignore 排除 *.db / data/）
+    project_dir = _Path(__file__).resolve().parent.parent  # agent-hub/
+    ignore_text = (project_dir / ".gitignore").read_text(encoding="utf-8")
+    for pattern in ("*.db", "*.db-wal", "*.db-shm", "data/"):
+        assert pattern in ignore_text, f".gitignore 缺少 {pattern}"
+    import subprocess as _subprocess
+
+    for rel in ("data/idempotency.db", "data/x.db-wal"):
+        probe = _subprocess.run(
+            ["git", "check-ignore", "-q", rel],  # 注意：-q 只接受单个路径
+            cwd=str(project_dir), capture_output=True,
+        )
+        assert probe.returncode == 0, f"git check-ignore 未命中 {rel}"
+    print("  [14/14] DB 不进 git     OK")
+
+    print("=== 自检通过 14/14 ===")
 
 
 def main() -> None:

@@ -12,6 +12,10 @@
 - 失败留档写到 results/failures/<task>.failed.md（追加式），不参与去重判定；
 - 失败任务下一轮可重跑，成功任务的结果文件仍是唯一去重依据。
 
+幂等存储（design/03）：常驻模式下用 SQLite（agent-hub/data/idempotency.db，WAL）
+做投递级领取互斥 + 超时回收 + TTL 清理；Actions 模式无持久盘，幂等仍靠 results
+存在性 + concurrency group（刻意取舍）。DB 已被 .gitignore 排除，绝不入库。
+
 任务文件格式约定（见 muse-work-hub/tasks/）：
     # 任务：xxx
     - 指派给：deepseek / codex / workbuddy ...
@@ -44,6 +48,7 @@ class Config:
     auto_commit: bool
     auto_push: bool
     reviewer: str
+    idempotency: bool = True  # design/03：SQLite 幂等表（仅常驻模式有效，Actions 无持久盘）
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -78,6 +83,7 @@ class Config:
             auto_commit=os.environ.get("AUTO_COMMIT", "true").lower() == "true",
             auto_push=os.environ.get("AUTO_PUSH", "false").lower() == "true",
             reviewer=os.environ.get("REVIEWER", "doubao").strip().lower(),
+            idempotency=os.environ.get("IDEMPOTENCY_ENABLED", "true").strip().lower() == "true",
         )
 
 
@@ -128,6 +134,20 @@ class Hub:
         self.registry = registry
         self.tasks_dir = config.repo_path / "tasks"
         self.results_dir = config.repo_path / "results"
+        self._store = None  # 幂等表懒加载（design/03：数据库文件在 agent-hub/data/）
+
+    @property
+    def store(self):
+        """幂等存储（design/03 §2）：agent-hub/data/idempotency.db，懒加载。
+
+        IDEMPOTENCY_ENABLED=false 时返回 None（跳过幂等表，仅靠 results 存在性）。
+        """
+        if self._store is None and self.config.idempotency:
+            from .idempotency import IdempotencyStore
+
+            db_path = Path(__file__).resolve().parent.parent / "data" / "idempotency.db"
+            self._store = IdempotencyStore(db_path)
+        return self._store
 
     def git_pull(self) -> str:
         if not self.config.auto_pull:
@@ -174,6 +194,17 @@ class Hub:
         print(f"[hub] {pull_msg}")
 
         self.results_dir.mkdir(parents=True, exist_ok=True)
+
+        # 幂等表维护（design/03 §3、§5）：每轮开始顺手回收超时 claimed + TTL/上限清理
+        delivery_id = f"poll-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+        if self.store is not None:
+            reclaimed = self.store.reclaim_stale()
+            if reclaimed:
+                print(f"[hub] 幂等表：回收 {reclaimed} 条超时 claimed（→failed，可重试）")
+            removed = self.store.cleanup()
+            if removed:
+                print(f"[hub] 幂等表：清理 {removed} 条过期记录")
+
         tasks = self.scan_tasks()
         dag, batches, cycles, missing = self.build_dag(tasks)
 
@@ -198,7 +229,10 @@ class Hub:
                 summaries.append({"task": node, "status": "skipped_cycle", "changed": False})
 
         # Kahn 分批执行（design/02 §3）：同批无依赖可并行，失败只重跑失败节点
-        summaries.extend(self.execute_dag(tasks, batches, max_concurrent=max_concurrent))
+        summaries.extend(
+            self.execute_dag(tasks, batches, max_concurrent=max_concurrent,
+                             delivery_id=delivery_id)
+        )
 
         done = [s for s in summaries if s.get("changed")]
         if done:
@@ -290,14 +324,16 @@ class Hub:
         return dag, batches, cycles, missing
 
     def execute_dag(
-        self, tasks: list[ParsedTask], batches: list[list[str]], max_concurrent: int = 3
+        self, tasks: list[ParsedTask], batches: list[list[str]],
+        max_concurrent: int = 3, delivery_id: str = "",
     ) -> list[dict]:
         """按拓扑批次执行任务（design/02 §3、§5）。
 
         - 同批内并发执行（线程池，上限 max_concurrent，默认 3：IO 密集 + 保护 API 限速）；
         - 上游未完成（失败/留给本体/无适配器）→ 下游本轮 skipped_by_dependency，不写结果文件，
           下一轮自然重试（轮询容错）；
-        - 成功节点结果文件存在 → 下一轮被 _handle_task 复用跳过，失败节点无结果文件 → 只重跑失败节点。
+        - 成功节点结果文件存在 → 下一轮被 _handle_task 复用跳过，失败节点无结果文件 → 只重跑失败节点；
+        - delivery_id 透传给幂等表（design/03，空串表示不启用投递级幂等）。
         """
         task_map = {t.path.stem: t for t in tasks}
         summaries: list[dict] = []
@@ -331,7 +367,7 @@ class Hub:
             if workers > 1:
                 print(f"[hub] 并行执行 {len(runnable)} 个任务（并发上限 {workers}）")
             with ThreadPoolExecutor(max_workers=workers) as pool:
-                results = list(pool.map(self._handle_task, runnable))
+                results = list(pool.map(lambda t: self._handle_task(t, delivery_id), runnable))
             for task, s in zip(runnable, results):
                 if s.get("status") in {"done", "skipped"}:
                     completed.add(task.path.stem)
@@ -396,7 +432,7 @@ class Hub:
         ]
         (self.results_dir / "INDEX.md").write_text("\n".join(lines), encoding="utf-8")
 
-    def _handle_task(self, task: ParsedTask) -> dict:
+    def _handle_task(self, task: ParsedTask, delivery_id: str = "") -> dict:
         result_path = self.results_dir / task.result_filename
         if result_path.exists():
             print(f"[hub] 跳过（结果已存在）：{task.path.name}")
@@ -423,6 +459,16 @@ class Hub:
                 "changed": False,
             }
 
+        # 投递级幂等（design/03 §6 判定顺序）：results 检查（上）→ 幂等表领取（此）
+        # → 执行 → done/failed。领取失败 = 同一投递内另一执行体正在跑。
+        store = self.store if delivery_id else None
+        if store is not None and not store.try_claim(delivery_id, task.path.stem):
+            print(f"[hub] 跳过（已被同投递领取）：{task.path.name}")
+            return {
+                "task": task.name, "status": "skipped_claimed",
+                "detail": "幂等表显示该任务已被领取", "changed": False,
+            }
+
         print(f"[hub] 处理 {task.path.name} → {adapter.name}（指派：{task.assignee}）")
         # 下游任务可引用上游产出（design/02 §8：正文 + 上游 result，8000 字符截断）
         prompt_content = task.content
@@ -430,12 +476,32 @@ class Hub:
             ctx = self._upstream_context(task.depends_on)
             if ctx:
                 prompt_content = f"{task.content}\n\n{ctx}"
-        resp = adapter.run(prompt_content)
+
+        # 心跳（design/03 §3）：长任务期间定期刷新 claimed 的 updated_at，防超时误回收
+        stop_beat = None
+        if store is not None:
+            import threading
+
+            stop_beat = threading.Event()
+
+            def _beat() -> None:
+                while not stop_beat.wait(60):  # 60s 一次，远小于 600s 回收线
+                    store.heartbeat(delivery_id, task.path.stem)
+
+            threading.Thread(target=_beat, daemon=True).start()
+
+        try:
+            resp = adapter.run(prompt_content)
+        finally:
+            if stop_beat is not None:
+                stop_beat.set()
 
         # 失败处理（design/02、03 P0 前置改动）：
         # 不写 results/<task>.result.md（不参与去重 → 下一轮可重跑），
         # 失败留档写到 results/failures/<task>.failed.md（换名存放，追加式）。
         if not resp.ok:
+            if store is not None:
+                store.mark_failed(delivery_id, task.path.stem)
             failure_path = self._record_failure(task, adapter.name, resp.error)
             print(f"[hub] 执行失败，已留档 {failure_path.name}（结果文件未写出，下一轮重跑）")
             return {
@@ -447,6 +513,9 @@ class Hub:
                 "error": resp.error,
                 "changed": True,  # 失败留档也应 commit，便于 Muse/人工看到失败原因
             }
+
+        if store is not None:
+            store.mark_done(delivery_id, task.path.stem)
 
         result_body = (
             f"# {task.name}\n\n"
