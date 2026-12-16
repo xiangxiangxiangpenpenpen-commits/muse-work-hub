@@ -124,3 +124,39 @@ OpenAI `/chat/completions` 的服务都能直接接。
 2. 失败重试与任务超时保护
 3. 结果自动回写 issue / 通知 Muse（repository_dispatch）
 4. GUI 桌面端适配器（反重力、豆包桌面版，靠 UI 自动化）
+
+## 常驻运行器（Resident Runner）
+
+让网关在云电脑上一直跑着，不用每次手动触发（PROJECT_PLAN 第 5 项）。
+
+### 手动启动
+
+```
+双击仓库根目录的 scripts\start-resident.cmd
+```
+
+脚本行为：
+- 自动最小化窗口后台运行 `python -m agenthub.main --poll`；
+- 日志追加写 `agent-hub\data\logs\resident.log`（`data/` 不进 git）；
+- **崩溃自动重启**：网关退出码非 0（崩溃）时等 30 秒自动重启；
+- **干净停机**：在最小化窗口里按 Ctrl+C，网关以退出码 0 退出，脚本随之停止，不会误重启。
+
+单轮保护（在网关进程内，`agenthub/resident.py`）：
+- 任何一轮抛异常只影响本轮：捕获、写审计日志 `runner_error`、进程继续；
+- 连续失败按指数退避（基间隔 × 2^n），封顶 1800 秒节流，不会刷屏；
+- 每轮结束写心跳 `agent-hub\data\heartbeat.json`（上次运行时间 / 状态 /
+  连续失败次数 / 队列深度 / 下次运行延迟），`--status` 会读取展示。
+
+### 开机自启（Windows 任务计划程序，手动配置步骤）
+
+1. Win + R 输入 `taskschd.msc` 打开"任务计划程序"；
+2. 右侧"操作"栏点"创建基本任务"，名称填 `agenthub-resident`；
+3. 触发器选"计算机启动时"（或"登录时"，二选一：登录时更稳妥，有用户会话）；
+4. 操作选"启动程序"，程序填：
+   `C:\Users\<你>\...\muse-work-hub\scripts\start-resident.cmd`（用绝对路径）；
+5. 建议勾选属性里的"不管用户是否登录都要运行"仅在用"计算机启动时"触发时需要；
+   用"登录时"触发则保持默认即可；
+6. 完成后可在任务列表右键"运行"验证：最小化窗口出现、
+   `agent-hub\data\heartbeat.json` 开始按轮刷新即说明正常。
+
+> 本仓库只提供步骤说明，不会替你修改系统设置。
