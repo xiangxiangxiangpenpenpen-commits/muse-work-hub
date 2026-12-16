@@ -1,7 +1,7 @@
 ---
-status: open
+status: claimed
 assignee: doubao
-claimed_by: ""
+claimed_by: "doubao"
 updated_at: 2026-12-17T01:58:00+08:00
 ---
 # 任务：网关认领感知——scan_tasks 跳过他人已认领任务（约 40 分钟）
