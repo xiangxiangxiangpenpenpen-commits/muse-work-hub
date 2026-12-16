@@ -1,8 +1,8 @@
 ---
-status: open
+status: claimed
 assignee: doubao
-claimed_by: ""
-updated_at: 2026-12-17T01:03:20+08:00
+claimed_by: doubao
+updated_at: 2026-12-16T17:22:04Z
 ---
 # 任务：桌面调度网关 HTTP 服务（dispatch-server）
 
