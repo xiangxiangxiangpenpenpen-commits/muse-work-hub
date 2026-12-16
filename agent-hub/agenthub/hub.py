@@ -26,12 +26,14 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 from .adapters import AdapterRegistry
@@ -41,6 +43,20 @@ from .security import scan_secrets
 
 # 上游产出注入下游 prompt 的总字符上限（design/02 §8 假设：8000 截断 + 注明）
 UPSTREAM_CONTEXT_LIMIT = 8000
+
+
+@lru_cache(maxsize=1)
+def _claim_api():
+    """复用仓库 tools/claim.py 的锁语义，避免 hub 另写一套过期规则。"""
+    path = Path(__file__).resolve().parents[2] / "tools" / "claim.py"
+    if not path.is_file():
+        raise RuntimeError(f"认领锁实现不存在：{path}")
+    spec = importlib.util.spec_from_file_location("_muse_work_hub_claim", path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("无法加载认领锁实现")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 @dataclass
@@ -98,6 +114,10 @@ class ParsedTask:
     assignee: str
     content: str
     depends_on: list[str] = field(default_factory=list)  # design/02 §1：可选依赖字段
+    claimed: bool = False
+    claimed_by: str = ""
+    claim_status: str = "none"  # none / own / expired（他人活跃锁不会返回）
+    claim_expires_at: str = ""
 
     @property
     def result_filename(self) -> str:
@@ -218,15 +238,21 @@ class Hub:
         out = out.strip()
         return f"[git {' '.join(args)}] rc={rc} {out[:200]}"
 
-    def scan_tasks(self) -> list[ParsedTask]:
+    def scan_tasks(self, worker: str | None = None) -> list[ParsedTask]:
+        """扫描可派发任务；他人活跃锁跳过，自己的锁/过期锁/无锁正常。
+
+        worker 缺省时读 HUB_WORKER。身份未配置时所有活跃锁都按他人处理，
+        宁可少派也不重复执行。锁文件只读，绝不在扫描阶段创建、续期或删除。
+        """
         if not self.tasks_dir.exists():
             return []
+        current_worker = (os.environ.get("HUB_WORKER", "") if worker is None else worker).strip().lower()
         # v0.2 遗留修复第 3 项：坏任务文件（编码错误/读取失败/解析异常）只跳过自己，
         # 不再因为一个文件让整轮 poll 退出；留审计 task_skipped 便于排查。
         tasks: list[ParsedTask] = []
         for path in sorted(self.tasks_dir.glob("*.md")):
             try:
-                tasks.append(parse_task(path))
+                task = parse_task(path)
             except Exception as exc:  # noqa: BLE001 - 单文件坏掉不能拖垮整轮
                 detail = f"任务文件解析失败（已跳过）：{exc}"
                 print(f"[hub] ERROR {path.name}：{detail}")
@@ -234,6 +260,47 @@ class Hub:
                     self.audit.log("task_skipped", task_id=path.stem, detail=detail)
                 except Exception:  # noqa: BLE001 - 审计失败也不能影响主流程
                     pass
+                continue
+
+            lock_path = self.tasks_dir / f"{path.stem}.claim.json"
+            if not lock_path.exists():
+                tasks.append(task)
+                continue
+            try:
+                api = _claim_api()
+                claim = api.read_claim(lock_path)
+                if claim is None:  # exists() 后被 release 的正常竞态，按无锁处理。
+                    tasks.append(task)
+                    continue
+                active = bool(api.is_active(claim))
+            except Exception as exc:  # 锁状态无法确认时 fail closed，避免重复派发。
+                task.claim_status = "invalid"
+                detail = f"认领锁无法确认（已安全跳过）：{exc}"
+                print(f"[hub] ERROR {path.name}：{detail}")
+                try:
+                    self._audit_log("task_skipped", task, detail=detail)
+                except Exception:
+                    pass
+                continue
+
+            task.claimed = active
+            task.claimed_by = str(claim.get("worker", "")).strip()
+            task.claim_expires_at = str(claim.get("expires_at", ""))
+            if active:
+                holder = task.claimed_by.lower()
+                if not current_worker or holder != current_worker:
+                    task.claim_status = "claimed"
+                    detail = f"他人活跃认领：worker={task.claimed_by or '未知'}，expires={task.claim_expires_at}"
+                    print(f"[hub] 跳过（{detail}）：{path.name}")
+                    try:
+                        self._audit_log("task_skipped", task, detail=detail)
+                    except Exception:
+                        pass
+                    continue
+                task.claim_status = "own"
+            else:
+                task.claim_status = "expired"
+            tasks.append(task)
         return tasks
 
     def run_once(self, max_concurrent: int = 3) -> list[dict]:

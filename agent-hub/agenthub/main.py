@@ -1019,7 +1019,8 @@ def cmd_selftest() -> None:
     for cmd_file in cmd_files:
         text35 = cmd_file.read_text(encoding="utf-8", errors="replace")
         # 形如 %VAR" 或 %VAR 紧跟引号/空白/行尾（应为 %VAR%）：抓未闭合的变量引用
-        unclosed = re.findall(r"%[A-Za-z_][A-Za-z0-9_]*(?=[\"'\s]|$)", text35)
+        # 排除批处理 for-loop 的 %%I / %%I 引用；单独未闭合的 %VAR 仍会被抓。
+        unclosed = re.findall(r"(?<!%)%[A-Za-z_][A-Za-z0-9_]*(?=[\"'\s]|$)", text35)
         assert not unclosed, \
             f"{cmd_file.name} 存在未闭合的 %VAR（漏尾部 %）: {unclosed[:5]}"
     print("  [35/36] 启动脚本 %VAR% 闭合 OK")
@@ -1036,7 +1037,64 @@ def cmd_selftest() -> None:
     assert "rem " in low36 or "@echo off" in low36, "脚本应有基本批处理结构"
     print("  [36/36] 启动脚本关键命令   OK")
 
-    print("=== 自检通过 36/36 ===")
+    # 37) 认领感知扫描：他人活跃锁跳过，自己的锁/过期锁/无锁正常，坏锁 fail closed
+    import json as _json
+
+    with tempfile.TemporaryDirectory() as td:
+        root37 = _Path(td)
+        tasks37_dir = root37 / "tasks"
+        tasks37_dir.mkdir()
+        (root37 / "results").mkdir()
+        stems37 = ("other-active", "own-active", "expired", "no-lock", "bad-lock")
+        for stem in stems37:
+            (tasks37_dir / f"{stem}.md").write_text(
+                f"# 任务：{stem}\n- 指派给：deepseek\n## 任务内容\n内容\n", encoding="utf-8")
+
+        def _write_lock37(stem: str, worker: str, expires: str) -> None:
+            (tasks37_dir / f"{stem}.claim.json").write_text(
+                _json.dumps({"version": 1, "task": stem, "worker": worker,
+                             "created_at": "2026-01-01T00:00:00Z", "expires_at": expires,
+                             "ttl_seconds": 7200}, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8")
+
+        _write_lock37("other-active", "workbuddy", "2999-01-01T00:00:00Z")
+        _write_lock37("own-active", "doubao", "2999-01-01T00:00:00Z")
+        _write_lock37("expired", "workbuddy", "2000-01-01T00:00:00Z")
+        (tasks37_dir / "bad-lock.claim.json").write_text("{bad json", encoding="utf-8")
+        locks_before37 = {p.name: p.read_bytes() for p in tasks37_dir.glob("*.claim.json")}
+        hub37 = Hub(Config(repo_path=root37, auto_pull=False, auto_commit=False,
+                           auto_push=False, reviewer="none"), build_registry())
+        scanned37 = hub37.scan_tasks(worker="doubao")
+        by_stem37 = {t.path.stem: t for t in scanned37}
+        assert set(by_stem37) == {"own-active", "expired", "no-lock"}, \
+            f"他人活跃锁/坏锁应跳过，自己的锁/过期锁/无锁应保留: {set(by_stem37)}"
+        own37 = by_stem37["own-active"]
+        assert own37.claimed and own37.claimed_by == "doubao" and own37.claim_status == "own"
+        assert own37.claim_expires_at == "2999-01-01T00:00:00Z"
+        expired37 = by_stem37["expired"]
+        assert not expired37.claimed and expired37.claim_status == "expired"
+        none37 = by_stem37["no-lock"]
+        assert not none37.claimed and none37.claim_status == "none"
+        anonymous37 = hub37.scan_tasks(worker="")
+        assert {t.path.stem for t in anonymous37} == {"expired", "no-lock"}, \
+            "未配置执行者时，所有活跃锁都必须按他人处理"
+        locks_after37 = {p.name: p.read_bytes() for p in tasks37_dir.glob("*.claim.json")}
+        assert locks_after37 == locks_before37, "scan_tasks 不得创建、续期、改写或删除锁文件"
+
+        saved_worker37 = os.environ.get("HUB_WORKER")
+        os.environ["HUB_WORKER"] = "doubao"
+        try:
+            env_scan37 = hub37.scan_tasks()
+        finally:
+            if saved_worker37 is None:
+                os.environ.pop("HUB_WORKER", None)
+            else:
+                os.environ["HUB_WORKER"] = saved_worker37
+        assert "own-active" in {t.path.stem for t in env_scan37}, \
+            "scan_tasks() 默认应读取 HUB_WORKER 识别自己的锁"
+    print("  [37/37] 认领感知扫描     OK")
+
+    print("=== 自检通过 37/37 ===")
 
 
 def main() -> None:
