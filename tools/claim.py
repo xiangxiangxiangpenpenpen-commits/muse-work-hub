@@ -162,9 +162,13 @@ def release(root: Path, stem: str) -> bool:
 def active_claims(root: Path) -> list[dict]:
     claims = []
     for path in sorted((root / "tasks").glob("*.claim.json")):
-        data = read_claim(path)
-        if data and is_active(data):
-            claims.append(data)
+        try:
+            data = read_claim(path)
+            if data and is_active(data):
+                claims.append(data)
+        except ClaimError as exc:
+            # 单个坏锁不能拖垮整个列表；check / claim 对该锁仍会明确报错。
+            print(f"WARNING: 跳过损坏认领文件 {path}：{exc}", file=sys.stderr)
     return claims
 
 

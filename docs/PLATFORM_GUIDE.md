@@ -58,7 +58,7 @@ muse-work-hub/
 | `webhook.py` | Webhook 信号：签名校验、双 secret 轮换、防重放（锦上添花项） |
 | `cost.py` | 成本看板：用量计数、按月汇总、阈值告警，单价走配置 |
 
-> 当前状态：v0.2 遗留的 6 项问题已核查修复，网关自检为 **34/34**；`results/INDEX.md` 已完成一轮全量补全，后续新增结果由网关滚动刷新。
+> 当前状态：v0.2 遗留的 6 项问题已核查修复，网关自检为 **36/36**；`results/INDEX.md` 已改为自评 / 独立评审双列，运行 `tools/status_board.py` 与看板一起刷新；旧网关写入器的兼容边界见 3.2。
 
 ### 1.3 任务 → 结果 → 评审 的流转
 
@@ -225,7 +225,7 @@ python3 tools/claim.py release <任务名>
 ```bash
 cd agent-hub
 cp .env.example .env          # 需要 API 时才填 key；不填就是离线降级
-python -m agenthub.main --selftest          # 先自检，当前 34/34
+python -m agenthub.main --selftest          # 先自检，当前 36/36
 python -m agenthub.main --status            # 看适配器、配置、成本、队列状态
 python -m agenthub.main --once              # 跑一轮试试
 python -m agenthub.main --poll --interval 300   # 常驻，每 300 秒一轮（默认就是 300）
@@ -268,9 +268,9 @@ python -m agenthub.main --poll --interval 300   # 常驻，每 300 秒一轮（�
 **① 推送被拒：`without workflow scope` / API 403**
 原因：Token 缺工作流权限。处理：按第 5 节补 **Workflows: Read and write**（或 classic 勾 `workflow`）。补完直接重推即可，本地提交不会丢。
 
-**② 任务被「占位结果」消费掉了**
-现象：结果文件有了，但内容是离线占位文本，网关却已认为任务完成（去重只看结果文件是否存在）。
-处理：先核对 `results/<任务名>.result.md` 内容；确属占位的，由 Muse 决定后**删除或改名该结果文件**再重跑（别默默覆盖别人的交付）；之后投正式任务前配好 Secrets，或明确改派给本体工人。
+**② 任务被「离线占位」消费掉了**
+现象：canonical 结果文件是 none/fallback 占位，旧网关仅因文件存在就跳过。
+处理：标记单独一行 `placeholder_invalid: true`，看板与 INDEX 会显示“占位作废、未完成”。旧网关尚未识别取消状态和显式结果路径前，**保留作废墓碑，不要直接删除或改名**，否则会被重新消费；真实交付仍按任务指定路径保留。待网关支持新判定后，再由 Muse 安全清理墓碑。
 
 **③ `[skip ci]` 漏写**
 后果：这次回写可能多触发一轮 Actions（空跑或重复评审）。
@@ -284,13 +284,13 @@ python -m agenthub.main --poll --interval 300   # 常驻，每 300 秒一轮（�
 ```bash
 cd agent-hub && python -m agenthub.main --selftest
 ```
-输出形如 `[12/34] 重复投递去重 OK`，**最后一行是 `=== 自检通过 34/34 ===` 才算全过**。卡在第几项，就去查对应模块（任务解析→`hub.py`，队列→`queue.py`，成本→`cost.py`，安全→`security.py`/`audit.py`）；再跑 `--status` 核对配置、仓库路径、密钥状态。
+输出形如 `[35/36] 启动脚本 %VAR% 闭合 OK`，**最后一行是 `=== 自检通过 36/36 ===` 才算全过**。卡在第几项，就去查对应模块（任务解析→`hub.py`，队列→`queue.py`，成本→`cost.py`，安全→`security.py`/`audit.py`）；再跑 `--status` 核对配置、仓库路径、密钥状态。
 
 **⑥ 网关找不到仓库 / 状态不对**
 设 `HUB_REPO_PATH=<仓库本地绝对路径>`，或确认 `agent-hub` 就在 `muse-work-hub` 里面（自动探测依赖这个布局）。
 
 **⑦ 看板不是最新**
-手动刷新：`python3 tools/status_board.py`（仓库根目录），然后提交 `status.html`。
+手动刷新：`python3 tools/status_board.py`（仓库根目录），然后显式提交 `status.html` 与 `results/INDEX.md`。
 自动刷新**已跑通**：`.github/workflows/status-board.yml` 已上线，Actions 实际运行绿勾，`status-board-bot` 会自动提交 `chore: 自动刷新状态看板 [skip ci]` 且只回写 `status.html`。发现内容滞后时仍可先手动生成，并到 Actions 页面核对最近一次运行状态。
 
 ---
@@ -298,7 +298,7 @@ cd agent-hub && python -m agenthub.main --selftest
 ## 7. 快速上手：从零到派第一个任务
 
 1. **克隆**：`git clone <仓库地址> muse-work-hub && cd muse-work-hub`（私有库需配好 Token）。
-2. **自检**：`cd agent-hub && python -m agenthub.main --selftest`，看到 `=== 自检通过 34/34 ===`；再 `python -m agenthub.main --status` 看适配器与配置。
+2. **自检**：`cd agent-hub && python -m agenthub.main --selftest`，看到 `=== 自检通过 36/36 ===`；再 `python -m agenthub.main --status` 看适配器与配置。
 3. **想清楚派给谁**：重活、复杂代码和文档手册找主力豆包；轻活 / 例行小任务找 WorkBuddy（省积分）；要真实 API 调用才需要配 Secrets。
 4. **写任务**：回仓库根目录，按 3.1 的模板新建 `tasks/2026-12-16-doubao-demo.md`，写清指派、要做的事、约束、交付路径。
 5. **提交**：`git add tasks/2026-12-16-doubao-demo.md && git commit -m "新任务：豆包做演示 [skip ci]" && git push origin main`。
@@ -318,7 +318,7 @@ cd agent-hub && python -m agenthub.main --selftest
 | 跑一轮调度 | `agent-hub/`：`python -m agenthub.main --once` |
 | 常驻轮询 | `agent-hub/`：`python -m agenthub.main --poll --interval 300` |
 | 刷新看板 | 仓库根目录：`python3 tools/status_board.py` |
-| 提交交付 | 仓库根目录：`git add -A && git commit -m "说明 [skip ci]" && git push origin main` |
+| 提交交付 | 仓库根目录：`git add tasks/xxx.md results/xxx.result.md results/xxx.review.md && git commit -m "说明 [skip ci]" && git push origin main`（按实际改动显式列路径，禁用 `-A`） |
 
 ---
 
