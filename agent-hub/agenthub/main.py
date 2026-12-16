@@ -1132,7 +1132,47 @@ def cmd_selftest() -> None:
         assert by_stem38["unknown"].task_status == "in_progress"
     print("  [38/38] front-matter 状态扫描 OK")
 
-    print("=== 自检通过 38/38 ===")
+    # 39) front-matter 引号+注释组合，以及 done 跳过的 task_skipped 审计
+    from .hub import _front_matter_status
+
+    with tempfile.TemporaryDirectory() as td:
+        root39 = _Path(td)
+        tasks39_dir = root39 / "tasks"
+        tasks39_dir.mkdir()
+        (root39 / "results").mkdir()
+        body39 = "- 指派给：deepseek\n## 任务内容\n内容\n"
+        texts39 = {
+            "quoted-done-comment": '"done" # comment',
+            "quoted-cancelled-comment": "'cancelled'  # x",
+            "plain-done": "done",
+            "quoted-done": '"done"',
+            "plain-done-comment": "done # x",
+            "open-comment": "open # keep",
+        }
+        for stem, status in texts39.items():
+            (tasks39_dir / f"{stem}.md").write_text(
+                f"---\nstatus: {status}\n---\n# 任务：{stem}\n{body39}", encoding="utf-8")
+        assert _front_matter_status((tasks39_dir / "quoted-done-comment.md").read_text(encoding="utf-8")) == "done"
+        assert _front_matter_status((tasks39_dir / "quoted-cancelled-comment.md").read_text(encoding="utf-8")) == "cancelled"
+        assert parse_task(tasks39_dir / "quoted-done.md").task_status == "done"
+        assert parse_task(tasks39_dir / "plain-done-comment.md").task_status == "done"
+
+        hub39 = Hub(Config(repo_path=root39, auto_pull=False, auto_commit=False,
+                           auto_push=False, reviewer="none"), build_registry())
+        hub39._audit = AuditLogger(root39 / "data" / "audit.log.jsonl")
+        scanned39 = hub39.scan_tasks(worker="doubao")
+        assert {t.path.stem for t in scanned39} == {"open-comment"}, \
+            f"引号+注释的终态应跳过，open+注释应保留: {[t.path.stem for t in scanned39]}"
+        assert scanned39[0].task_status == "open"
+        assert "task_skipped" in EVENTS, "task_skipped 必须登记在审计事件枚举中"
+        skipped39 = {r.get("task_id") for r in hub39.audit.read_all()
+                     if r.get("event") == "task_skipped"}
+        assert skipped39 == {"quoted-done-comment", "quoted-cancelled-comment",
+                             "plain-done", "quoted-done", "plain-done-comment"}, \
+            f"done/cancelled 扫描跳过必须写 task_skipped 审计: {skipped39}"
+    print("  [39/39] 状态解析与审计补片 OK")
+
+    print("=== 自检通过 39/39 ===")
 
 
 def main() -> None:

@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: ""
-updated_at: 2026-12-17T03:10:00+08:00
+claimed_by: "doubao"
+updated_at: 2026-12-17T03:24:17+08:00
 estimate: 40-50min
 ---
 # 任务：front-matter 状态解析补片——引号+注释组合与审计登记（约 40–50 分钟）

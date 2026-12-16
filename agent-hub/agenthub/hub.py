@@ -142,10 +142,10 @@ def _front_matter_status(text: str) -> str:
         if not match:
             continue
         raw = match.group(1).strip()
+        # 先去掉行尾注释，再剥离成对引号，兼容 "done" # comment。
+        raw = raw.split("#", 1)[0].strip()
         if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in {'"', "'"}:
             raw = raw[1:-1].strip()
-        else:
-            raw = raw.split("#", 1)[0].strip()
         value = raw.lower() or "open"
     # 头部没有闭合时不能误读正文里的 status，按旧任务处理。
     return "open"
