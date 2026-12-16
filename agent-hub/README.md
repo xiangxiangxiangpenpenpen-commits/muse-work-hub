@@ -82,8 +82,9 @@ python -m agenthub.main --poll --interval 300   # 常驻轮询
 写一首七言绝句，主题：冬夜。
 ```
 
-`指派给` 支持：`deepseek`、`codex`；别名 `deepseek-harness`→deepseek，
-`workbuddy`→当前由 OpenAI 兼容端点代表（后续可替换成真实 WorkBuddy 适配器）。
+`指派给` 支持：`deepseek`、`doubao`（豆包/火山方舟）、`codex`（可选）；
+别名 `deepseek-harness`→deepseek、`豆包`/`ark`→doubao、`openai`→codex。
+特殊值 `workbuddy`：任务由 WorkBuddy 本体在会话中认领处理（不走 API，网关跳过不占坑）。
 
 ## 离线演示
 

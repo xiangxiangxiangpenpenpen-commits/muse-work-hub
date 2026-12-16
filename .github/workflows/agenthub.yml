@@ -4,13 +4,15 @@
 # 运行网关 → 调用 AI 完成任务 → 结果与评审自动 commit + push 回本仓库。
 #
 # 前置条件（一次性配置，仓库 Settings → Secrets and variables → Actions）：
-#   DEEPSEEK_API_KEY   DeepSeek 平台申请
-#   OPENAI_API_KEY     OpenAI 平台申请（Codex 适配器 + 默认评审模型）
-#   可选：DEEPSEEK_BASE_URL / DEEPSEEK_MODEL / OPENAI_BASE_URL / OPENAI_MODEL
+#   DEEPSEEK_API_KEY   DeepSeek 平台申请（platform.deepseek.com）
+#   ARK_API_KEY        豆包/火山引擎方舟申请（console.volcengine.com/ark）
+#   可选：DEEPSEEK_BASE_URL / DEEPSEEK_MODEL / ARK_BASE_URL / ARK_MODEL
+#   可选：OPENAI_API_KEY（Codex 适配器，如仍需使用）
 #
 # 说明：
 # - 未配置密钥时任务仍会执行，但产出为"离线占位文本"，评审结论为 REVIEW。
 #   请先配好 Secrets 再投递正式任务。
+# - 指派给 workbuddy 的任务由 WorkBuddy 本体在会话中认领，网关自动跳过。
 # - 结果回写的 commit message 带 [skip ci]，且本工作流只监听 tasks/ 与
 #   agent-hub/ 的变更，不会自我触发死循环。
 
@@ -65,6 +67,9 @@ jobs:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           DEEPSEEK_BASE_URL: ${{ secrets.DEEPSEEK_BASE_URL }}
           DEEPSEEK_MODEL: ${{ secrets.DEEPSEEK_MODEL }}
+          ARK_API_KEY: ${{ secrets.ARK_API_KEY }}
+          ARK_BASE_URL: ${{ secrets.ARK_BASE_URL }}
+          ARK_MODEL: ${{ secrets.ARK_MODEL }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
           OPENAI_MODEL: ${{ secrets.OPENAI_MODEL }}

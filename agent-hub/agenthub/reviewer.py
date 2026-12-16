@@ -35,7 +35,7 @@ PASS_SCORE = 24  # 满分 40
 def review(registry: AdapterRegistry, reviewer_name: str,
            task_text: str, result_text: str) -> dict:
     """调用评审模型产出评审字典。失败或离线时返回安全默认值。"""
-    adapter = registry.get(reviewer_name) or registry.get("codex")
+    adapter = registry.get(reviewer_name) or registry.get("deepseek") or registry.get("codex")
     if adapter is None:
         return _default_review("无可用评审适配器")
 

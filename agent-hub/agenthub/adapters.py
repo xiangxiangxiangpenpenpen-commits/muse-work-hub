@@ -111,6 +111,24 @@ class DeepSeekAdapter(BaseAdapter):
         )
 
 
+class DoubaoAdapter(BaseAdapter):
+    """豆包（火山引擎方舟 Ark）—— 兼容 OpenAI 接口。
+
+    ARK_MODEL 可填模型名（如 doubao-1-5-pro-32k）或推理接入点 ID（ep-xxx）。
+    """
+
+    name = "doubao"
+
+    def __init__(self):
+        super().__init__(
+            api_key_env="ARK_API_KEY",
+            base_url_env="ARK_BASE_URL",
+            model_env="ARK_MODEL",
+            default_base_url="https://ark.cn-beijing.volces.com/api/v3",
+            default_model="doubao-1-5-pro-32k",
+        )
+
+
 class CodexAdapter(BaseAdapter):
     """Codex / OpenAI —— 兼容 OpenAI 接口。既可作为工人，也可作为评审模型。"""
 
@@ -141,8 +159,12 @@ class AdapterRegistry:
         alias = {
             "deepseek": "deepseek",
             "deepseek-harness": "deepseek",
+            "doubao": "doubao",
+            "豆包": "doubao",
+            "ark": "doubao",
             "codex": "codex",
-            "workbuddy": "codex",  # MVP：WorkBuddy 暂由 OpenAI 兼容端点代表
+            "openai": "codex",
+            "gpt": "codex",
         }
         key = alias.get(name, name)
         return self._adapters.get(key)
@@ -155,5 +177,6 @@ def build_registry() -> AdapterRegistry:
     """构建默认注册表。新增 AI 只需在这里 register 一个新适配器。"""
     registry = AdapterRegistry()
     registry.register(DeepSeekAdapter())
+    registry.register(DoubaoAdapter())
     registry.register(CodexAdapter())
     return registry

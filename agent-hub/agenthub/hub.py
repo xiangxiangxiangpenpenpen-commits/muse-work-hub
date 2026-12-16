@@ -63,7 +63,7 @@ class Config:
             auto_pull=auto_pull,
             auto_commit=os.environ.get("AUTO_COMMIT", "true").lower() == "true",
             auto_push=os.environ.get("AUTO_PUSH", "false").lower() == "true",
-            reviewer=os.environ.get("REVIEWER", "codex").strip().lower(),
+            reviewer=os.environ.get("REVIEWER", "deepseek").strip().lower(),
         )
 
 
@@ -167,6 +167,17 @@ class Hub:
         if result_path.exists():
             print(f"[hub] 跳过（结果已存在）：{task.path.name}")
             return {"task": task.name, "status": "skipped", "changed": False}
+
+        # WorkBuddy 本体（会话中的 AI 助手）不走 API：留给 WorkBuddy 在会话里认领处理。
+        # 不写结果文件，避免占坑导致该任务以后被跳过。
+        if task.assignee.strip().lower() in {"workbuddy", "work-buddy"}:
+            print(f"[hub] 留给 WorkBuddy 本体认领（不走 API）：{task.path.name}")
+            return {
+                "task": task.name,
+                "status": "pending_workbuddy",
+                "assignee": task.assignee,
+                "changed": False,
+            }
 
         adapter = self.registry.get(task.assignee)
         if adapter is None:

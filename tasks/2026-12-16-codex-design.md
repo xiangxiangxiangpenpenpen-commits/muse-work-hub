@@ -1,6 +1,7 @@
 # 任务：Codex 深化 agenthub 六个设计切入点
 
-- 指派给：codex
+- 指派给：workbuddy
+- 原指派：codex（因暂无 OpenAI key，2026-12-16 改由 WorkBuddy 本体认领）
 - 发布人：Muse
 - 日期：2026-12-16
 

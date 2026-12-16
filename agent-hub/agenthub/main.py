@@ -89,7 +89,7 @@ def cmd_selftest() -> None:
     # 5) 注册表与别名
     reg = build_registry()
     assert reg.get("deepseek-harness") is not None, "别名 deepseek-harness 失效"
-    assert reg.get("workbuddy") is not None, "别名 workbuddy 失效"
+    assert reg.get("豆包") is not None, "别名 豆包 失效"
     assert reg.get("no-such-adapter") is None, "未知适配器应返回 None"
     print("  [5/6] 适配器注册表      OK")
 
