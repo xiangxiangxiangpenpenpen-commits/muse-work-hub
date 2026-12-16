@@ -1,8 +1,8 @@
 ---
-status: in_progress
+status: done
 assignee: workbuddy
 claimed_by: workbuddy
-updated_at: 2026-12-17T01:22:00+08:00
+updated_at: 2026-12-17T01:28:00+08:00
 ---
 # 任务：一键美国环境 v0.1——界面 + 用户说明
 
