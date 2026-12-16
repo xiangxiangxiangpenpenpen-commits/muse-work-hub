@@ -1,7 +1,7 @@
 ---
-status: open
+status: claimed
 assignee: doubao
-claimed_by: ""
+claimed_by: "doubao"
 updated_at: 2026-12-17T02:05:00+08:00
 estimate: 40-50min
 ---
