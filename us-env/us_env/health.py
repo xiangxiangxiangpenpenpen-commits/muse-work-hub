@@ -1,0 +1,207 @@
+"""健康检测 —— 一键美国环境 v0.1（引擎前半段：延迟/测速/排序）。
+
+设计依据：us-env/DESIGN_V01.md §3.1 接口契约（probe/rank/best 不私改）。
+
+- probe(node)：真测延迟（TCP 连接计时）+ 测速（可选 HTTP 小探针）；
+  失败一律 ok=False、值为 None，不编数字。
+- rank(nodes)：延迟 60% + 速度 40% 综合打分排序。
+- best(nodes)：返回最优节点，没有可用节点返回 None。
+
+开发机自测用假配置，默认 dry-run（不真往外连）；要真测设 USENV_PROBE_LIVE=1。
+"""
+
+from __future__ import annotations
+
+import os
+import socket
+import ssl
+import time
+import urllib.request
+from dataclasses import dataclass
+from typing import Any
+
+from .nodes import Node
+
+# 打分权重（设计 §3.1：延迟 60% + 速度 40%）
+W_LATENCY = 0.6
+W_SPEED = 0.4
+CONNECT_TIMEOUT = float(os.environ.get("USENV_PROBE_TIMEOUT", "2.0"))
+LIVE = os.environ.get("USENV_PROBE_LIVE", "0") == "1"
+# 测速探针：请求一个极小公开文本，量下载耗时；可覆盖。
+SPEED_URL = os.environ.get("USENV_SPEED_URL", "https://www.gstatic.com/generate_204")
+
+
+@dataclass
+class ProbeResult:
+    node: Node
+    latency_ms: float | None
+    speed_mbps: float | None
+    ok: bool
+
+
+def _tcp_latency(server: str, port: int, timeout: float) -> float | None:
+    """真连一次 TCP 测往返延迟（ms）。失败返回 None。"""
+    if not server or not port:
+        return None
+    start = time.perf_counter()
+    try:
+        with socket.create_connection((server, port), timeout=timeout):
+            pass
+        return (time.perf_counter() - start) * 1000.0
+    except OSError:
+        return None
+
+
+def _speed_probe(timeout: float) -> float | None:
+    """小文件下载测速（Mbps）。失败返回 None，不编数字。"""
+    if not LIVE or not SPEED_URL:
+        return None
+    start = time.perf_counter()
+    try:
+        ctx = ssl.create_default_context()
+        with urllib.request.urlopen(SPEED_URL, timeout=timeout, context=ctx) as resp:
+            data = resp.read(64 * 1024)  # 最多读 64KB
+        elapsed = time.perf_counter() - start
+        if elapsed <= 0 or not data:
+            return None
+        return round((len(data) * 8) / elapsed / 1_000_000, 3)
+    except Exception:
+        return None
+
+
+def probe(node: Node) -> ProbeResult:
+    """测单节点延迟 + 速度；开发机非 LIVE 模式不真连，标 ok=False/None。"""
+    if not LIVE:
+        # dry-run：明确不测，不编数字。界面/自测据此显示“未检测”。
+        return ProbeResult(node=node, latency_ms=None, speed_mbps=None, ok=False)
+    lat = _tcp_latency(node.server, node.port, CONNECT_TIMEOUT)
+    spd = _speed_probe(CONNECT_TIMEOUT)
+    ok = lat is not None   # 至少延迟通才算可用；速度测不到不致命
+    return ProbeResult(node=node, latency_ms=lat, speed_mbps=spd, ok=ok)
+
+
+def _norm_latency(lat: float | None, lo: float, hi: float) -> float:
+    """延迟越小越好 -> 归一到 0..1（1 最好）。缺失给 0。"""
+    if lat is None or hi <= lo:
+        return 0.0 if lat is None else 1.0
+    return max(0.0, min(1.0, (hi - lat) / (hi - lo)))
+
+
+def _norm_speed(spd: float | None, lo: float, hi: float) -> float:
+    """速度越大越好 -> 归一到 0..1（1 最好）。缺失给 0。"""
+    if spd is None or hi <= lo:
+        return 0.0 if spd is None else 1.0
+    return max(0.0, min(1.0, (spd - lo) / (hi - lo)))
+
+
+def rank(nodes: list[Node]) -> list[ProbeResult]:
+    """对每个节点探测并按 延迟60%+速度40% 打分降序；不可用节点排最后。"""
+    results = [probe(n) for n in nodes]
+    usable = [r for r in results if r.ok and r.latency_ms is not None]
+    lats = [r.latency_ms for r in usable if r.latency_ms is not None]
+    spds = [r.speed_mbps for r in usable if r.speed_mbps is not None]
+
+    lo_lat, hi_lat = (min(lats), max(lats)) if lats else (0.0, 1.0)
+    lo_spd, hi_spd = (min(spds), max(spds)) if spds else (0.0, 1.0)
+
+    def score(r: ProbeResult) -> float:
+        if not r.ok or r.latency_ms is None:
+            return -1.0
+        return (W_LATENCY * _norm_latency(r.latency_ms, lo_lat, hi_lat)
+                + W_SPEED * _norm_speed(r.speed_mbps, lo_spd, hi_spd))
+
+    # 稳定排序：分数高的在前；同分保留原顺序
+    order = sorted(range(len(results)), key=lambda i: -score(results[i]))
+    return [results[i] for i in order]
+
+
+def best(nodes: list[Node]) -> Node | None:
+    """返回最优可用节点；全部不可用/空列表返回 None。"""
+    if not nodes:
+        return None
+    ranked = rank(nodes)
+    for r in ranked:
+        if r.ok:
+            return r.node
+    return None
+
+
+def score_breakdown(r: ProbeResult, ranked: list[ProbeResult]) -> dict[str, Any]:
+    """给界面/自测展示打分依据（可在结果里写清排序为什么）。"""
+    usable = [x for x in ranked if x.ok and x.latency_ms is not None]
+    lats = [x.latency_ms for x in usable if x.latency_ms is not None]
+    spds = [x.speed_mbps for x in usable if x.speed_mbps is not None]
+    lo_lat, hi_lat = (min(lats), max(lats)) if lats else (0.0, 1.0)
+    lo_spd, hi_spd = (min(spds), max(spds)) if spds else (0.0, 1.0)
+    s_lat = _norm_latency(r.latency_ms, lo_lat, hi_lat)
+    s_spd = _norm_speed(r.speed_mbps, lo_spd, hi_spd)
+    return {
+        "node": r.node.name,
+        "latency_ms": r.latency_ms,
+        "speed_mbps": r.speed_mbps,
+        "latency_score": round(s_lat, 4),
+        "speed_score": round(s_spd, 4),
+        "total": round(W_LATENCY * s_lat + W_SPEED * s_spd, 4) if r.ok else -1.0,
+        "ok": r.ok,
+    }
+
+
+# ---- 自测入口：python -m us_env.health -------------------------------------
+
+def _selftest() -> int:
+    from .nodes import Node
+
+    print("== health 自测 ==")
+    print(f"模式：{'LIVE 真测' if LIVE else 'dry-run（不真连，不编数字）'}")
+
+    fake = [
+        Node("US-CA-fast", "ca.fake.invalid", 443, "ss", "US-CA", "America/Los_Angeles"),
+        Node("US-VA-slow", "va.fake.invalid", 443, "ss", "US-VA", "America/New_York"),
+        Node("US-OR-mid", "or.fake.invalid", 443, "ss", "US-OR", "America/Los_Angeles"),
+    ]
+
+    # 1) dry-run：全部 ok=False、值为 None，绝不编数字
+    p = probe(fake[0])
+    assert p.latency_ms is None and p.speed_mbps is None and p.ok is False, p
+    print("[1] probe(dry-run) -> ok=False, latency/speed=None（不编数字）")
+
+    # 2) 注入可控结果测打分排序（验证 60/40 逻辑，不改 probe 接口）
+    def injected(node: Node, lat: float, spd: float) -> ProbeResult:
+        return ProbeResult(node=node, latency_ms=lat, speed_mbps=spd, ok=True)
+
+    import sys
+    _self = sys.modules[__name__]   # 当前模块自身，避免包内 import 名歧义
+    original_probe = _self.probe
+    try:
+        _self.probe = lambda n: {
+            "US-CA-fast": injected(n, 20.0, 90.0),
+            "US-VA-slow": injected(n, 120.0, 30.0),
+            "US-OR-mid": injected(n, 60.0, 70.0),
+        }[n.name]
+        ranked = rank(fake)
+        assert [r.node.name for r in ranked] == ["US-CA-fast", "US-OR-mid", "US-VA-slow"], \
+            [r.node.name for r in ranked]
+        assert best(fake).name == "US-CA-fast"
+        print("[2] rank() -> CA > OR > VA（延迟低+速度高在前），best()=CA")
+        bd = score_breakdown(ranked[0], ranked)
+        assert bd["total"] > score_breakdown(ranked[-1], ranked)["total"]
+        print(f"[3] 打分依据：最优 total={bd['total']}（延迟60%+速度40%），有据可查")
+    finally:
+        _self.probe = original_probe
+
+    # 4) 全不可用 -> best 返回 None
+    original_probe = _self.probe
+    try:
+        _self.probe = lambda n: ProbeResult(node=n, latency_ms=None, speed_mbps=None, ok=False)
+        assert best(fake) is None
+        assert len(rank(fake)) == 3  # 仍返回全部，失败节点标出、排最后
+        print("[4] 全失败 -> best()=None，rank() 仍返回 3 条（失败标 ok=False）")
+    finally:
+        _self.probe = original_probe
+
+    print("health 自测通过：4/4")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_selftest())

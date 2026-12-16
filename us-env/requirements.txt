@@ -1,0 +1,10 @@
+# 一键美国环境 v0.1 依赖（设计 §3.3：唯一第三方依赖 PyYAML）
+# 其余全部使用 Python 标准库。
+#
+# PyYAML：解析本机 Clash 配置（proxies/proxy-groups）。
+# 未安装时 nodes.py 会降级到内置 Clash 配置子集解析器，界面/自测仍可跑；
+# 安装后解析更完整、更稳。老大本机建议装上：
+PyYAML>=6.0
+
+# 说明：gui.py（Tkinter）用标准库 tkinter，Windows 官方 Python 自带，无需 pip 安装。
+# 精简版 Python 若缺 tkinter，界面无法启动，但引擎/自检不受影响。

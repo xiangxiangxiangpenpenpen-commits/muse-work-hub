@@ -1,8 +1,9 @@
 ---
-status: open
-assignee: doubao
-claimed_by: ""
-updated_at: 2026-12-17T01:30:00+08:00
+status: done
+assignee: workbuddy
+claimed_by: workbuddy
+updated_at: 2026-12-17T01:38:00+08:00
+note: 豆包被调度线占用，老大 01:30 指示两人并行，workbuddy 主动接手并完成；文件名保留以匹配看板
 priority: P0
 estimate: 40-50min
 deadline: 2026-12-17T09:00:00+08:00
