@@ -90,6 +90,9 @@ def _stamp() -> str:
     return datetime.now().astimezone().strftime("%H:%M:%S")
 
 
+_MISSING = object()  # 字段缺失哨兵：区分"字段不存在"与"字段值为 None"
+
+
 def _attr(obj: Any, name: str, default: Any = None) -> Any:
     """同时兼容 dataclass 属性和 dict 键，读不到给 default。"""
     if isinstance(obj, dict):
@@ -239,17 +242,25 @@ class Backend:
             self._log(f"[{_stamp()}] 恢复失败：{exc}")
             raise RuntimeError(f"恢复失败：{exc}") from exc
 
+    # 界面从 Status duck typing 读取的必需字段（Muse 已拍板的 §3.1 契约）
+    _STATUS_FIELDS = ("ip", "geo", "timezone", "tun", "dns_leak")
+
     def status(self) -> dict:
         if self.mode in ("real", "dry-run") and self.apply_mod:
             try:
                 s = self.apply_mod.status()
+                # 契约校验：字段缺失要明确报出来，不用 "?" 静默掩盖（避免界面显示假状态）。
+                absent = [f for f in self._STATUS_FIELDS if _attr(s, f, _MISSING) is _MISSING]
+                if absent:
+                    raise RuntimeError(f"Status 缺少界面必需字段：{', '.join(absent)}")
+                note = _attr(s, "note", "") or ("真实探测" if not _attr(s, "dry_run", False) else "演练：未查询公网 IP/DNS")
                 return {
                     "ip": _attr(s, "ip", "?"),
                     "geo": _attr(s, "geo", "?"),
                     "timezone": _attr(s, "timezone", "?"),
                     "tun": _attr(s, "tun", "?"),
                     "dns_leak": _attr(s, "dns_leak", "?"),
-                    "note": "真实探测",
+                    "note": note,
                 }
             except Exception as exc:
                 self._log(f"[{_stamp()}] 状态探测失败：{exc}")

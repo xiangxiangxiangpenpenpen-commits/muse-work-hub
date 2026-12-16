@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: workbuddy
-claimed_by: ""
-updated_at: 2026-12-17T01:55:00+08:00
+claimed_by: workbuddy
+updated_at: 2026-12-17T02:00:00+08:00
 ---
 # 任务：v0.1 真实联调——界面接真实引擎跑一遍（约 40 分钟）
 
