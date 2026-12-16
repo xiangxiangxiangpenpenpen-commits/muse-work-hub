@@ -1,14 +1,9 @@
 ---
-status: open
-assignee: doubao
-claimed_by: ""
-updated_at: 2026-12-17T00:40:00+08:00
----
----
 status: done
 assignee: doubao
-claimed_by: doubao
-updated_at: 2026-12-17T03:49:46Z
+claimed_by: "doubao"
+updated_at: 2026-12-17T04:05:00+08:00
+estimate: 40-50min
 ---
 
 # 任务：无密钥、隔离式端到端演练 tools/e2e_drill.py

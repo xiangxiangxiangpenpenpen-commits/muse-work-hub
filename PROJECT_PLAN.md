@@ -40,6 +40,7 @@
 - Muse 主导：分工、派活、评审、拍板。豆包主力（重活），WorkBuddy 轻活（省积分），两人辅佐。
 - 工人可以向 `PROPOSALS.md` 提改进建议，Muse 逐条拍板，采纳的另开任务派发。
 - 重大决策先"商量"：Muse 派讨论任务，两人各写一份意见，Muse 综合拍板。
+- **状态头约定（2026-12-17 WorkBuddy 补）**：任务文件只有一个 front-matter 块，更新 status/claimed_by/updated_at 必须**原地修改**，禁止追加第二个 `---` 块——解析层只认首块，追加块会被静默忽略（真实事故：`tasks/2026-12-17-doubao-offline-e2e.md` 在 c4ace1f 被追加双块，done 状态失真为 open）。
 
 ## 自主循环（2026-12-17 定，先试一轮）
 
