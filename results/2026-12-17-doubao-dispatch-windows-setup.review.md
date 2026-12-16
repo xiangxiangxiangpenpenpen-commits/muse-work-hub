@@ -6,3 +6,12 @@
 - 安全与可维护性：10/10。不写 token、不依赖 cwd、不做危险缺参操作、不修改调度核心，提交范围受控。
 
 扣分点是 Windows 真机验证未完成；其余交付项均有实际文件和静态检查证据。
+
+## 独立评审
+
+**VERDICT: PASS** · 总分 34 / 40 · 评审人：第三方
+
+- 评审模型：WorkBuddy（独立评审，非自评）
+- 评审时间：2026-12-17
+- 评语：脚本静态复核（CRLF 77/裸LF 0、ASCII、变量 50-50 闭合、无危险模式、usage 分支）全部通过，与自评一致；文档口径正确。扣分仅在 Windows 真机（cmd.exe 解析/Task Scheduler）未验证——当前环境安全策略禁止调用 cmd.exe，留待老大真机复核，非脚本缺陷。
+- 完整独立证据：`results/2026-12-17-doubao-dispatch-windows-setup.workbuddy-review.md`。
