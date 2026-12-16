@@ -46,6 +46,7 @@ def cmd_status() -> None:
     from .audit import default_audit_path
 
     print(f"  审计日志：{default_audit_path()}")
+    print(f"  文件队列：{'启用' if cfg.queue_enabled else '关闭'}（design/01，仅常驻模式）")
     webhook_current = os.environ.get("HUB_WEBHOOK_SECRET", "").strip()
     webhook_prev = os.environ.get("HUB_WEBHOOK_SECRET_PREVIOUS", "").strip()
     print(f"  Webhook secret：{'已配置' if webhook_current else '未配置'}"
@@ -83,7 +84,7 @@ def cmd_selftest() -> None:
         )
         t2 = parse_task(p2)
         assert t2.assignee == "workbuddy", f"「指派：」格式或括号注解剥离失败: {t2.assignee}"
-    print("  [1/18] 任务解析          OK")
+    print("  [1/21] 任务解析          OK")
 
     # 2) 评审 JSON 解析（容忍 ```json 包裹）
     sample = (
@@ -92,30 +93,30 @@ def cmd_selftest() -> None:
     )
     parsed = _try_parse_json(sample)
     assert parsed and parsed["total"] == 35, "评审 JSON 解析失败"
-    print("  [2/18] 评审 JSON 解析    OK")
+    print("  [2/21] 评审 JSON 解析    OK")
 
     # 3) 阈值判定
     assert PASS_SCORE == 24, "PASS_SCORE 阈值异常"
-    print("  [3/18] 评审阈值          OK")
+    print("  [3/21] 评审阈值          OK")
 
     # 4) 评审渲染 + VERDICT 结论头（04 号方案 B 增强项 3）
     md = render_review_md(parsed, "测试任务")
     assert "评审：测试任务" in md and "35 / 40" in md, "评审渲染失败"
     assert md.startswith("**VERDICT: PASS**"), "评审文件缺少 VERDICT 结论头"
     assert parse_verdict_line(md.splitlines()[0]) == ("PASS", 35), "VERDICT 行解析失败"
-    print("  [4/18] 评审渲染+VERDICT  OK")
+    print("  [4/21] 评审渲染+VERDICT  OK")
 
     # 5) 注册表与别名
     reg = build_registry()
     assert reg.get("deepseek-harness") is not None, "别名 deepseek-harness 失效"
     assert reg.get("豆包") is not None, "别名 豆包 失效"
     assert reg.get("no-such-adapter") is None, "未知适配器应返回 None"
-    print("  [5/18] 适配器注册表      OK")
+    print("  [5/21] 适配器注册表      OK")
 
     # 6) 配置探测（仓库路径自动发现）
     cfg = Config.from_env()
     assert (cfg.repo_path / "tasks").is_dir(), f"仓库探测失败: {cfg.repo_path}"
-    print("  [6/18] 仓库路径探测      OK")
+    print("  [6/21] 仓库路径探测      OK")
 
     # 7) 失败处理（design/02、03 P0 前置改动）：
     #    失败不写结果文件 → 下一轮重跑 → 成功后写出 → 再下一轮被正确去重
@@ -180,7 +181,7 @@ def cmd_selftest() -> None:
         for t in hub.scan_tasks():
             assert t.path.stem not in seen or False, "同轮重复处理"
             seen.add(t.path.stem)
-    print("  [7/18] 失败重跑+去重    OK")
+    print("  [7/21] 失败重跑+去重    OK")
 
     # ===== 以下为 DAG 编排用例（design/02）=====
 
@@ -216,7 +217,7 @@ def cmd_selftest() -> None:
     s8 = hub8.run_once()
     assert all(x["status"] in {"skipped_cycle"} for x in s8), f"环依赖任务应全链 skipped: {s8}"
     assert not list((root8 / "results").glob("*.result.md")), "环依赖不应写任何结果文件"
-    print("  [8/18] 环依赖报错       OK")
+    print("  [8/21] 环依赖报错       OK")
 
     # 9) 缺失依赖报错（design/02 §2）：引用不存在的 id → "依赖缺失"而非环依赖
     root9, hub9 = _make_temp_hub({
@@ -232,7 +233,7 @@ def cmd_selftest() -> None:
     assert statuses9.get("x") == "skipped_missing", f"x 应报依赖缺失: {statuses9}"
     y_status = statuses9.get("y") or statuses9.get("任务：y")
     assert y_status == "done", f"无依赖任务 y 应照常执行: {statuses9}"
-    print("  [9/18] 缺失依赖报错     OK")
+    print("  [9/21] 缺失依赖报错     OK")
 
     # 10) 失败只重跑失败节点（design/02 §5）：base 成功复用，mid 失败重跑，leaf 随后就绪
     class _FailOnceAdapter:
@@ -278,7 +279,7 @@ def cmd_selftest() -> None:
     leaf_prompt = ad10.prompts["LEAF"][0]
     assert "===== 上游任务 mid 的产出 =====" in leaf_prompt, "leaf 未收到 mid 的上游产出"
     assert "产出[MID]" in leaf_prompt, "上游产出内容未进入下游 prompt"
-    print("  [10/18] 失败只重跑失败节点 OK")
+    print("  [10/21] 失败只重跑失败节点 OK")
 
     # 11) 并行上限（design/02 §3）：6 个无依赖任务，max_concurrent=3，观测并发 ≤3 且 ≥2
     import threading as _threading
@@ -308,7 +309,7 @@ def cmd_selftest() -> None:
     hub11.run_once(max_concurrent=3)
     assert slow.max_observed <= 3, f"并发超出上限: {slow.max_observed}"
     assert slow.max_observed >= 2, f"未发生并行（max={slow.max_observed}）"
-    print("  [11/18] 并行上限        OK")
+    print("  [11/21] 并行上限        OK")
 
     # ===== 以下为幂等存储用例（design/03）=====
 
@@ -341,7 +342,7 @@ def cmd_selftest() -> None:
         ).fetchone()[0]
         assert after >= before, "心跳应刷新 updated_at"
         store.close()
-    print("  [12/18] 重复投递去重    OK")
+    print("  [12/21] 重复投递去重    OK")
 
     # 13) claimed 超时回收（design/03 §3：崩溃残留 600s 后 → failed，可重试）
     with tempfile.TemporaryDirectory() as td:
@@ -365,7 +366,7 @@ def cmd_selftest() -> None:
         # 未超时的 claimed 不被误回收
         assert store.reclaim_stale() == 0, "未超时 claimed 不应被回收"
         store.close()
-    print("  [13/18] claimed 超时回收 OK")
+    print("  [13/21] claimed 超时回收 OK")
 
     # 14) 数据库文件不被 git 提交（design/03 §2：.gitignore 排除 *.db / data/）
     project_dir = _Path(__file__).resolve().parent.parent  # agent-hub/
@@ -380,7 +381,7 @@ def cmd_selftest() -> None:
             cwd=str(project_dir), capture_output=True,
         )
         assert probe.returncode == 0, f"git check-ignore 未命中 {rel}"
-    print("  [14/18] DB 不进 git     OK")
+    print("  [14/21] DB 不进 git     OK")
 
     # ===== 以下为安全审计用例（design/06）=====
 
@@ -414,7 +415,7 @@ def cmd_selftest() -> None:
         rec2 = logger.log("push_result", detail="error sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2 leak")
         assert "sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2" not in (rec2 or {}).get("detail", ""), \
             "detail 中的疑似密钥应被脱敏"
-    print("  [15/18] 审计日志禁止字段 OK")
+    print("  [15/21] 审计日志禁止字段 OK")
 
     # 16) 密钥特征扫描（design/06 §5 R4）：scan + redact + rubric/system_prompt 合规项
     sample_token = "sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"
@@ -431,7 +432,7 @@ def cmd_selftest() -> None:
     assert "不得输出" in _p.system_prompt and "密钥" in _p.system_prompt, \
         "system_prompt 未固化密钥约束（design/06 §5 R6 ①）"
     assert "疑似密钥" in _reviewer_mod.RUBRIC, "评审 rubric 未含疑似密钥检查（R6 ③）"
-    print("  [16/18] 密钥扫描+R6 合规项 OK")
+    print("  [16/21] 密钥扫描+R6 合规项 OK")
 
     # 17) Webhook：签名双 secret 轮换 + 防重放（design/06 §2、§5 R2/R3 按修正版）
     import hashlib as _hashlib
@@ -481,7 +482,7 @@ def cmd_selftest() -> None:
         assert {"webhook_received", "webhook_sig_invalid", "secret_rotation"} <= events, \
             f"审计事件缺失: {events}"
         store17.close()
-    print("  [17/18] Webhook 签名+轮换+防重放 OK")
+    print("  [17/21] Webhook 签名+轮换+防重放 OK")
 
     # 18) R1 兜底链核实 + §6 检查清单逐项自动核对（design/06 §5、§6）
     repo_root = project_dir.parent  # muse-work-hub/
@@ -507,9 +508,111 @@ def cmd_selftest() -> None:
     assert "contents: write" in perm_block, "§6 清单：workflow 权限应仅 contents: write"
     assert "packages" not in perm_block and "actions" not in perm_block.replace("workflow_dispatch", ""), \
         "§6 清单：workflow 不得有多余权限"
-    print("  [18/18] R1 兜底链+§6 清单 OK")
+    print("  [18/21] R1 兜底链+§6 清单 OK")
 
-    print("=== 自检通过 18/18 ===")
+    # ===== 以下为文件队列用例（design/01）=====
+
+    # 19) FileQueue 基础：入队出队 FIFO、ack、retry 退避、3 次进死信（design/01 §3、§4）
+    import json as _json
+
+    from .queue import FileQueue, backoff, MAX_ATTEMPTS
+
+    assert backoff(1) == 60 and backoff(3) == 240 and backoff(9) == 600, \
+        f"退避公式不符 design/01 §4: {backoff(1)},{backoff(3)},{backoff(9)}"
+    with tempfile.TemporaryDirectory() as td:
+        qdir = _Path(td) / "data"
+        q = FileQueue(qdir)
+        assert q.size() == 0, "新队列应为空"
+        qid1 = q.enqueue({"type": "push", "task": "task-a"})
+        qid2 = q.enqueue({"type": "push", "task": "task-b"})
+        qid3 = q.enqueue({"type": "webhook", "task": "task-c"})
+        assert q.size() == 3, "入队后 size 应为 3"
+        # FIFO 顺序
+        batch = q.dequeue(limit=2)
+        assert [b["task"] for b in batch] == ["task-a", "task-b"], f"FIFO 顺序错误: {batch}"
+        assert q.inflight_size() == 2, "dequeue 应标记 in-flight"
+        rest = q.dequeue(limit=5)
+        assert [b["task"] for b in rest] == ["task-c"], f"仅非 in-flight 事件可取出: {rest}"
+        assert q.dequeue(limit=5) == [], "全部 in-flight 时不应再取出任何事件"
+        # ack 永久移除
+        q.ack(batch[0]["id"])
+        assert q.size() == 2 and q.inflight_size() == 2, "ack 后应移除并退出 in-flight"
+        # retry：attempt+1 + 退避延迟（到期的 next_retry 才可再取）
+        q.retry(batch[1]["id"], delay_seconds=0)
+        rec = q.dequeue(limit=5)
+        assert [b["task"] for b in rec] == ["task-b"], \
+            f"retry(delay=0) 后 task-b 应可立即重取（task-c 仍 in-flight）: {rec}"
+        assert rec[0]["attempt"] == 2, f"retry 后 attempt 应为 2: {rec[0]}"
+        q.ack(rec[0]["id"])
+        q.ack(rest[0]["id"])
+        assert q.size() == 0, "全部 ack 后队列应为空"
+        # 死信：3 次失败后移入 queue.dead.jsonl，不再出现在队列
+        qd = q.enqueue({"type": "push", "task": "doomed"})
+        for _ in range(MAX_ATTEMPTS):
+            got = q.dequeue(limit=1)
+            assert got and got[0]["id"] == qd, "死信测试：事件应可取出"
+            q.retry(qd, delay_seconds=0)
+        assert q.size() == 0, "3 次失败后应移出队列"
+        dead_lines = (qdir / "queue.dead.jsonl").read_text(encoding="utf-8").strip().splitlines()
+        dead = _json.loads(dead_lines[-1])
+        assert dead["task"] == "doomed" and dead["attempt"] == 3, f"死信内容错误: {dead}"
+        assert q.dequeue(limit=5) == [], "死信事件不应再被取出"
+    print("  [19/21] 队列 FIFO+ack+退避+死信 OK")
+
+    # 20) 崩溃续跑（design/01 §5 第 1 步）：位点/in-flight 不落盘，重启后未 ack 事件
+    #     自动重回队列（不丢）；配合幂等表任务级去重保证不重；损坏半行被跳过
+    with tempfile.TemporaryDirectory() as td:
+        qdir = _Path(td) / "data"
+        q_a = FileQueue(qdir)
+        q_a.enqueue({"type": "push", "task": "crash-1"})
+        q_a.enqueue({"type": "push", "task": "crash-2"})
+        got = q_a.dequeue(limit=2)
+        assert len(got) == 2, "崩溃前应取出 2 个事件（in-flight）"
+        q_a.ack(got[0]["id"])  # 模拟：处理完第一个后进程崩溃，第二个未 ack
+        # 模拟追加写入时崩溃留下半行损坏
+        with (qdir / "queue.jsonl").open("a", encoding="utf-8") as fh:
+            fh.write('{"op":"enq","id":"broken-half-l')
+        # "重启"：全新实例重放日志
+        q_b = FileQueue(qdir)
+        assert q_b.size() == 1, f"重启后应剩 1 个未 ack 事件: {q_b.size()}"
+        recovered = q_b.dequeue(limit=5)
+        assert [r["task"] for r in recovered] == ["crash-2"], \
+            f"崩溃时 in-flight 的事件应自动重回队列（不丢）: {recovered}"
+        # 不重的另一半由幂等表兜底（design/03，见用例 12-13），此处断言协同点存在
+        assert hasattr(IdempotencyStore, "try_claim"), "队列重放去重依赖幂等表（design/03）"
+        print("  [20/21] 崩溃续跑+损坏行跳过 OK")
+
+    # 21) 形态边界（design/01 §0）：Actions 模式不走队列；poll 模式才启用
+    saved_actions = os.environ.pop("GITHUB_ACTIONS", None)
+    saved_queue = os.environ.pop("QUEUE_ENABLED", None)
+    try:
+        cfg_default = Config.from_env()
+        assert cfg_default.queue_enabled is False, "未显式开启时队列应默认关闭"
+        hub_no_queue = Hub(cfg_default, build_registry())
+        assert hub_no_queue.queue is None, "Actions/once 模式 hub.queue 必须为 None"
+        os.environ["GITHUB_ACTIONS"] = "true"
+        cfg_actions = Config.from_env()
+        assert cfg_actions.queue_enabled is False, "Actions 模式不应启用队列"
+        # 显式开启（等价 poll 模式 main() 设置 QUEUE_ENABLED=true 的路径）
+        os.environ["QUEUE_ENABLED"] = "true"
+        cfg_queue = Config.from_env()
+        assert cfg_queue.queue_enabled is True, "QUEUE_ENABLED=true 应启用队列"
+        hub_with_queue = Hub(cfg_queue, build_registry())
+        assert hub_with_queue.queue is not None, "常驻模式应创建 FileQueue"
+        qpath = hub_with_queue.queue.path
+        assert "data" in str(qpath) and qpath.name == "queue.jsonl", f"队列路径异常: {qpath}"
+    finally:
+        if saved_actions is not None:
+            os.environ["GITHUB_ACTIONS"] = saved_actions
+        else:
+            os.environ.pop("GITHUB_ACTIONS", None)
+        if saved_queue is not None:
+            os.environ["QUEUE_ENABLED"] = saved_queue
+        else:
+            os.environ.pop("QUEUE_ENABLED", None)
+    print("  [21/21] 形态边界：Actions 不走队列 OK")
+
+    print("=== 自检通过 21/21 ===")
 
 
 def main() -> None:
@@ -533,6 +636,11 @@ def main() -> None:
         cmd_selftest()
         return
 
+    # design/01 §0：队列只对常驻形态有意义——poll 模式默认开启，
+    # 可用 QUEUE_ENABLED=false 显式关闭；--once（Actions）保持不走队列
+    if args.poll and not os.environ.get("QUEUE_ENABLED"):
+        os.environ["QUEUE_ENABLED"] = "true"
+
     hub = Hub(Config.from_env(), build_registry())
 
     if args.once:
@@ -540,12 +648,41 @@ def main() -> None:
         return
 
     print(f"[hub] 进入常驻轮询模式，间隔 {args.interval}s。Ctrl+C 退出。")
+    if hub.queue is not None:
+        print(f"[hub] 文件队列已启用（design/01，仅常驻模式）：{hub.queue.path}")
     try:
         while True:
+            _drain_queue(hub, max_concurrent=args.max_concurrent)
             _run(hub, max_concurrent=args.max_concurrent)
             time.sleep(args.interval)
     except KeyboardInterrupt:
         print("\n[hub] 已停止。")
+
+
+def _drain_queue(hub: Hub, max_concurrent: int) -> None:
+    """常驻模式队列消费（design/01）。
+
+    事件语义 = "有活要干"的触发信号：dequeue → 立即跑一轮 run_once → ack；
+    run_once 异常则事件按退避重回队列（3 次后进死信 queue.dead.jsonl）。
+    任务级去重仍由幂等表兜底（design/03），重复触发无副作用。
+    队列仅在常驻模式启用（design/01 §0）；Actions 模式 hub.queue 为 None，直接跳过。
+    """
+    q = hub.queue
+    if q is None:
+        return
+    batch = q.dequeue(limit=8)
+    if not batch:
+        return
+    print(f"[hub] 队列：取到 {len(batch)} 个事件，立即触发一轮处理")
+    try:
+        hub.run_once(max_concurrent=max_concurrent)
+    except Exception as exc:  # noqa: BLE001 - 队列消费必须兜住一切异常，否则事件卡死
+        for ev in batch:
+            q.retry(ev["id"])
+        print(f"[hub] 队列：本轮处理异常（{exc}），{len(batch)} 个事件已按退避重回队列")
+        return
+    for ev in batch:
+        q.ack(ev["id"])
 
 
 def _run(hub: Hub, max_concurrent: int = 3) -> None:

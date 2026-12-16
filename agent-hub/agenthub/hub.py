@@ -51,6 +51,7 @@ class Config:
     auto_push: bool
     reviewer: str
     idempotency: bool = True  # design/03：SQLite 幂等表（仅常驻模式有效，Actions 无持久盘）
+    queue_enabled: bool = False  # design/01：文件队列（仅常驻模式启用；Actions 不走队列）
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -86,6 +87,7 @@ class Config:
             auto_push=os.environ.get("AUTO_PUSH", "false").lower() == "true",
             reviewer=os.environ.get("REVIEWER", "doubao").strip().lower(),
             idempotency=os.environ.get("IDEMPOTENCY_ENABLED", "true").strip().lower() == "true",
+            queue_enabled=os.environ.get("QUEUE_ENABLED", "false").strip().lower() == "true",
         )
 
 
@@ -138,6 +140,7 @@ class Hub:
         self.results_dir = config.repo_path / "results"
         self._store = None  # 幂等表懒加载（design/03：数据库文件在 agent-hub/data/）
         self._audit = None  # 审计日志懒加载（design/06 §4：data/audit.log.jsonl）
+        self._queue = None  # 文件队列懒加载（design/01：仅常驻模式启用）
 
     @property
     def audit(self) -> AuditLogger:
@@ -145,6 +148,19 @@ class Hub:
         if self._audit is None:
             self._audit = AuditLogger(default_audit_path())
         return self._audit
+
+    @property
+    def queue(self):
+        """文件队列（design/01）：仅 queue_enabled 时创建；Actions 模式恒为 None。
+
+        run_once 不走队列（design/01 §0：Actions 容器内排队无意义）；
+        队列由常驻消费循环（main._drain_queue）读取，作为"有活要干"的触发缓冲。
+        """
+        if self._queue is None and self.config.queue_enabled:
+            from .queue import FileQueue, default_queue_dir
+
+            self._queue = FileQueue(default_queue_dir())
+        return self._queue
 
     @property
     def store(self):
