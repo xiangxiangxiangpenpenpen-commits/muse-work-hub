@@ -30,7 +30,7 @@ exit /b 0
 set "HUB_DIR=%~dp0..\agent-hub"
 set "LOG_DIR=%~dp0..\agent-hub\data\logs"
 if not exist "%LOG_DIR%" mkdir "%LOG_DIR%"
-cd /d "%HUB_DIR"
+cd /d "%HUB_DIR%"
 
 :loop
 echo [%date% %time%] === starting agenthub resident (poll mode) === >> "%LOG_DIR%\resident.log"
