@@ -4,6 +4,7 @@ assignee: doubao
 claimed_by: ""
 updated_at: 2026-12-17T01:30:00+08:00
 priority: P0
+estimate: 40-50min
 deadline: 2026-12-17T09:00:00+08:00
 ---
 # 任务：一键美国环境 v0.1——节点引擎（发现 + 读入 + 健康检测）
