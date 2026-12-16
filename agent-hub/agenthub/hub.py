@@ -114,6 +114,7 @@ class ParsedTask:
     assignee: str
     content: str
     depends_on: list[str] = field(default_factory=list)  # design/02 §1：可选依赖字段
+    task_status: str = "open"
     claimed: bool = False
     claimed_by: str = ""
     claim_status: str = "none"  # none / own / expired（他人活跃锁不会返回）
@@ -126,6 +127,28 @@ class ParsedTask:
     @property
     def review_filename(self) -> str:
         return f"{self.path.stem}.review.md"
+
+
+def _front_matter_status(text: str) -> str:
+    """只读首个 YAML front-matter 的 status；旧任务/未知值保持可扫描。"""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return "open"
+    value = "open"
+    for line in lines[1:]:
+        if line.strip() == "---":
+            return value
+        match = re.match(r"^status\s*:\s*(.*?)\s*$", line, re.IGNORECASE)
+        if not match:
+            continue
+        raw = match.group(1).strip()
+        if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in {'"', "'"}:
+            raw = raw[1:-1].strip()
+        else:
+            raw = raw.split("#", 1)[0].strip()
+        value = raw.lower() or "open"
+    # 头部没有闭合时不能误读正文里的 status，按旧任务处理。
+    return "open"
 
 
 def parse_task(path: Path) -> ParsedTask:
@@ -149,7 +172,7 @@ def parse_task(path: Path) -> ParsedTask:
     title_m = re.search(r"^#\s*(.+)$", text, re.MULTILINE)
     name = title_m.group(1).strip() if title_m else path.stem
     return ParsedTask(path=path, name=name, assignee=assignee, content=content,
-                      depends_on=depends_on)
+                      depends_on=depends_on, task_status=_front_matter_status(text))
 
 
 class Hub:
@@ -259,6 +282,15 @@ class Hub:
                 try:
                     self.audit.log("task_skipped", task_id=path.stem, detail=detail)
                 except Exception:  # noqa: BLE001 - 审计失败也不能影响主流程
+                    pass
+                continue
+
+            if task.task_status in {"done", "cancelled"}:
+                detail = f"任务 front-matter 状态为 {task.task_status}（已跳过）"
+                print(f"[hub] 跳过（{detail}）：{path.name}")
+                try:
+                    self._audit_log("task_skipped", task, detail=detail)
+                except Exception:
                     pass
                 continue
 

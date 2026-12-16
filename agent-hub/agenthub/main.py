@@ -1094,7 +1094,45 @@ def cmd_selftest() -> None:
             "scan_tasks() 默认应读取 HUB_WORKER 识别自己的锁"
     print("  [37/37] 认领感知扫描     OK")
 
-    print("=== 自检通过 37/37 ===")
+    # 38) front-matter 状态感知：done/cancelled 跳过，旧任务/open/未知状态保留
+    with tempfile.TemporaryDirectory() as td:
+        root38 = _Path(td)
+        tasks38_dir = root38 / "tasks"
+        tasks38_dir.mkdir()
+        (root38 / "results").mkdir()
+        body38 = "- 指派给：deepseek\n## 任务内容\n内容\n"
+        texts38 = {
+            "done": f"---\nstatus: done\n---\n# 任务：done\n{body38}",
+            "cancelled": f"---\nstatus: cancelled\n---\n# 任务：cancelled\n{body38}",
+            "legacy": f"# 任务：legacy\n{body38}status: done\n",  # 正文 status 不是头部
+            "open": f"---\nstatus: open\n---\n# 任务：open\n{body38}",
+            "unknown": f"---\nstatus: in_progress\n---\n# 任务：unknown\n{body38}",
+            "open-other-lock": f"---\nstatus: open\n---\n# 任务：open-other-lock\n{body38}",
+        }
+        for stem, text in texts38.items():
+            (tasks38_dir / f"{stem}.md").write_text(text, encoding="utf-8")
+        assert parse_task(tasks38_dir / "done.md").task_status == "done"
+        assert parse_task(tasks38_dir / "cancelled.md").task_status == "cancelled"
+        assert parse_task(tasks38_dir / "legacy.md").task_status == "open"
+        assert parse_task(tasks38_dir / "open.md").task_status == "open"
+        assert parse_task(tasks38_dir / "unknown.md").task_status == "in_progress"
+        (tasks38_dir / "open-other-lock.claim.json").write_text(
+            _json.dumps({"version": 1, "task": "open-other-lock", "worker": "workbuddy",
+                         "created_at": "2026-01-01T00:00:00Z",
+                         "expires_at": "2999-01-01T00:00:00Z", "ttl_seconds": 7200},
+                        ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        hub38 = Hub(Config(repo_path=root38, auto_pull=False, auto_commit=False,
+                           auto_push=False, reviewer="none"), build_registry())
+        scanned38 = hub38.scan_tasks(worker="doubao")
+        by_stem38 = {t.path.stem: t for t in scanned38}
+        assert set(by_stem38) == {"legacy", "open", "unknown"}, \
+            f"done/cancelled 和 open+他人锁应跳过，其余应保留: {set(by_stem38)}"
+        assert by_stem38["legacy"].task_status == "open"
+        assert by_stem38["open"].task_status == "open"
+        assert by_stem38["unknown"].task_status == "in_progress"
+    print("  [38/38] front-matter 状态扫描 OK")
+
+    print("=== 自检通过 38/38 ===")
 
 
 def main() -> None:
