@@ -1012,7 +1012,31 @@ def cmd_selftest() -> None:
         "requirements.txt 应说明内置兜底与可选依赖安装方式"
     print("  [34/34] 依赖注释规范    OK")
 
-    print("=== 自检通过 34/34 ===")
+    # 35) 启动脚本 %VAR% 闭合检查（P1-5：防止 cd /d "%HUB_DIR" 漏 % 的 typo 再溜过去）
+    scripts_dir = project_dir.parent / "scripts"
+    cmd_files = sorted(scripts_dir.glob("*.cmd")) if scripts_dir.exists() else []
+    assert cmd_files, "scripts/ 下应至少有 start-resident.cmd 可供自检"
+    for cmd_file in cmd_files:
+        text35 = cmd_file.read_text(encoding="utf-8", errors="replace")
+        # 形如 %VAR" 或 %VAR 紧跟引号/空白/行尾（应为 %VAR%）：抓未闭合的变量引用
+        unclosed = re.findall(r"%[A-Za-z_][A-Za-z0-9_]*(?=[\"'\s]|$)", text35)
+        assert not unclosed, \
+            f"{cmd_file.name} 存在未闭合的 %VAR（漏尾部 %）: {unclosed[:5]}"
+    print("  [35/36] 启动脚本 %VAR% 闭合 OK")
+
+    # 36) 启动脚本关键命令存在（cd 切目录 + python -m agenthub.main）
+    starter = scripts_dir / "start-resident.cmd"
+    assert starter.exists(), "缺 scripts/start-resident.cmd"
+    starter_txt = starter.read_text(encoding="utf-8", errors="replace")
+    low36 = starter_txt.lower()
+    assert "cd /d" in low36, "start-resident.cmd 应含 cd /d 切换到 agent-hub"
+    assert "%hub_dir%" in low36, "cd /d 的目标应为 %HUB_DIR%"
+    assert "python -m agenthub.main" in low36, "应含 python -m agenthub.main 启动命令"
+    assert "goto" in low36, "应含崩溃重启循环（goto）"
+    assert "rem " in low36 or "@echo off" in low36, "脚本应有基本批处理结构"
+    print("  [36/36] 启动脚本关键命令   OK")
+
+    print("=== 自检通过 36/36 ===")
 
 
 def main() -> None:
