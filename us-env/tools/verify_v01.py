@@ -112,6 +112,34 @@ def check_main_status() -> None:
         record("FAIL", "main --status", f"执行异常：{exc}")
 
 
+def check_apply_selftest() -> None:
+    """两个 apply 自测入口都必须强制 dry-run 并跑出 5/5。"""
+    if not (PKG / "apply.py").exists() or not (PKG / "main.py").exists():
+        record("SKIP", "apply 自测", "apply/main 尚未落地；落地后运行双入口 5/5 验收")
+        return
+    commands = [
+        [sys.executable, "-m", "us_env.apply"],
+        [sys.executable, "-m", "us_env.main", "--selftest"],
+    ]
+    env = os.environ.copy()
+    env["USENV_DRY_RUN"] = "1"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    for command in commands:
+        label = " ".join(command[-2:] if command[-1] != "--selftest" else command[-3:])
+        try:
+            proc = subprocess.run(command, cwd=str(ROOT), env=env,
+                                  capture_output=True, text=True, timeout=60)
+        except Exception as exc:
+            record("FAIL", "apply 自测", f"{label} 执行异常：{exc}")
+            return
+        out = (proc.stdout or "") + (proc.stderr or "")
+        if proc.returncode != 0 or "5/5" not in out:
+            record("FAIL", "apply 自测",
+                   f"{label} 退出码 {proc.returncode} 或缺少 5/5；输出：{out[-300:]}")
+            return
+    record("PASS", "apply 自测", "双入口均强制 dry-run，5/5 通过")
+
+
 def check_gui_selftest() -> None:
     """§9: gui 在 DEMO 下按钮流程自检 6/6。"""
     if not (PKG / "gui.py").exists():
@@ -167,6 +195,7 @@ def main() -> int:
     check_contract()
     check_sample_config()
     check_main_status()
+    check_apply_selftest()
     check_gui_selftest()
     check_tkinter()
     check_docs()

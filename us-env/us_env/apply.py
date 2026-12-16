@@ -762,6 +762,19 @@ def status() -> Status:
 
 
 def _selftest() -> int:
+    """自测永远使用内存 dry-run；不能依赖调用者提前设置环境变量。"""
+    previous = os.environ.get("USENV_DRY_RUN")
+    os.environ["USENV_DRY_RUN"] = "1"
+    try:
+        return _selftest_body()
+    finally:
+        if previous is None:
+            os.environ.pop("USENV_DRY_RUN", None)
+        else:
+            os.environ["USENV_DRY_RUN"] = previous
+
+
+def _selftest_body() -> int:
     global _DRY_BACKEND
     node = Node("DRY-RUN-US-CA", "dry-run.invalid", 443, "ss", "US-CA", "America/Los_Angeles")
     backend = DryRunBackend()

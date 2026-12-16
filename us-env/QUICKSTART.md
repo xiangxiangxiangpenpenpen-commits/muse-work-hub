@@ -60,6 +60,9 @@ python -m us_env.main --gui
 **Q：节点哪来的？**
 全是你自己电脑上 VPN 软件里的。本软件不提供、不出售任何节点或订阅。
 
+**Q：先跑过 `--apply --dry-run`，为什么另开终端跑 `--restore --dry-run` 提示没有状态？**
+这是设计如此：dry-run 的应用状态只保存在当前进程内存里，进程退出就没了，跨进程 dry-run 恢复会明确报“无状态”，不会假装恢复成功。真实跨进程恢复请在 Windows 管理员终端依次执行 `--apply` 和 `--restore`，真实原值状态会保存在本机用户状态目录。
+
 ---
 
 ## 给开发/验收的人（老大不用看）
@@ -70,4 +73,4 @@ python -m us_env.main --gui
 python tools/verify_v01.py
 ```
 
-输出逐条 PASS / SKIP / FAIL。引擎没落地时相关项标 SKIP（预期），有 FAIL 退出码为 1。密钥扫描已排除本工具自身与 `sample-config/` 假配置。
+输出逐条 PASS / SKIP / FAIL。引擎没落地时相关项标 SKIP（预期），有 FAIL 退出码为 1。验收会强制 dry-run 跑 `python -m us_env.apply` 与 `python -m us_env.main --selftest` 两个入口，均须 5/5。密钥扫描已排除本工具自身与 `sample-config/` 假配置。
