@@ -1,5 +1,5 @@
 ---
-status: claimed
+status: done
 assignee: doubao
 claimed_by:
 updated_at: 2026-12-17T06:05:00+08:00

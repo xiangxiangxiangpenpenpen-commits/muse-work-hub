@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -154,6 +155,28 @@ def result_hashes(repo: Path) -> dict[str, str]:
             for path in sorted((repo / "results").glob("zz-e2e-offline-*")) if path.is_file()}
 
 
+def count_audit_event(path: Path, event: str) -> tuple[int, list[str]]:
+    """逐行解析 JSONL 并计数；坏行只告警跳过，不依赖字段顺序或空格。"""
+    if not path.exists():
+        return 0, []
+    count = 0
+    warnings: list[str] = []
+    for line_number, line in enumerate(
+            path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError as exc:
+            warning = f"{path.name}:{line_number} JSONL 解析失败，已跳过（{exc.msg}）"
+            warnings.append(warning)
+            print(f"[e2e_drill] WARNING {warning}", file=sys.stderr)
+            continue
+        if isinstance(record, dict) and record.get("event") == event:
+            count += 1
+    return count, warnings
+
+
 def execute() -> list[Check]:
     drill = Drill()
     before = snapshot_worktree(ROOT)
@@ -212,7 +235,8 @@ def execute() -> list[Check]:
             failed_text = failed_file.read_text(encoding="utf-8") if failed_file.exists() else ""
             failed_files_before = sorted(p.name for p in (repo / "results" / "failures").glob("*.failed.md"))
             failed_hash_before = hashlib.sha256(failed_file.read_bytes()).hexdigest() if failed_file.exists() else ""
-            archive_audit_before = audit_text.count('"event": "parse_failure_archive"')
+            archive_audit_before, audit_warnings_before = count_audit_event(
+                bad_audit, "parse_failure_archive")
             drill.require(failed_file.exists() and failed_files_before == [failed_file.name]
                           and "tasks/aa-e2e-bad.md" in failed_text and "UnicodeDecodeError" in failed_text
                           and "\\xff\\xfe" in failed_text and archive_audit_before == 1,
@@ -220,7 +244,7 @@ def execute() -> list[Check]:
                           "检查临时 results/failures/aa-e2e-bad.<sha8>.failed.md 与审计事件",
                           f"file={failed_file.name}；exists={failed_file.exists()}；files={failed_files_before}；"
                           f"原文/路径/错误命中={'tasks/aa-e2e-bad.md' in failed_text and 'UnicodeDecodeError' in failed_text}；"
-                          f"parse_failure_archive={archive_audit_before}")
+                          f"parse_failure_archive={archive_audit_before}；JSONL warning={len(audit_warnings_before)}")
             hashes_before = result_hashes(repo)
             second = run(command, repo / "agent-hub", env)
             second_output = second.stdout + second.stderr
@@ -229,15 +253,16 @@ def execute() -> list[Check]:
                           f"rc={second.returncode}；{second_summary}")
             failed_files_after = sorted(p.name for p in (repo / "results" / "failures").glob("*.failed.md"))
             failed_hash_after = hashlib.sha256(failed_file.read_bytes()).hexdigest() if failed_file.exists() else ""
-            audit_text_after = bad_audit.read_text(encoding="utf-8", errors="replace") if bad_audit.exists() else ""
-            archive_audit_after = audit_text_after.count('"event": "parse_failure_archive"')
+            archive_audit_after, audit_warnings_after = count_audit_event(
+                bad_audit, "parse_failure_archive")
             drill.require(failed_files_after == failed_files_before and failed_hash_after == failed_hash_before
                           and archive_audit_after == archive_audit_before == 1,
                           "同一坏任务重扫不改留档、不重复审计",
                           "两轮 failures 文件名、文件 SHA-256 与 parse_failure_archive 计数对比",
                           f"文件名相同={failed_files_after == failed_files_before}；"
                           f"内容哈希相同={failed_hash_after == failed_hash_before}；"
-                          f"审计次数 {archive_audit_before}→{archive_audit_after}")
+                          f"审计次数 {archive_audit_before}→{archive_audit_after}；"
+                          f"JSONL warning={len(audit_warnings_before)}→{len(audit_warnings_after)}")
             for suffix in ("a", "b"):
                 stem = f"zz-e2e-offline-{suffix}"
                 drill.require(f"跳过（结果已存在）：{stem}.md" in second_output,

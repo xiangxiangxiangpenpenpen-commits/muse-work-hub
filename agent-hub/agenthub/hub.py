@@ -35,7 +35,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 
@@ -805,11 +805,14 @@ class Hub:
         except ValueError:
             relative_path = path.name
         original = raw.decode("utf-8", errors="backslashreplace")
-        stamp = datetime.now().astimezone().isoformat(timespec="seconds")
+        local_stamp = datetime.now().astimezone()
+        stamp = local_stamp.isoformat(timespec="seconds")
+        utc_stamp = local_stamp.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
         archive_text = (
             "# 任务解析失败留档\n\n"
             f"- 任务路径：`{relative_path}`\n"
             f"- 留档时间：{stamp}\n"
+            f"- 留档时间(UTC)：{utc_stamp}\n"
             f"- 原文件 SHA-256：`{digest}`\n"
             f"- 解析错误：{type(error).__name__}: {error}\n\n"
             "## 原始文件内容\n\n"

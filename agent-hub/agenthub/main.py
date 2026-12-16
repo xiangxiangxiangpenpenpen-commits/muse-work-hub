@@ -1270,7 +1270,34 @@ def cmd_selftest() -> None:
         assert len(archive_events_after41) == 1, "同内容重扫不得重复登记 parse_failure_archive"
     print("  [41/41] 解析失败留档与幂等 OK")
 
-    print("=== 自检通过 41/41 ===")
+    # 42) 留档同时记录本地时区与 UTC，二者必须表示同一时刻
+    from datetime import timezone as _timezone
+
+    with tempfile.TemporaryDirectory() as td:
+        root42 = _Path(td)
+        (root42 / "tasks").mkdir()
+        (root42 / "results").mkdir()
+        bad_bytes42 = b"\xff\xfe\x00bad utc task"
+        (root42 / "tasks" / "bad42.md").write_bytes(bad_bytes42)
+        hub42 = Hub(Config(repo_path=root42, auto_pull=False, auto_commit=False,
+                           auto_push=False, reviewer="none"), build_registry())
+        hub42._audit = AuditLogger(root42 / "data" / "audit.log.jsonl")
+        assert hub42.scan_tasks(worker="doubao") == []
+        digest42 = _hashlib.sha256(bad_bytes42).hexdigest()
+        archive42 = root42 / "results" / "failures" / f"bad42.{digest42[:8]}.failed.md"
+        assert archive42.exists(), "UTC 用例不得改变原有内容哈希文件名"
+        archive_text42 = archive42.read_text(encoding="utf-8")
+        local_match42 = re.search(r"^- 留档时间：(\S+)$", archive_text42, re.MULTILINE)
+        utc_match42 = re.search(r"^- 留档时间\(UTC\)：(\S+Z)$", archive_text42, re.MULTILINE)
+        assert local_match42 and utc_match42, f"本地或 UTC 时间戳缺失: {archive_text42}"
+        local42 = datetime.fromisoformat(local_match42.group(1))
+        utc42 = datetime.fromisoformat(utc_match42.group(1)[:-1] + "+00:00")
+        assert local42.utcoffset() is not None, "本地留档时间必须保留时区"
+        assert local42.astimezone(_timezone.utc) == utc42, \
+            f"UTC 与本地时间不是同一时刻: {local42} / {utc42}"
+    print("  [42/42] 留档 UTC 时间对照 OK")
+
+    print("=== 自检通过 42/42 ===")
 
 
 def main() -> None:
