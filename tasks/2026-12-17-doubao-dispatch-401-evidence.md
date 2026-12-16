@@ -1,5 +1,5 @@
 ---
-status: open
+status: claimed
 assignee: doubao
 claimed_by:
 updated_at: 2026-12-17T07:10:00+08:00
