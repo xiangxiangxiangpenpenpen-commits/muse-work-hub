@@ -9,6 +9,8 @@ authorization/prompt/result 全文）一律丢弃并在该行的 `redacted`
 事件类型枚举（design/06 §4，超出枚举的事件直接拒写）：
     task_claimed / task_done / task_failed / task_skipped / review_done /
     webhook_received / webhook_sig_invalid / push_result / secret_rotation
+扩展（成本看板任务 2026-12-16-workbuddy-cost-dashboard，按任务约定扩枚举）：
+    cost_alert —— 用量进入告警区（>=80% 告警线）或超额时的阈值告警（design/05）
 
 落盘位置：agent-hub/data/audit.log.jsonl（data/ 已被 .gitignore 排除，
 与幂等库同一目录，绝不进 git）。
@@ -34,6 +36,7 @@ EVENTS = frozenset({
     "webhook_sig_invalid",
     "push_result",
     "secret_rotation",
+    "cost_alert",  # 成本阈值告警（design/05；任务约定对 §4 枚举的扩充）
 })
 
 # 禁止字段（design/06 §4 明确清单 + 常见别名）：命中即丢弃，绝不进日志

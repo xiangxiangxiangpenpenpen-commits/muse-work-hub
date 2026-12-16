@@ -7,6 +7,11 @@
 设计原则：
 - 密钥只从 os.environ 读取，绝不写文件、绝不打日志。
 - 无密钥时适配器会降级为"离线回显"模式，保证流程可无网跑通（便于验证与开源演示）。
+
+成本记账（design/05，统一记账点）：所有真实 API 调用（执行与评审共用 run() 路径）
+都经 BaseAdapter.run 在调用前后过一遍 CostTracker——先查月度阈值（block 模式超额
+直接拒绝、不发网络请求），成功返回后记一笔（adapter / model / tokens / 费用估算 /
+时间），落盘 agent-hub/data/cost.jsonl。离线降级不计费、只记次数。
 """
 
 from __future__ import annotations
@@ -25,8 +30,10 @@ class AdapterResult:
 
     text: str
     ok: bool
-    mode: str  # "api" 真实调用 / "offline" 离线降级
+    mode: str  # "api" 真实调用 / "offline" 离线降级 / "blocked" 成本阈值阻断
     error: str = ""
+    tokens_in: int = 0  # 本调用消耗的输入 token（design/05 记账，API 返回 usage）
+    tokens_out: int = 0  # 本调用消耗的输出 token
 
 
 class BaseAdapter(ABC):
@@ -51,7 +58,16 @@ class BaseAdapter(ABC):
         return bool(self.api_key)
 
     def run(self, prompt: str) -> AdapterResult:
+        # 成本阈值检查（design/05）：block 模式下超额即拒，不发起网络请求
+        from .cost import get_tracker
+
+        tracker = get_tracker()
+        blocked, block_msg = tracker.check_limit()
+        if blocked:
+            return AdapterResult(text="", ok=False, mode="blocked", error=block_msg)
+
         if not self.available:
+            tracker.record(self.name, self.model, "offline", ok=True)
             return AdapterResult(
                 text=self._offline_reply(prompt),
                 ok=True,
@@ -59,13 +75,20 @@ class BaseAdapter(ABC):
                 error="未配置密钥，使用离线回显（非真实 AI 输出）",
             )
         try:
-            text = self._call_api(prompt)
-            return AdapterResult(text=text, ok=True, mode="api")
+            text, usage = self._call_api(prompt)
         except Exception as exc:  # noqa: BLE001 - 网关需要兜住一切上游错误
+            tracker.record(self.name, self.model, "api", ok=False)
             return AdapterResult(text="", ok=False, mode="api", error=str(exc))
+        # 统一记账点（design/05）：每次成功 API 调用记一笔（含评审调用）
+        tokens_in = int((usage or {}).get("prompt_tokens") or 0)
+        tokens_out = int((usage or {}).get("completion_tokens") or 0)
+        tracker.record(self.name, self.model, "api",
+                       tokens_in=tokens_in, tokens_out=tokens_out, ok=True)
+        return AdapterResult(text=text, ok=True, mode="api",
+                             tokens_in=tokens_in, tokens_out=tokens_out)
 
-    def _call_api(self, prompt: str) -> str:
-        """按 OpenAI chat completions 协议调用。"""
+    def _call_api(self, prompt: str) -> tuple[str, dict | None]:
+        """按 OpenAI chat completions 协议调用。返回 (内容, usage 或 None)。"""
         payload = {
             "model": self.model,
             "messages": [
@@ -86,7 +109,8 @@ class BaseAdapter(ABC):
         )
         with urllib.request.urlopen(req, timeout=120) as resp:
             body = json.loads(resp.read().decode("utf-8"))
-        return body["choices"][0]["message"]["content"]
+        usage = body.get("usage") if isinstance(body, dict) else None
+        return body["choices"][0]["message"]["content"], usage
 
     def _offline_reply(self, prompt: str) -> str:
         head = prompt.strip().splitlines()[0] if prompt.strip() else "(空任务)"

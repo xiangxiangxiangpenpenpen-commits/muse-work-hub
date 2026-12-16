@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import os
 import time
+from datetime import datetime
 
 from .adapters import build_registry
 from .hub import Config, Hub
@@ -55,6 +56,12 @@ def cmd_status() -> None:
         print("  运行环境：GitHub Actions（pull 已自动禁用）")
     print("提示：密钥只在环境变量中读取，不会出现在本程序输出的文件里。")
 
+    # 成本看板（design/05）：本月用量、费用估算、告警线与剩余额度
+    from .cost import get_tracker
+
+    for line in get_tracker().status_lines():
+        print(line)
+
 
 def cmd_selftest() -> None:
     """冒烟自检：不联网、不改动仓库内容，验证核心逻辑可用。"""
@@ -84,7 +91,7 @@ def cmd_selftest() -> None:
         )
         t2 = parse_task(p2)
         assert t2.assignee == "workbuddy", f"「指派：」格式或括号注解剥离失败: {t2.assignee}"
-    print("  [1/21] 任务解析          OK")
+    print("  [1/25] 任务解析          OK")
 
     # 2) 评审 JSON 解析（容忍 ```json 包裹）
     sample = (
@@ -93,30 +100,30 @@ def cmd_selftest() -> None:
     )
     parsed = _try_parse_json(sample)
     assert parsed and parsed["total"] == 35, "评审 JSON 解析失败"
-    print("  [2/21] 评审 JSON 解析    OK")
+    print("  [2/25] 评审 JSON 解析    OK")
 
     # 3) 阈值判定
     assert PASS_SCORE == 24, "PASS_SCORE 阈值异常"
-    print("  [3/21] 评审阈值          OK")
+    print("  [3/25] 评审阈值          OK")
 
     # 4) 评审渲染 + VERDICT 结论头（04 号方案 B 增强项 3）
     md = render_review_md(parsed, "测试任务")
     assert "评审：测试任务" in md and "35 / 40" in md, "评审渲染失败"
     assert md.startswith("**VERDICT: PASS**"), "评审文件缺少 VERDICT 结论头"
     assert parse_verdict_line(md.splitlines()[0]) == ("PASS", 35), "VERDICT 行解析失败"
-    print("  [4/21] 评审渲染+VERDICT  OK")
+    print("  [4/25] 评审渲染+VERDICT  OK")
 
     # 5) 注册表与别名
     reg = build_registry()
     assert reg.get("deepseek-harness") is not None, "别名 deepseek-harness 失效"
     assert reg.get("豆包") is not None, "别名 豆包 失效"
     assert reg.get("no-such-adapter") is None, "未知适配器应返回 None"
-    print("  [5/21] 适配器注册表      OK")
+    print("  [5/25] 适配器注册表      OK")
 
     # 6) 配置探测（仓库路径自动发现）
     cfg = Config.from_env()
     assert (cfg.repo_path / "tasks").is_dir(), f"仓库探测失败: {cfg.repo_path}"
-    print("  [6/21] 仓库路径探测      OK")
+    print("  [6/25] 仓库路径探测      OK")
 
     # 7) 失败处理（design/02、03 P0 前置改动）：
     #    失败不写结果文件 → 下一轮重跑 → 成功后写出 → 再下一轮被正确去重
@@ -181,7 +188,7 @@ def cmd_selftest() -> None:
         for t in hub.scan_tasks():
             assert t.path.stem not in seen or False, "同轮重复处理"
             seen.add(t.path.stem)
-    print("  [7/21] 失败重跑+去重    OK")
+    print("  [7/25] 失败重跑+去重    OK")
 
     # ===== 以下为 DAG 编排用例（design/02）=====
 
@@ -217,7 +224,7 @@ def cmd_selftest() -> None:
     s8 = hub8.run_once()
     assert all(x["status"] in {"skipped_cycle"} for x in s8), f"环依赖任务应全链 skipped: {s8}"
     assert not list((root8 / "results").glob("*.result.md")), "环依赖不应写任何结果文件"
-    print("  [8/21] 环依赖报错       OK")
+    print("  [8/25] 环依赖报错       OK")
 
     # 9) 缺失依赖报错（design/02 §2）：引用不存在的 id → "依赖缺失"而非环依赖
     root9, hub9 = _make_temp_hub({
@@ -233,7 +240,7 @@ def cmd_selftest() -> None:
     assert statuses9.get("x") == "skipped_missing", f"x 应报依赖缺失: {statuses9}"
     y_status = statuses9.get("y") or statuses9.get("任务：y")
     assert y_status == "done", f"无依赖任务 y 应照常执行: {statuses9}"
-    print("  [9/21] 缺失依赖报错     OK")
+    print("  [9/25] 缺失依赖报错     OK")
 
     # 10) 失败只重跑失败节点（design/02 §5）：base 成功复用，mid 失败重跑，leaf 随后就绪
     class _FailOnceAdapter:
@@ -279,7 +286,7 @@ def cmd_selftest() -> None:
     leaf_prompt = ad10.prompts["LEAF"][0]
     assert "===== 上游任务 mid 的产出 =====" in leaf_prompt, "leaf 未收到 mid 的上游产出"
     assert "产出[MID]" in leaf_prompt, "上游产出内容未进入下游 prompt"
-    print("  [10/21] 失败只重跑失败节点 OK")
+    print("  [10/25] 失败只重跑失败节点 OK")
 
     # 11) 并行上限（design/02 §3）：6 个无依赖任务，max_concurrent=3，观测并发 ≤3 且 ≥2
     import threading as _threading
@@ -309,7 +316,7 @@ def cmd_selftest() -> None:
     hub11.run_once(max_concurrent=3)
     assert slow.max_observed <= 3, f"并发超出上限: {slow.max_observed}"
     assert slow.max_observed >= 2, f"未发生并行（max={slow.max_observed}）"
-    print("  [11/21] 并行上限        OK")
+    print("  [11/25] 并行上限        OK")
 
     # ===== 以下为幂等存储用例（design/03）=====
 
@@ -342,7 +349,7 @@ def cmd_selftest() -> None:
         ).fetchone()[0]
         assert after >= before, "心跳应刷新 updated_at"
         store.close()
-    print("  [12/21] 重复投递去重    OK")
+    print("  [12/25] 重复投递去重    OK")
 
     # 13) claimed 超时回收（design/03 §3：崩溃残留 600s 后 → failed，可重试）
     with tempfile.TemporaryDirectory() as td:
@@ -366,7 +373,7 @@ def cmd_selftest() -> None:
         # 未超时的 claimed 不被误回收
         assert store.reclaim_stale() == 0, "未超时 claimed 不应被回收"
         store.close()
-    print("  [13/21] claimed 超时回收 OK")
+    print("  [13/25] claimed 超时回收 OK")
 
     # 14) 数据库文件不被 git 提交（design/03 §2：.gitignore 排除 *.db / data/）
     project_dir = _Path(__file__).resolve().parent.parent  # agent-hub/
@@ -381,7 +388,7 @@ def cmd_selftest() -> None:
             cwd=str(project_dir), capture_output=True,
         )
         assert probe.returncode == 0, f"git check-ignore 未命中 {rel}"
-    print("  [14/21] DB 不进 git     OK")
+    print("  [14/25] DB 不进 git     OK")
 
     # ===== 以下为安全审计用例（design/06）=====
 
@@ -415,7 +422,7 @@ def cmd_selftest() -> None:
         rec2 = logger.log("push_result", detail="error sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2 leak")
         assert "sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2" not in (rec2 or {}).get("detail", ""), \
             "detail 中的疑似密钥应被脱敏"
-    print("  [15/21] 审计日志禁止字段 OK")
+    print("  [15/25] 审计日志禁止字段 OK")
 
     # 16) 密钥特征扫描（design/06 §5 R4）：scan + redact + rubric/system_prompt 合规项
     sample_token = "sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"
@@ -432,7 +439,7 @@ def cmd_selftest() -> None:
     assert "不得输出" in _p.system_prompt and "密钥" in _p.system_prompt, \
         "system_prompt 未固化密钥约束（design/06 §5 R6 ①）"
     assert "疑似密钥" in _reviewer_mod.RUBRIC, "评审 rubric 未含疑似密钥检查（R6 ③）"
-    print("  [16/21] 密钥扫描+R6 合规项 OK")
+    print("  [16/25] 密钥扫描+R6 合规项 OK")
 
     # 17) Webhook：签名双 secret 轮换 + 防重放（design/06 §2、§5 R2/R3 按修正版）
     import hashlib as _hashlib
@@ -482,7 +489,7 @@ def cmd_selftest() -> None:
         assert {"webhook_received", "webhook_sig_invalid", "secret_rotation"} <= events, \
             f"审计事件缺失: {events}"
         store17.close()
-    print("  [17/21] Webhook 签名+轮换+防重放 OK")
+    print("  [17/25] Webhook 签名+轮换+防重放 OK")
 
     # 18) R1 兜底链核实 + §6 检查清单逐项自动核对（design/06 §5、§6）
     repo_root = project_dir.parent  # muse-work-hub/
@@ -508,7 +515,7 @@ def cmd_selftest() -> None:
     assert "contents: write" in perm_block, "§6 清单：workflow 权限应仅 contents: write"
     assert "packages" not in perm_block and "actions" not in perm_block.replace("workflow_dispatch", ""), \
         "§6 清单：workflow 不得有多余权限"
-    print("  [18/21] R1 兜底链+§6 清单 OK")
+    print("  [18/25] R1 兜底链+§6 清单 OK")
 
     # ===== 以下为文件队列用例（design/01）=====
 
@@ -557,7 +564,7 @@ def cmd_selftest() -> None:
         dead = _json.loads(dead_lines[-1])
         assert dead["task"] == "doomed" and dead["attempt"] == 3, f"死信内容错误: {dead}"
         assert q.dequeue(limit=5) == [], "死信事件不应再被取出"
-    print("  [19/21] 队列 FIFO+ack+退避+死信 OK")
+    print("  [19/25] 队列 FIFO+ack+退避+死信 OK")
 
     # 20) 崩溃续跑（design/01 §5 第 1 步）：位点/in-flight 不落盘，重启后未 ack 事件
     #     自动重回队列（不丢）；配合幂等表任务级去重保证不重；损坏半行被跳过
@@ -580,7 +587,7 @@ def cmd_selftest() -> None:
             f"崩溃时 in-flight 的事件应自动重回队列（不丢）: {recovered}"
         # 不重的另一半由幂等表兜底（design/03，见用例 12-13），此处断言协同点存在
         assert hasattr(IdempotencyStore, "try_claim"), "队列重放去重依赖幂等表（design/03）"
-        print("  [20/21] 崩溃续跑+损坏行跳过 OK")
+        print("  [20/25] 崩溃续跑+损坏行跳过 OK")
 
     # 21) 形态边界（design/01 §0）：Actions 模式不走队列；poll 模式才启用
     saved_actions = os.environ.pop("GITHUB_ACTIONS", None)
@@ -610,9 +617,137 @@ def cmd_selftest() -> None:
             os.environ["QUEUE_ENABLED"] = saved_queue
         else:
             os.environ.pop("QUEUE_ENABLED", None)
-    print("  [21/21] 形态边界：Actions 不走队列 OK")
+    print("  [21/25] 形态边界：Actions 不走队列 OK")
 
-    print("=== 自检通过 21/21 ===")
+    # ===== 以下为成本看板用例（design/05）=====
+
+    # 22) 用量计数累加：API 调用记次数+token+费用，离线只记次数不计费
+    from .cost import CostTracker, DEFAULT_MONTHLY_LIMIT
+
+    with tempfile.TemporaryDirectory() as td:
+        tracker = CostTracker(_Path(td) / "data" / "cost.jsonl",
+                              prices={"*": 0.002, "codex": 0.02},
+                              monthly_limit=100, audit=AuditLogger(
+                                  _Path(td) / "data" / "audit.log.jsonl"))
+        ts_a = datetime(2026, 12, 10, 12, 0, 0)
+        tracker.record("deepseek", "deepseek-chat", "api",
+                       tokens_in=2000, tokens_out=1000, ts=ts_a)
+        tracker.record("codex", "gpt-4o", "api",
+                       tokens_in=1000, tokens_out=1000, ts=ts_a)
+        tracker.record("deepseek", "deepseek-chat", "offline", ts=ts_a)
+        s = tracker.month_summary("2026-12")
+        assert s["api_calls"] == 2 and s["offline_calls"] == 1, f"计数累加错误: {s}"
+        # 费用：deepseek 3k tok × 0.002 + codex 2k tok × 0.02 = 0.006 + 0.04 = 0.046
+        assert abs(s["cost_yuan"] - 0.046) < 1e-9, f"费用估算错误: {s['cost_yuan']}"
+        assert s["tokens"] == 5000, f"token 汇总错误: {s}"
+        # 按适配器覆盖单价生效（codex 用 0.02，不用默认 0.002）
+        assert tracker.price_for("codex") == 0.02 and tracker.price_for("deepseek") == 0.002
+        # 失败调用只记次数不计费
+        tracker.record("deepseek", "deepseek-chat", "api", ok=False, ts=ts_a)
+        s2 = tracker.month_summary("2026-12")
+        assert s2["failed_calls"] == 1 and s2["tokens"] == 5000, f"失败调用计费错误: {s2}"
+    print("  [22/25] 成本计数累加    OK")
+
+    # 23) 跨月分开算（design/05 §2）：相邻两月的用量与费用互不混算
+    with tempfile.TemporaryDirectory() as td:
+        tracker = CostTracker(_Path(td) / "data" / "cost.jsonl", prices={"*": 0.002})
+        ts_nov = datetime(2026, 11, 30, 23, 59, 0)
+        ts_dec = datetime(2026, 12, 1, 0, 1, 0)
+        tracker.record("deepseek", "deepseek-chat", "api",
+                       tokens_in=1000, tokens_out=0, ts=ts_nov)
+        tracker.record("deepseek", "deepseek-chat", "api",
+                       tokens_in=1000, tokens_out=0, ts=ts_dec)
+        nov = tracker.month_summary("2026-11")
+        dec = tracker.month_summary("2026-12")
+        assert nov["api_calls"] == 1 and dec["api_calls"] == 1, \
+            f"跨月未分开算: nov={nov}, dec={dec}"
+        assert abs(nov["cost_yuan"] - 0.002) < 1e-9
+        assert abs(dec["cost_yuan"] - 0.002) < 1e-9
+        assert nov["tokens"] == 1000 and dec["tokens"] == 1000, "跨月 token 混算"
+    print("  [23/25] 跨月分开算      OK")
+
+    # 24) 阈值告警触发点（design/05 §3 修正临界点）：80% 预警、超额按动作告警/阻断
+    with tempfile.TemporaryDirectory() as td:
+        audit24 = AuditLogger(_Path(td) / "data" / "audit.log.jsonl")
+        tracker = CostTracker(_Path(td) / "data" / "cost.jsonl",
+                              prices={"*": 0.0}, monthly_limit=10,
+                              action="warn", audit=audit24)
+        ts24 = datetime(2026, 12, 2)
+        for _ in range(7):
+            tracker.record("deepseek", "m", "api", ok=True, ts=ts24)
+            assert not tracker.check_limit()[0], "80% 之前不应告警/阻断"
+        assert not tracker.threshold_state()["warn_zone"], "7 次未达 80%，不应进告警区"
+        # 第 8 次（=80%）：放行，但进入告警区并写审计 cost_alert
+        tracker.record("deepseek", "m", "api", ok=True, ts=ts24)
+        blocked, _ = tracker.check_limit()
+        assert not blocked and tracker.threshold_state()["warn_zone"], \
+            "用量达 80% 应进入告警区但不阻断"
+        alerts = [r for r in audit24.read_all() if r["event"] == "cost_alert"]
+        assert alerts, "告警区应写审计 cost_alert"
+        # 继续用到超额：warn 模式不阻断，只继续告警
+        for _ in range(2):
+            tracker.record("deepseek", "m", "api", ok=True, ts=ts24)
+            assert not tracker.check_limit()[0], "warn 模式超额不应阻断"
+        assert tracker.threshold_state()["over_limit"], "10 次后应超额"
+        # block 模式：超额即拒（新 tracker 实例指向同一个月账本）
+        tracker_block = CostTracker(_Path(td) / "data" / "cost_block.jsonl",
+                                    prices={"*": 0.0}, monthly_limit=2,
+                                    action="block", audit=audit24)
+        tracker_block.record("deepseek", "m", "api", ok=True,
+                             ts=datetime(2026, 12, 2))
+        tracker_block.record("deepseek", "m", "api", ok=True,
+                             ts=datetime(2026, 12, 2))
+        blocked, msg = tracker_block.check_limit()
+        assert blocked and "阻断" in msg, f"block 模式超额应拦截: {blocked}, {msg}"
+        alerts2 = [r for r in audit24.read_all() if r["event"] == "cost_alert"]
+        assert len(alerts2) > len(alerts), "超额拦截应再次写审计 cost_alert"
+        # 默认告警线 = design/05 修正后的保守临界点 2786
+        assert DEFAULT_MONTHLY_LIMIT == 2786, \
+            f"默认告警线应按 design/05 修正临界点 2786: {DEFAULT_MONTHLY_LIMIT}"
+    print("  [24/25] 阈值告警触发点  OK")
+
+    # 25) 单价走配置（COST_PRICE_*_PER_1K 环境变量），不写死在代码里
+    saved_price = os.environ.pop("COST_PRICE_PER_1K", None)
+    saved_ds = os.environ.pop("COST_PRICE_DEEPSEEK_PER_1K", None)
+    saved_limit = os.environ.pop("COST_MONTHLY_LIMIT", None)
+    saved_action = os.environ.pop("COST_LIMIT_ACTION", None)
+    try:
+        os.environ["COST_PRICE_PER_1K"] = "0.01"
+        os.environ["COST_PRICE_DEEPSEEK_PER_1K"] = "0.003"
+        os.environ["COST_MONTHLY_LIMIT"] = "123"
+        os.environ["COST_LIMIT_ACTION"] = "block"
+        from .cost import reset_tracker
+
+        reset_tracker()
+        with tempfile.TemporaryDirectory() as td:
+            from .cost import default_cost_path
+
+            tracker = CostTracker.from_env(_Path(td) / "data" / "cost.jsonl")
+            assert tracker.price_for("doubao") == 0.01, "通用单价应来自环境变量"
+            assert tracker.price_for("deepseek") == 0.003, "按适配器单价应来自环境变量"
+            assert tracker.monthly_limit == 123 and tracker.action == "block", \
+                f"告警线/动作应来自环境变量: {tracker.monthly_limit}, {tracker.action}"
+            rec = tracker.record("deepseek", "m", "api", tokens_in=1000,
+                                 tokens_out=0, ts=datetime(2026, 12, 3))
+            assert abs(rec["cost_yuan"] - 0.003) < 1e-9, \
+                f"按适配器单价计费错误: {rec['cost_yuan']}"
+            rec2 = tracker.record("doubao", "m", "api", tokens_in=1000,
+                                  tokens_out=0, ts=datetime(2026, 12, 3))
+            assert abs(rec2["cost_yuan"] - 0.01) < 1e-9, \
+                f"通用单价计费错误: {rec2['cost_yuan']}"
+    finally:
+        for name, value in (("COST_PRICE_PER_1K", saved_price),
+                            ("COST_PRICE_DEEPSEEK_PER_1K", saved_ds),
+                            ("COST_MONTHLY_LIMIT", saved_limit),
+                            ("COST_LIMIT_ACTION", saved_action)):
+            if value is not None:
+                os.environ[name] = value
+            else:
+                os.environ.pop(name, None)
+        reset_tracker()
+    print("  [25/25] 单价走配置      OK")
+
+    print("=== 自检通过 25/25 ===")
 
 
 def main() -> None:
