@@ -19,7 +19,7 @@ import threading
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-from dispatch_server import make_server  # noqa: E402
+from dispatch_server import CST, make_server, now_iso  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 STEM = "2026-12-17-doubao-dispatch-e2e-fixture"
@@ -56,14 +56,36 @@ def http_request(port: int, method: str, path: str, payload: dict | None, token:
 
 
 def execute() -> int:
+    def append_evidence(lines: list[str]) -> None:
+        remote = subprocess.run(["git", "remote", "get-url", "origin"], cwd=ROOT,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        if remote.returncode != 0:
+            return
+        proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
+                              capture_output=True, text=True, check=False)
+        head8 = proc.stdout.strip()[:8] if proc.returncode == 0 else ""
+        if len(head8) != 8:
+            raise RuntimeError("证据留档无法读取 git HEAD")
+        stamp = now_iso()
+        evidence_dir = ROOT / "results" / "evidence"
+        evidence_dir.mkdir(parents=True, exist_ok=True)
+        path = evidence_dir / f"{stamp[:10]}-dispatch-e2e.txt"
+        with path.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(f"===== 时间：{stamp} · HEAD：{head8} =====\n")
+            handle.write("\n".join(lines) + "\n\n")
+        print(f"证据已追加：{path.relative_to(ROOT).as_posix()}")
+
     before = snapshot()
     before_head = head()
     steps: list[str] = []
+    step_lines: list[str] = []
     failure = None
 
     def ok(name: str, evidence: str) -> None:
         steps.append(name)
-        print(f"[OK] {len(steps)}. {name} — {evidence}")
+        line = f"[OK] {len(steps)}. {name} — {evidence}"
+        step_lines.append(line)
+        print(line)
 
     try:
         with tempfile.TemporaryDirectory(prefix="dispatch-e2e-") as td:
@@ -117,6 +139,20 @@ def execute() -> int:
                     "assignee": "root", "title": "bad", "body": "bad"}, fake_token)
                 assert status == 400 and error["ok"] is False
                 ok("坏参数被真实 HTTP 拒绝", "assignee=root → HTTP 400")
+                unauthorized_stem = f"{STEM}-unauthorized"
+                env["DISPATCH_TOKEN"] = "wrong-e2e-token"
+                try:
+                    proc = cli("submit", "--assignee", "doubao", "--title", "错误 token 隔离投递",
+                               "--body-file", str(body_file), "--result-name", unauthorized_stem)
+                finally:
+                    env["DISPATCH_TOKEN"] = fake_token
+                assert proc.returncode == 1 and "401" in proc.stderr and "token" in proc.stderr, \
+                    proc.stdout + proc.stderr
+                assert not (repo / "tasks" / f"{unauthorized_stem}.md").exists(), "401 不得落盘"
+                proc = cli("status")
+                assert proc.returncode == 0 and STEM in proc.stdout and "活跃认领（0）" in proc.stdout, \
+                    proc.stdout + proc.stderr
+                ok("真实 CLI 错误 token 401 后状态正常", "rc=1 且错误可读；未落盘；status 仍返回原 open 任务")
                 proc = claim("claim", STEM, "doubao")
                 assert proc.returncode == 0, proc.stdout + proc.stderr
                 # 与真实工人约定一致：claim 后同步任务 front-matter，再查询状态。
@@ -166,7 +202,14 @@ def execute() -> int:
     if failure:
         print(f"=== dispatch-e2e FAILED（已通过 {len(steps)} 步）===")
         return 1
-    print(f"=== dispatch-e2e OK（{len(steps)}/{len(steps)} 步，全程无 push）===")
+    summary = f"=== dispatch-e2e OK（{len(steps)}/{len(steps)} 步，全程无 push）==="
+    print(summary)
+    try:
+        # 先完成“真实仓库未被触碰”断言，再只追加约定的证据文件。
+        append_evidence([*step_lines, summary])
+    except (OSError, RuntimeError) as exc:
+        print(f"[FAIL] 证据留档失败：{type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 

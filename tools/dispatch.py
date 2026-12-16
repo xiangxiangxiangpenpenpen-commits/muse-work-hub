@@ -16,7 +16,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from dispatch_server import ROOT, DispatchError, create_task, make_server
+from dispatch_server import CST, ROOT, DispatchError, create_task, make_server, now_iso
 
 
 def read_json_response(response) -> dict[str, Any]:
@@ -166,7 +166,29 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def selftest() -> int:
+def selftest(record_evidence: bool = True) -> int:
+    def append_evidence(lines: list[str]) -> None:
+        if not record_evidence:
+            return
+        # 无 origin 的本地临时克隆不留档；真实仓库的隔离夹具仍在 ROOT/evidence 留证。
+        remote = subprocess.run(["git", "remote", "get-url", "origin"], cwd=ROOT,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        if remote.returncode != 0:
+            return
+        proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
+                              capture_output=True, text=True, check=False)
+        head8 = proc.stdout.strip()[:8] if proc.returncode == 0 else ""
+        if len(head8) != 8:
+            raise RuntimeError("证据留档无法读取 git HEAD")
+        stamp = now_iso()
+        evidence_dir = ROOT / "results" / "evidence"
+        evidence_dir.mkdir(parents=True, exist_ok=True)
+        path = evidence_dir / f"{stamp[:10]}-dispatch-client.txt"
+        with path.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(f"===== 时间：{stamp} · HEAD：{head8} =====\n")
+            handle.write("\n".join(lines) + "\n\n")
+        print(f"证据已追加：{path.relative_to(ROOT).as_posix()}")
+
     checks = []
     with tempfile.TemporaryDirectory(prefix="dispatch-client-test-") as td:
         base = Path(td)
@@ -236,6 +258,24 @@ def selftest() -> int:
             assert rc == 0 and "2026-12-17-workbuddy-http-test" in output.getvalue()
             assert "Open 任务" in output.getvalue() and "最近结果" in output.getvalue()
             checks.append("health/status 真实 HTTP 与人读输出")
+            retry_args = prefix + [
+                "submit", "--assignee", "workbuddy", "--title", "HTTP 401 后复投",
+                "--body-file", str(body_file), "--result-name", "2026-12-17-workbuddy-http-401-retry",
+            ]
+            retry_task = http_repo / "tasks" / "2026-12-17-workbuddy-http-401-retry.md"
+            os.environ["DISPATCH_TOKEN"] = "wrong-client-token"
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                rc = main(retry_args)
+            assert rc == 1 and "401" in errors.getvalue() and "token" in errors.getvalue(), errors.getvalue()
+            assert not retry_task.exists(), "401 不得写入任务文件"
+            os.environ["DISPATCH_TOKEN"] = fake_token
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                rc = main(retry_args)
+            assert rc == 0 and "已投递" in output.getvalue(), output.getvalue()
+            assert retry_task.exists(), "正确 token 复投应成功落盘"
+            checks.append("错误 token 返回可读 401 且 rc=1；正确 token 复投成功")
         finally:
             if old_token is None:
                 os.environ.pop("DISPATCH_TOKEN", None)
@@ -247,9 +287,11 @@ def selftest() -> int:
     help_text = build_parser().format_help()
     assert all(word in help_text for word in ("submit", "status", "health"))
     checks.append("--help 展示三个子命令")
-    for index, name in enumerate(checks, 1):
-        print(f"[{index}/{len(checks)}] OK {name}")
-    print(f"=== dispatch-client 自检通过 {len(checks)}/{len(checks)} ===")
+    lines = [f"[{index}/{len(checks)}] OK {name}" for index, name in enumerate(checks, 1)]
+    summary = f"=== dispatch-client 自检通过 {len(checks)}/{len(checks)} ==="
+    for line in [*lines, summary]:
+        print(line)
+    append_evidence([*lines, summary])
     return 0
 
 
@@ -257,7 +299,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.selftest:
-        return selftest()
+        return selftest(record_evidence=args.repo.resolve() == ROOT.resolve())
     if args.command == "submit":
         return submit(args)
     if args.command == "status":

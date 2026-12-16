@@ -409,8 +409,29 @@ def make_server(repo: Path | str, host: str = "127.0.0.1", port: int = 8765,
     return DispatchHTTPServer((host, port), DispatchHandler, Path(repo).resolve(), token, use_git)
 
 
-def selftest() -> int:
+def selftest(record_evidence: bool = True) -> int:
     """真实 HTTP + 临时 Git 仓库；不读写真实 tasks/，不访问远端。"""
+    def append_evidence(lines: list[str]) -> None:
+        if not record_evidence:
+            return
+        remote = subprocess.run(["git", "remote", "get-url", "origin"], cwd=ROOT,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        if remote.returncode != 0:
+            return
+        proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
+                              capture_output=True, text=True, check=False)
+        head8 = proc.stdout.strip()[:8] if proc.returncode == 0 else ""
+        if len(head8) != 8:
+            raise RuntimeError("证据留档无法读取 git HEAD")
+        stamp = now_iso()
+        evidence_dir = ROOT / "results" / "evidence"
+        evidence_dir.mkdir(parents=True, exist_ok=True)
+        path = evidence_dir / f"{stamp[:10]}-dispatch-server.txt"
+        with path.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(f"===== 时间：{stamp} · HEAD：{head8} =====\n")
+            handle.write("\n".join(lines) + "\n\n")
+        print(f"证据已追加：{path.relative_to(ROOT).as_posix()}")
+
     checks = []
     with tempfile.TemporaryDirectory(prefix="dispatch-server-test-") as td:
         repo = Path(td) / "repo"
@@ -467,12 +488,19 @@ def selftest() -> int:
             assert status == 400 and error["ok"] is False
             checks.append("非法 assignee 与路径穿越 result_name 均为 400")
             status, error = request("POST", "/task", payload, "wrong-token")
-            assert status == 401
+            assert status == 401 and error["ok"] is False
+            status, accepted = request("POST", "/task", {
+                **payload, "result_name": "2026-12-17-doubao-selftest-after-401",
+                "idempotency_key": "after-401",
+            }, fake_token)
+            assert status == 201 and accepted["created"] is True, (status, accepted)
             status, health = request("GET", "/health")
             assert status == 200 and health["ok"] and health["version"] == "1.0"
             status, state = request("GET", "/status")
-            assert status == 200 and state["open_tasks"][0]["task"] == "2026-12-17-doubao-selftest"
-            checks.append("错误 token 401；health/status 免鉴权且可读")
+            assert status == 200 and {item["task"] for item in state["open_tasks"]} == {
+                "2026-12-17-doubao-selftest", "2026-12-17-doubao-selftest-after-401",
+            }, state
+            checks.append("错误 token 401；正确 token 复投 201；health/status 免鉴权且可读")
             denied = access_error("192.0.2.10", None, None, write=False)
             assert denied is not None and denied.status == 403
             checks.append("非回环访问策略返回 403")
@@ -493,9 +521,11 @@ def selftest() -> int:
             server.shutdown()
             server.server_close()
             thread.join(timeout=5)
-    for index, name in enumerate(checks, 1):
-        print(f"[{index}/{len(checks)}] OK {name}")
-    print(f"=== dispatch-server 自检通过 {len(checks)}/{len(checks)} ===")
+    lines = [f"[{index}/{len(checks)}] OK {name}" for index, name in enumerate(checks, 1)]
+    summary = f"=== dispatch-server 自检通过 {len(checks)}/{len(checks)} ==="
+    for line in [*lines, summary]:
+        print(line)
+    append_evidence([*lines, summary])
     return 0
 
 
@@ -512,7 +542,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.selftest:
-        return selftest()
+        return selftest(record_evidence=args.repo.resolve() == ROOT.resolve())
     try:
         server = make_server(args.repo, args.host, args.port, os.environ.get("DISPATCH_TOKEN"), not args.no_git)
     except (DispatchError, OSError) as exc:

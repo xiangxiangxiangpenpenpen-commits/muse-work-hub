@@ -217,6 +217,7 @@ python3 tools/e2e_drill.py
 ```
 
 - `--selftest`：验证模块、内部函数与临时对象行为，适合快速回归；**不等于真实 CLI 链路验收**。
+- dispatch 三套自测证据：在真实仓库运行 `dispatch.py --selftest`、`dispatch_server.py --selftest` 或 `dispatch_e2e.py` 后，逐项 OK 与总分摘要会连同时间戳、git HEAD 前 8 位追加到 `results/evidence/<日期>-<名称>.txt`，不覆盖历史；`--repo` 指向他处或无 origin 的临时隔离副本不写证据文件。
 - `e2e_drill.py`：从当前 HEAD 本地 clone 到系统临时目录，移除临时远端、清空 key 相关环境，真实执行两轮 `python -m agenthub.main --once`，覆盖任务扫描、离线结果、fallback 评审、自动 commit、`[skip ci]`、跳过 push、第二轮去重、坏任务隔离与审计。
 - 隔离约束：只允许 file 协议；`AUTO_PUSH=false`、`AUTO_PULL=false`；临时 `.env` 不存在；不联网、不调用真实模型、不 push。报告只写 stdout，临时目录自动清理。
 - 真实仓库保护：演练前后比较全工作树逐文件 SHA-256 与 HEAD；任何变化都会 FAIL。
