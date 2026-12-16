@@ -12,7 +12,8 @@
 # 说明：
 # - 【当前策略】任务统一指派 workbuddy，由 WorkBuddy 本体在会话中认领执行；
 #   本 workflow 对 workbuddy 任务会快速空跑结束（网关自动跳过），属正常。
-# - 未配置密钥时 API 类任务（deepseek/doubao/codex）会产出"离线占位文本"，评审 REVIEW。
+# - 未配置密钥时 API 类任务（deepseek/doubao/codex）执行失败不写结果文件（下一轮重跑），
+#   离线模式仍视为"成功占位"。失败留档在 results/failures/，不参与去重。
 #   如将来启用 API 工人，先配好 Secrets 再投正式任务。
 # - 结果回写的 commit message 带 [skip ci]，且本工作流只监听 tasks/ 与
 #   agent-hub/ 的变更，不会自我触发死循环。

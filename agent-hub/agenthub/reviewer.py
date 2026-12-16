@@ -1,6 +1,6 @@
 """评审模块。
 
-用评审模型（默认 Codex，可切 DeepSeek）按一套 rubric 给 AI 产出的结果打分，
+用评审模型（默认豆包，可切 DeepSeek/Codex）按一套 rubric 给 AI 产出的结果打分，
 输出结构化评审文件，供 Muse 或人工快速判断结果是否可用。
 """
 
@@ -44,7 +44,12 @@ def parse_verdict_line(line: str) -> tuple[str, int] | None:
 def review(registry: AdapterRegistry, reviewer_name: str,
            task_text: str, result_text: str) -> dict:
     """调用评审模型产出评审字典。失败或离线时返回安全默认值。"""
-    adapter = registry.get(reviewer_name) or registry.get("deepseek") or registry.get("codex")
+    adapter = (
+        registry.get(reviewer_name)
+        or registry.get("doubao")
+        or registry.get("deepseek")
+        or registry.get("codex")
+    )
     if adapter is None:
         return _default_review("无可用评审适配器")
 

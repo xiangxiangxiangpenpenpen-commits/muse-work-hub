@@ -3,6 +3,11 @@
 流程：git pull → 扫描 tasks/*.md → 解析"指派给"字段 → 分发给对应适配器 →
 结果写入 results/ → 模型评审 → 可选 git commit。
 
+失败处理（对齐 design/02、03 的 P0 前置改动）：
+- 失败不写 results/<task>.result.md（结果文件存在性始终等价于"已成功"）；
+- 失败留档写到 results/failures/<task>.failed.md（追加式），不参与去重判定；
+- 失败任务下一轮可重跑，成功任务的结果文件仍是唯一去重依据。
+
 任务文件格式约定（见 muse-work-hub/tasks/）：
     # 任务：xxx
     - 指派给：deepseek / codex / workbuddy ...
@@ -63,7 +68,7 @@ class Config:
             auto_pull=auto_pull,
             auto_commit=os.environ.get("AUTO_COMMIT", "true").lower() == "true",
             auto_push=os.environ.get("AUTO_PUSH", "false").lower() == "true",
-            reviewer=os.environ.get("REVIEWER", "deepseek").strip().lower(),
+            reviewer=os.environ.get("REVIEWER", "doubao").strip().lower(),
         )
 
 
@@ -85,8 +90,12 @@ class ParsedTask:
 
 def parse_task(path: Path) -> ParsedTask:
     text = path.read_text(encoding="utf-8")
-    m = re.search(r"指派给[：:]\s*(\S+)", text)
+
+    # 指派字段兼容两种写法：「指派给：xxx」与「指派：xxx」（Muse 实际两种都用过）
+    m = re.search(r"指派(?:给)?[：:]\s*(\S+)", text)
     assignee = m.group(1).strip() if m else "unassigned"
+    # 去掉括号注解与尾随标点，如 "workbuddy（本体执行）" → "workbuddy"
+    assignee = re.split(r"[（(]", assignee)[0].strip().strip("，,。；;")
 
     # 正文优先取 "## 任务内容" 之后的内容，否则取整篇
     body_m = re.search(r"##\s*任务内容\s*\n(.*)", text, re.DOTALL)
@@ -146,7 +155,13 @@ class Hub:
         self.results_dir.mkdir(parents=True, exist_ok=True)
         summaries: list[dict] = []
 
+        # 同一轮内按任务文件名去重：同一任务绝不处理两次（Actions 形态的幂等约束）
+        processed: set[str] = set()
         for task in self.scan_tasks():
+            if task.path.stem in processed:
+                print(f"[hub] 跳过（本轮已处理）：{task.path.name}")
+                continue
+            processed.add(task.path.stem)
             summary = self._handle_task(task)
             summaries.append(summary)
 
@@ -154,12 +169,16 @@ class Hub:
         if done:
             # 04 号方案 B 增强项 1：刷新 results/INDEX.md 索引
             self.write_index()
-            # 增强项 2：commit message 可扫读（任务名 + VERDICT + 分数）
-            parts = [
-                f"{s['task']}({s.get('verdict', 'REVIEW')} {s.get('total', 0)}/40)"
-                for s in done
-            ]
-            message = f"完成 {len(done)} 个任务：{', '.join(parts)}"
+            # 增强项 2：commit message 可扫读（任务名 + VERDICT + 分数；失败任务标 FAILED）
+            parts = []
+            for s in done:
+                if s.get("status") == "failed":
+                    parts.append(f"{s['task']}(FAILED)")
+                else:
+                    parts.append(
+                        f"{s['task']}({s.get('verdict', 'REVIEW')} {s.get('total', 0)}/40)"
+                    )
+            message = f"处理 {len(done)} 个任务：{', '.join(parts)}"
             if len(message) > 180:  # GitHub 提交流友好长度，超出截断
                 message = message[:177] + "..."
             # [skip ci] 防止结果回写再次触发 Actions（双保险，workflow 另有 paths 过滤）
@@ -237,11 +256,26 @@ class Hub:
         print(f"[hub] 处理 {task.path.name} → {adapter.name}（指派：{task.assignee}）")
         resp = adapter.run(task.content)
 
+        # 失败处理（design/02、03 P0 前置改动）：
+        # 不写 results/<task>.result.md（不参与去重 → 下一轮可重跑），
+        # 失败留档写到 results/failures/<task>.failed.md（换名存放，追加式）。
+        if not resp.ok:
+            failure_path = self._record_failure(task, adapter.name, resp.error)
+            print(f"[hub] 执行失败，已留档 {failure_path.name}（结果文件未写出，下一轮重跑）")
+            return {
+                "task": task.name,
+                "status": "failed",
+                "assignee": task.assignee,
+                "model": adapter.name,
+                "mode": resp.mode,
+                "error": resp.error,
+                "changed": True,  # 失败留档也应 commit，便于 Muse/人工看到失败原因
+            }
+
         result_body = (
             f"# {task.name}\n\n"
             f"- 执行模型：{adapter.name}\n"
             f"- 运行模式：{resp.mode}\n"
-            f"- 执行状态：{'成功' if resp.ok else '失败'}\n"
             f"- 完成时间：{datetime.now().strftime('%Y-%m-%d %H:%M')}\n"
             f"- 来源任务：`tasks/{task.path.name}`\n\n"
             "## 产出\n\n"
@@ -258,7 +292,7 @@ class Hub:
 
         return {
             "task": task.name,
-            "status": "done" if resp.ok else "failed",
+            "status": "done",
             "assignee": task.assignee,
             "model": adapter.name,
             "mode": resp.mode,
@@ -266,3 +300,19 @@ class Hub:
             "total": rv.get("total", 0),
             "changed": True,
         }
+
+    def _record_failure(self, task: ParsedTask, model: str, error: str) -> Path:
+        """失败留档：追加到 results/failures/<task>.failed.md。
+
+        该文件刻意**不参与去重判定**（去重只看 results/<task>.result.md），
+        因此失败任务下一轮仍会被重跑；留档仅用于 Muse/人工排查失败原因。
+        """
+        failures_dir = self.results_dir / "failures"
+        failures_dir.mkdir(parents=True, exist_ok=True)
+        failure_path = failures_dir / f"{task.path.stem}.failed.md"
+        stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        with failure_path.open("a", encoding="utf-8") as fh:
+            fh.write(
+                f"- {stamp} · 模型：{model} · 错误：{error or '（无错误信息）'}\n"
+            )
+        return failure_path
