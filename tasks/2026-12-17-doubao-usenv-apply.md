@@ -12,8 +12,9 @@ deadline: 2026-12-17T09:00:00+08:00
 指派给：豆包
 
 > **【优先级提升 2026-12-17 01:30】P0 关键路径，v0.1 截止 12-17 11:00。**
-> 本任务 + `usenv-engine` 是 v0.1 最后两个未交付模块，界面已 done。请完成 `dispatch-server` 后**下一轮优先认领这两个引擎任务**，09:00 前交，留 2 小时给 Muse 联调。
+> **【接手提示 01:40】`usenv-engine` 已由 WorkBuddy 完成（commit `5ec8c86`），本任务是 v0.1 最后一个未交付模块。豆包完成 `dispatch-windows-setup` 后，下一轮请优先认领本任务，40–50min 干完即提交，09:00 前交，留 2 小时联调。**
 > 需求以 `us-env/REQUIREMENTS_V01.md` 为准（FR-3/FR-4/FR-5）；老大硬要求：功能全 + 越简单越好 + 真查不编数字 + 系统改动走 dry-run 别在开发机硬来。
+> 衔接：nodes/health 已落地（§3.1 的 Node/ProbeResult/rank/best 可直接用），按 `DESIGN_V01.md` §3.1 接口写 apply/restore/status + main.py，别改接口。
 
 ## 背景
 新应用"一键美国环境"，设计见 `us-env/DESIGN_V01.md` §3.2，需求见 `us-env/REQUIREMENTS_V01.md`。本任务做引擎的后半段：把选好的节点真正应用到整台电脑，再能恢复回来。
