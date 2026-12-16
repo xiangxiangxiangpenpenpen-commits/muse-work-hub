@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: ""
-updated_at: 2026-12-17T04:05:00+08:00
+claimed_by: "doubao"
+updated_at: 2026-12-17T04:24:50+08:00
 estimate: 40-50min
 ---
 # 任务：front-matter 重复块防护——解析只认首块（约 40–50 分钟）

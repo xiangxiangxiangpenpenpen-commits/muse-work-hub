@@ -1172,7 +1172,59 @@ def cmd_selftest() -> None:
             f"done/cancelled 扫描跳过必须写 task_skipped 审计: {skipped39}"
     print("  [39/39] 状态解析与审计补片 OK")
 
-    print("=== 自检通过 39/39 ===")
+    # 40) 重复 front-matter 只取首块并告警，普通正文分隔线不误报
+    import contextlib as _contextlib
+    import io as _io
+
+    with tempfile.TemporaryDirectory() as td:
+        root40 = _Path(td)
+        tasks40_dir = root40 / "tasks"
+        tasks40_dir.mkdir()
+        (root40 / "results").mkdir()
+        body40 = "- 指派给：deepseek\n## 任务内容\n内容\n"
+        texts40 = {
+            "single": f"---\nstatus: done\n---\n# 任务：single\n{body40}",
+            "done-first": f"---\nstatus: done\n---\n# 任务：done-first\n{body40}"
+                          f"---\nstatus: open\ndepends_on: should-not-load\n---\n",
+            "open-first": f"---\nstatus: open\n---\n# 任务：open-first\n{body40}"
+                          f"---\nstatus: done\n---\n",
+            "missing-status": f"---\nassignee: doubao\n---\n# 任务：missing-status\n{body40}"
+                              f"---\nstatus: done\n---\n",
+            "separators": f"---\nstatus: open\n---\n# 任务：separators\n{body40}"
+                          f"---\n普通分隔线，不是字段\n---\n",
+        }
+        for stem, text in texts40.items():
+            (tasks40_dir / f"{stem}.md").write_text(text, encoding="utf-8")
+
+        def _parse40(stem: str):
+            warning = _io.StringIO()
+            with _contextlib.redirect_stderr(warning):
+                task = parse_task(tasks40_dir / f"{stem}.md")
+            return task, warning.getvalue()
+
+        single40, warning_single40 = _parse40("single")
+        assert single40.task_status == "done" and not warning_single40
+        done_first40, warning_done40 = _parse40("done-first")
+        assert done_first40.task_status == "done" and "额外 front-matter" in warning_done40
+        assert done_first40.depends_on == [], "后续样块不得参与 depends_on 字段解析"
+        assert "should-not-load" in done_first40.content, "额外样块仍只作为正文保留"
+        open_first40, warning_open40 = _parse40("open-first")
+        assert open_first40.task_status == "open" and "额外 front-matter" in warning_open40
+        missing40, warning_missing40 = _parse40("missing-status")
+        assert missing40.task_status == "open" and "额外 front-matter" in warning_missing40
+        separators40, warning_separators40 = _parse40("separators")
+        assert separators40.task_status == "open" and not warning_separators40
+        assert "普通分隔线" in separators40.content
+
+        hub40 = Hub(Config(repo_path=root40, auto_pull=False, auto_commit=False,
+                           auto_push=False, reviewer="none"), build_registry())
+        hub40._audit = AuditLogger(root40 / "data" / "audit.log.jsonl")
+        scanned40 = hub40.scan_tasks(worker="doubao")
+        assert {t.path.stem for t in scanned40} == {"open-first", "missing-status", "separators"}, \
+            f"双块状态只能由首块决定: {[t.path.stem for t in scanned40]}"
+    print("  [40/40] 重复 front-matter 防护 OK")
+
+    print("=== 自检通过 40/40 ===")
 
 
 def main() -> None:

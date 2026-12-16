@@ -30,6 +30,7 @@ import importlib.util
 import os
 import re
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -151,25 +152,64 @@ def _front_matter_status(text: str) -> str:
     return "open"
 
 
+def _without_duplicate_front_matter(text: str) -> tuple[str, bool]:
+    """元数据搜索忽略首块之后的 front-matter 样块，并报告是否存在。
+
+    正文内容仍由 parse_task 从原文提取；这里只防止后续样块里的指派、依赖等
+    字段被误认为调度元数据。普通 --- 分隔线没有已知字段，不会触发。
+    """
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].strip() != "---":
+        return text, False
+    first_close = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+    if first_close is None:
+        return text, False
+
+    field_re = re.compile(
+        r"^(?:status|assignee|claimed_by|updated_at|estimate|depends_on)\s*:",
+        re.IGNORECASE,
+    )
+    cleaned = list(lines[:first_close + 1])
+    duplicate = False
+    i = first_close + 1
+    while i < len(lines):
+        if lines[i].strip() != "---":
+            cleaned.append(lines[i])
+            i += 1
+            continue
+        close = next((j for j in range(i + 1, len(lines)) if lines[j].strip() == "---"), None)
+        if close is not None and any(field_re.match(line) for line in lines[i + 1:close]):
+            duplicate = True
+            i = close + 1  # 仅元数据搜索跳过；正文提取仍使用原始 text。
+            continue
+        cleaned.append(lines[i])
+        i += 1
+    return "".join(cleaned), duplicate
+
+
 def parse_task(path: Path) -> ParsedTask:
     text = path.read_text(encoding="utf-8")
+    metadata_text, duplicate_front_matter = _without_duplicate_front_matter(text)
+    if duplicate_front_matter:
+        print(f"[hub] WARNING {path.name}：检测到额外 front-matter 样块，"
+              "其字段已忽略，状态只取首块", file=sys.stderr)
 
     # 指派字段兼容两种写法：「指派给：xxx」与「指派：xxx」（Muse 实际两种都用过）
-    m = re.search(r"指派(?:给)?[：:]\s*(\S+)", text)
+    m = re.search(r"指派(?:给)?[：:]\s*(\S+)", metadata_text)
     assignee = m.group(1).strip() if m else "unassigned"
     # 去掉括号注解与尾随标点，如 "workbuddy（本体执行）" → "workbuddy"
     assignee = re.split(r"[（(]", assignee)[0].strip().strip("，,。；;")
 
     # depends_on 可选字段（design/02 §1）：值为任务 stem，逗号分隔；不写 = 无依赖
-    dm = re.search(r"depends_on[：:]\s*(.+)", text, re.IGNORECASE)
+    dm = re.search(r"depends_on[：:]\s*(.+)", metadata_text, re.IGNORECASE)
     depends_on: list[str] = []
     if dm:
         depends_on = [d.strip() for d in re.split(r"[,，]", dm.group(1)) if d.strip()]
 
-    # 正文优先取 "## 任务内容" 之后的内容，否则取整篇
+    # 正文优先取 "## 任务内容" 之后的内容，否则取整篇；额外样块仍只是正文。
     body_m = re.search(r"##\s*任务内容\s*\n(.*)", text, re.DOTALL)
     content = body_m.group(1).strip() if body_m else text.strip()
-    title_m = re.search(r"^#\s*(.+)$", text, re.MULTILINE)
+    title_m = re.search(r"^#\s*(.+)$", metadata_text, re.MULTILINE)
     name = title_m.group(1).strip() if title_m else path.stem
     return ParsedTask(path=path, name=name, assignee=assignee, content=content,
                       depends_on=depends_on, task_status=_front_matter_status(text))
