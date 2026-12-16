@@ -1,8 +1,8 @@
 ---
-status: claimed
+status: done
 assignee: doubao
 claimed_by: doubao
-updated_at: 2026-12-16T17:26:15Z
+updated_at: 2026-12-16T17:27:44Z
 ---
 # 任务：桌面调度 CLI 客户端（dispatch-client）
 
