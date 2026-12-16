@@ -1,0 +1,816 @@
+"""一键应用 / 恢复 / 真实状态验证（Windows 原生 + 明确 dry-run）。
+
+契约保持 DESIGN_V01 §3.1：apply(node) / restore() / status()。
+真实系统改动仅在 Windows 且未设置 USENV_DRY_RUN=1 时尝试；其它平台自动 dry-run。
+真实节点、Clash secret、原始配置凭据只在本机内存/原配置中流转，不打印、不写仓库。
+"""
+
+from __future__ import annotations
+
+import copy
+import ctypes
+import ipaddress
+import json
+import os
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+from .nodes import ConfigSource, Node, discover_configs
+
+
+# ---- 契约数据结构（附加 ok/note/steps，不改原字段名） ----------------------
+
+
+@dataclass
+class ApplyReport:
+    node: Node
+    ip: str
+    geo: str
+    timezone: str
+    dns_leak: bool | None
+    tun: bool | None
+    ok: bool = False
+    latency_ms: float | None = None
+    dry_run: bool = False
+    steps: list[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+    note: str = ""
+
+
+@dataclass
+class RestoreReport:
+    ok: bool
+    dry_run: bool = False
+    steps: list[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+    note: str = ""
+
+
+@dataclass
+class Status:
+    ip: str
+    geo: str
+    timezone: str
+    dns_leak: bool | None
+    tun: bool | None
+    ok: bool = False
+    country_code: str = ""
+    dns: str = "未检测"
+    latency_ms: float | None = None
+    dry_run: bool = False
+    errors: list[str] = field(default_factory=list)
+    note: str = ""
+
+
+class ApplyError(RuntimeError):
+    pass
+
+
+# IANA（Node.timezone）→ Windows Set-TimeZone Id。
+WINDOWS_TZ = {
+    "America/Los_Angeles": "Pacific Standard Time",
+    "America/Phoenix": "US Mountain Standard Time",
+    "America/Denver": "Mountain Standard Time",
+    "America/Chicago": "Central Standard Time",
+    "America/New_York": "Eastern Standard Time",
+    "America/Indiana/Indianapolis": "US Eastern Standard Time",
+}
+KILL_GROUP = "UsEnv_v0.1_KillSwitch"
+STATE_VERSION = 1
+_DRY_BACKEND: "DryRunBackend | None" = None
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _dry_forced() -> bool:
+    return os.environ.get("USENV_DRY_RUN", "").lower() in {"1", "true", "yes"}
+
+
+# GUI 会先导入 health、再导入 apply；真实 Windows 模式必须打开真实探测，
+# 否则 health 的默认 dry-run 会让 best() 永远返回 None。Linux/显式 dry-run 不受影响。
+if os.name == "nt" and not _dry_forced():
+    try:
+        from . import health as _health
+        _health.LIVE = True
+    except Exception:
+        pass
+
+
+def _ps_quote(value: Any) -> str:
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def _atomic_text(path: Path, text: str) -> None:
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def _contains_sensitive(value: Any, key: str = "") -> bool:
+    """状态落盘前的递归保险：疑似凭据宁可拒绝应用，也不写入。"""
+    if any(word in key.lower() for word in ("secret", "password", "token", "uuid", "raw")):
+        return True
+    if isinstance(value, dict):
+        return any(_contains_sensitive(v, str(k)) for k, v in value.items())
+    if isinstance(value, (list, tuple)):
+        return any(_contains_sensitive(v, key) for v in value)
+    if isinstance(value, str) and "://" in value:
+        parsed = urllib.parse.urlsplit(value)
+        return bool(parsed.username or parsed.password or parsed.query)
+    return False
+
+
+# ---- dry-run 后端：记录完整七步与故障回滚，不触系统、不编真实数据 -----------
+
+
+class DryRunBackend:
+    dry_run = True
+
+    def __init__(self):
+        self.current = {
+            "timezone": "UTC", "culture": "zh-CN", "home_location": 32,
+            "dns": {"mode": "automatic", "servers": ["192.0.2.1"]},
+            "tun": False, "proxy": {"group": "DRY-RUN", "selected": "Original"},
+            "kill_switch": False,
+        }
+        self.fail_on = ""
+        self.snapshot_data: dict[str, Any] = {}
+
+    def _step(self, name: str) -> None:
+        if self.fail_on == name:
+            raise ApplyError(f"dry-run 注入失败：{name}")
+
+    def save_snapshot(self, snapshot: dict[str, Any]) -> None:
+        self.snapshot_data = copy.deepcopy(snapshot)
+
+    def snapshot(self) -> dict[str, Any]:
+        return {**copy.deepcopy(self.current), "state_version": STATE_VERSION,
+                "created_at": _utc_now(), "config_path": "DRY-RUN"}
+
+    def switch_node(self, node: Node) -> None:
+        self._step("switch_node")
+        self.current["proxy"]["selected"] = node.name
+
+    def set_tun(self, enabled: bool = True) -> None:
+        self._step("set_tun")
+        self.current["tun"] = enabled
+
+    def set_dns(self) -> None:
+        self._step("set_dns")
+        self.current["dns"] = {"mode": "tun-dns-hijack", "servers": ["127.0.0.1"]}
+
+    def set_region(self, node: Node) -> None:
+        self._step("set_region")
+        if node.timezone not in WINDOWS_TZ:
+            raise ApplyError(f"未映射的节点时区：{node.timezone}")
+        self.current.update(timezone=node.timezone, culture="en-US", home_location=244)
+
+    def enable_kill_switch(self) -> None:
+        self._step("enable_kill_switch")
+        self.current["kill_switch"] = True
+
+    def verify(self, node: Node) -> ApplyReport:
+        self._step("verify")
+        consistent = (self.current["proxy"]["selected"] == node.name and self.current["tun"]
+                      and self.current["timezone"] == node.timezone
+                      and self.current["culture"] == "en-US"
+                      and self.current["home_location"] == 244
+                      and self.current["dns"]["mode"] == "tun-dns-hijack"
+                      and self.current["kill_switch"])
+        # 明确是演练占位，不是公网查询结果。
+        return ApplyReport(node=node, ip="DRY-RUN（未查询）", geo="DRY-RUN US（未查询）",
+                           timezone=self.current["timezone"], dns_leak=False,
+                           tun=self.current["tun"], ok=consistent, latency_ms=None,
+                           dry_run=True, note="dry-run：七步流程与状态断言，未查询真实 IP/DNS，未修改系统")
+
+    def restore(self, snapshot: dict[str, Any]) -> list[str]:
+        self.current = {key: copy.deepcopy(snapshot[key]) for key in
+                        ("timezone", "culture", "home_location", "dns", "tun", "proxy", "kill_switch")}
+        return []
+
+    def clear_state(self) -> None:
+        self.snapshot_data = {}
+
+
+# ---- Clash 本地 API / 文件后端（secret 仅内存） ----------------------------
+
+
+class ClashController:
+    def __init__(self, node: Node | None = None, config_path: Path | None = None):
+        try:
+            import yaml
+        except ImportError as exc:
+            raise ApplyError("真实应用需要 PyYAML 解析本机 Clash 配置") from exc
+        self.yaml = yaml
+        sources = [ConfigSource(path=config_path, kind="saved")] if config_path else discover_configs()
+        selected = None
+        for source in sources:
+            try:
+                data = yaml.safe_load(source.path.read_text(encoding="utf-8")) or {}
+            except Exception:
+                continue
+            if not isinstance(data, dict):
+                continue
+            if node is None or self._contains_node(data, node.name):
+                selected = (source.path, data)
+                break
+        if selected is None:
+            raise ApplyError("未找到包含该节点的本机 Clash 配置；请先运行节点发现或指认配置")
+        self.path, self.data = selected
+        controller = str(self.data.get("external-controller", "127.0.0.1:9090"))
+        parsed = urllib.parse.urlsplit(controller if "://" in controller else "http://" + controller)
+        host = parsed.hostname or "127.0.0.1"
+        if host in {"0.0.0.0", "::"}:
+            host = "127.0.0.1"
+        if host not in {"127.0.0.1", "localhost", "::1"} or not parsed.port:
+            raise ApplyError("Clash external-controller 必须是带端口的回环地址")
+        self.base = f"http://{host}:{parsed.port}"
+        self.secret = str(self.data.get("secret", ""))
+
+    @staticmethod
+    def _contains_node(data: dict, name: str) -> bool:
+        return any(isinstance(p, dict) and p.get("name") == name for p in data.get("proxies", []))
+
+    def _request(self, method: str, path: str, payload: Any = None) -> dict:
+        body = json.dumps(payload).encode("utf-8") if payload is not None else None
+        request = urllib.request.Request(self.base + path, data=body, method=method)
+        if self.secret:
+            request.add_header("Authorization", f"Bearer {self.secret}")
+        if body is not None:
+            request.add_header("Content-Type", "application/json")
+        try:
+            with urllib.request.urlopen(request, timeout=4) as response:
+                raw = response.read()
+        except (OSError, urllib.error.HTTPError) as exc:
+            raise ApplyError(f"Clash 本地 API 不可用（{type(exc).__name__}）") from exc
+        if not raw:
+            return {}
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeError, json.JSONDecodeError) as exc:
+            raise ApplyError("Clash 本地 API 返回非 JSON") from exc
+        return data if isinstance(data, dict) else {}
+
+    def try_request(self, method: str, path: str, payload: Any = None) -> dict | None:
+        try:
+            return self._request(method, path, payload)
+        except ApplyError:
+            return None
+
+    def group_for(self, node_name: str) -> dict:
+        for group in self.data.get("proxy-groups", []):
+            if isinstance(group, dict) and node_name in (group.get("proxies") or []):
+                return group
+        raise ApplyError(f"节点不在任何 Clash proxy-group 中：{node_name}")
+
+    def selected(self, group: str) -> str:
+        data = self.try_request("GET", "/proxies/" + urllib.parse.quote(group, safe=""))
+        if data and isinstance(data.get("now"), str):
+            return data["now"]
+        for item in self.data.get("proxy-groups", []):
+            if isinstance(item, dict) and item.get("name") == group and item.get("proxies"):
+                return str(item["proxies"][0])
+        return ""
+
+    def select(self, group: str, node_name: str) -> bool:
+        path = "/proxies/" + urllib.parse.quote(group, safe="")
+        result = self.try_request("PUT", path, {"name": node_name})
+        if result is None:
+            return False
+        current = self.try_request("GET", path)
+        return bool(current and current.get("now") == node_name)
+
+    def patch(self, payload: dict) -> bool:
+        result = self.try_request("PATCH", "/configs", payload)
+        return result is not None
+
+
+# ---- Windows 真后端 --------------------------------------------------------
+
+
+class WindowsBackend:
+    dry_run = False
+
+    def __init__(self, node: Node | None = None, config_path: Path | None = None):
+        if os.name != "nt":
+            raise ApplyError("真实系统后端仅支持 Windows；当前平台请使用 dry-run")
+        try:
+            if not ctypes.windll.shell32.IsUserAnAdmin():
+                raise ApplyError("需要管理员权限：请用管理员终端重新运行")
+        except AttributeError as exc:
+            raise ApplyError("无法确认 Windows 管理员权限") from exc
+        self.node = node
+        self.controller = ClashController(node, config_path)
+        self.state_path = self._default_state_path()
+        self._restart_command = ""
+
+    @staticmethod
+    def _default_state_path() -> Path:
+        base = Path(os.environ.get("USENV_STATE_DIR") or
+                    (Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "UsEnv"))
+        base.mkdir(parents=True, exist_ok=True)
+        return base / "apply-state.json"
+
+    def _ps(self, script: str, timeout: int = 45) -> str:
+        command = ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                   "-Command", script]
+        proc = subprocess.run(command, capture_output=True, text=True, errors="replace",
+                              timeout=timeout, check=False)
+        if proc.returncode != 0:
+            # 不打印节点、配置、secret 或命令行，只保留 PowerShell 自身错误摘要。
+            detail = (proc.stderr or proc.stdout).strip()[:500]
+            raise ApplyError("Windows 命令失败：" + detail)
+        return proc.stdout.strip()
+
+    def _ps_json(self, script: str) -> dict:
+        raw = self._ps(script)
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ApplyError("Windows 状态输出无法解析") from exc
+        if not isinstance(data, dict):
+            raise ApplyError("Windows 状态输出不是对象")
+        return data
+
+    def save_snapshot(self, snapshot: dict[str, Any]) -> None:
+        # snapshot 仅含时区、地区、DNS 地址、节点名等非 secret 状态；严禁加入 raw/secret。
+        forbidden = {"raw", "secret", "password", "uuid", "restart_command"}
+        if any(key in snapshot for key in forbidden) or _contains_sensitive(snapshot):
+            raise ApplyError("状态文件拒绝保存敏感字段")
+        _atomic_text(self.state_path, json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n")
+
+    def clear_state(self) -> None:
+        self.state_path.unlink(missing_ok=True)
+
+    def snapshot(self) -> dict[str, Any]:
+        script = r"""
+$interfaces = @(Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -ne $null -and $_.NetAdapter.Status -eq 'Up' } | ForEach-Object { $_.InterfaceAlias })
+$dns = @(Get-DnsClientServerAddress -AddressFamily IPv4 | ForEach-Object { @{ interface=$_.InterfaceAlias; servers=@($_.ServerAddresses) } })
+$core = Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(verge-mihomo|mihomo|clash-meta|clash|clash-verge)(\.exe)?$' } | Select-Object -First 1 -ExpandProperty ExecutablePath
+@{ timezone=(Get-TimeZone).Id; culture=(Get-Culture).Name; home_location=(Get-WinHomeLocation).GeoId; physical_interfaces=$interfaces; dns=$dns; core_program=$core } | ConvertTo-Json -Depth 5 -Compress
+"""
+        data = self._ps_json(script)
+        group = self.controller.group_for(self.node.name) if self.node else None
+        tun = self.controller.try_request("GET", "/configs") or {}
+        file_tun = self.controller.data.get("tun") or {}
+        data.update({
+            "state_version": STATE_VERSION, "created_at": _utc_now(),
+            "config_path": str(self.controller.path),
+            "tun": bool((tun.get("tun") or file_tun).get("enable", False)),
+            "dns_config": copy.deepcopy(self.controller.data.get("dns") or {}),
+            "tun_dns_hijack": copy.deepcopy(file_tun.get("dns-hijack", [])),
+            "proxy": {"group": group.get("name") if group else "",
+                      "selected": self.controller.selected(group["name"]) if group else "",
+                      "order": copy.deepcopy(group.get("proxies", [])) if group else []},
+            "node_name": self.node.name if self.node else "",
+            "target_timezone": self.node.timezone if self.node else "",
+        })
+        return data
+
+    def _capture_restart(self) -> None:
+        core = self.snapshot_data.get("core_program") if hasattr(self, "snapshot_data") else None
+        core = core or getattr(self, "_core_program", "")
+        if not core:
+            raise ApplyError("未找到运行中的 Clash/mihomo 核心，无法安全重启")
+        script = f"$p=Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -eq {_ps_quote(core)} }} | Select-Object -First 1; if ($p) {{ $p.CommandLine }}"
+        command = self._ps(script)
+        if not command:
+            raise ApplyError("无法读取 Clash 核心启动命令，拒绝盲目重启")
+        self._restart_command = command  # 仅内存，可能含本机参数，绝不写状态/日志。
+        self._core_program = core
+
+    def _restart_core(self) -> None:
+        if not self._restart_command:
+            raise ApplyError("没有已捕获的核心启动命令")
+        script = f"""
+$core={_ps_quote(self._core_program)}
+$p=Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -eq $core }}
+$p | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop }}
+Start-Sleep -Seconds 2
+$r=Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{{ CommandLine={_ps_quote(self._restart_command)} }}
+if ($r.ReturnValue -ne 0) {{ throw "Clash core restart failed: $($r.ReturnValue)" }}
+"""
+        self._ps(script)
+        time.sleep(2)
+
+    def _mutate_file_and_restart(self, mutator: Callable[[dict], None]) -> None:
+        self._capture_restart()
+        data = copy.deepcopy(self.controller.data)
+        mutator(data)
+        text = self.yaml_dump(data)
+        _atomic_text(self.controller.path, text)
+        self.controller.data = data
+        self._restart_core()
+
+    def yaml_dump(self, data: dict) -> str:
+        return self.controller.yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
+
+    def switch_node(self, node: Node) -> None:
+        group = self.controller.group_for(node.name)["name"]
+        if self.controller.select(group, node.name):
+            return
+        def mutate(data: dict) -> None:
+            for item in data.get("proxy-groups", []):
+                if isinstance(item, dict) and item.get("name") == group:
+                    proxies = list(item.get("proxies") or [])
+                    item["proxies"] = [node.name] + [p for p in proxies if p != node.name]
+        self._mutate_file_and_restart(mutate)
+        if self.controller.selected(group) != node.name:
+            raise ApplyError("修改配置并重启后仍未确认节点切换")
+
+    def set_tun(self, enabled: bool = True) -> None:
+        if self.controller.patch({"tun": {"enable": enabled}}):
+            current = self.controller.try_request("GET", "/configs")
+            if current and bool((current.get("tun") or {}).get("enable")) == enabled:
+                return
+        def mutate(data: dict) -> None:
+            data.setdefault("tun", {})["enable"] = enabled
+        self._mutate_file_and_restart(mutate)
+
+    def set_dns(self) -> None:
+        dns = {"enable": True, "listen": "127.0.0.1:53", "enhanced-mode": "fake-ip",
+               "default-nameserver": ["1.1.1.1", "8.8.8.8"],
+               "nameserver": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"]}
+        payload = {"dns": dns, "tun": {"enable": True, "dns-hijack": ["any:53"]}}
+        if self.controller.patch(payload):
+            current = self.controller.try_request("GET", "/configs")
+            if current and (current.get("dns") or {}).get("enable"):
+                return
+        def mutate(data: dict) -> None:
+            data["dns"] = copy.deepcopy(dns)
+            data.setdefault("tun", {})["enable"] = True
+            data["tun"]["dns-hijack"] = ["any:53"]
+        self._mutate_file_and_restart(mutate)
+
+    def set_region(self, node: Node) -> None:
+        windows_tz = WINDOWS_TZ.get(node.timezone)
+        if not windows_tz:
+            raise ApplyError(f"未映射的节点时区：{node.timezone}")
+        self._ps(f"Set-TimeZone -Id {_ps_quote(windows_tz)}; Set-Culture -Name 'en-US'; Set-WinHomeLocation -GeoId 244")
+        self._region_values = (windows_tz, "en-US", 244)
+
+    def enable_kill_switch(self) -> None:
+        core = self.snapshot_data.get("core_program")
+        aliases = self.snapshot_data.get("physical_interfaces") or []
+        if not core or not aliases:
+            raise ApplyError("缺代理核心路径或物理出口列表，拒绝启用不完整断网保护")
+        quoted_aliases = ",".join(_ps_quote(a) for a in aliases)
+        script = f"""
+$group={_ps_quote(KILL_GROUP)}
+try {{
+  Remove-NetFirewallRule -Group $group -ErrorAction SilentlyContinue
+  New-NetFirewallRule -Group $group -DisplayName 'UsEnv allow proxy core' -Direction Outbound -Action Allow -Program {_ps_quote(core)} -Profile Any -ErrorAction Stop | Out-Null
+  New-NetFirewallRule -Group $group -DisplayName 'UsEnv allow DHCP' -Direction Outbound -Action Allow -Protocol UDP -LocalPort 68 -RemotePort 67 -Profile Any -ErrorAction Stop | Out-Null
+  foreach ($alias in @({quoted_aliases})) {{ New-NetFirewallRule -Group $group -DisplayName "UsEnv block physical $alias" -Direction Outbound -Action Block -InterfaceAlias $alias -Profile Any -ErrorAction Stop | Out-Null }}
+}} catch {{ Remove-NetFirewallRule -Group $group -ErrorAction SilentlyContinue; throw }}
+"""
+        self._ps(script)
+
+    def disable_kill_switch(self) -> None:
+        self._ps(f"Remove-NetFirewallRule -Group {_ps_quote(KILL_GROUP)} -ErrorAction SilentlyContinue")
+
+    def _restore_file(self, snapshot: dict[str, Any]) -> None:
+        expected_dns = snapshot.get("dns_config") or {}
+        expected_hijack = snapshot.get("tun_dns_hijack") or []
+        expected_tun = bool(snapshot.get("tun"))
+        expected_order = (snapshot.get("proxy") or {}).get("order") or []
+        group = (snapshot.get("proxy") or {}).get("group")
+        current = self.controller.data
+        needs = (current.get("dns") or {}) != expected_dns or (current.get("tun") or {}).get("dns-hijack", []) != expected_hijack
+        needs = needs or bool((current.get("tun") or {}).get("enable")) != expected_tun
+        if group:
+            for item in current.get("proxy-groups", []):
+                if isinstance(item, dict) and item.get("name") == group:
+                    needs = needs or list(item.get("proxies") or []) != list(expected_order)
+        if not needs:
+            return False
+        def mutate(data: dict) -> None:
+            data["dns"] = copy.deepcopy(expected_dns)
+            data.setdefault("tun", {})["enable"] = expected_tun
+            data["tun"]["dns-hijack"] = copy.deepcopy(expected_hijack)
+            if group:
+                for item in data.get("proxy-groups", []):
+                    if isinstance(item, dict) and item.get("name") == group:
+                        item["proxies"] = copy.deepcopy(expected_order)
+        self._mutate_file_and_restart(mutate)
+        return True
+
+    def restore(self, snapshot: dict[str, Any]) -> list[str]:
+        self.snapshot_data = snapshot
+        errors = []
+        try:
+            self.disable_kill_switch()
+        except Exception as exc:
+            errors.append(str(exc))
+        try:
+            self._ps(f"Set-TimeZone -Id {_ps_quote(snapshot['timezone'])}; Set-Culture -Name {_ps_quote(snapshot['culture'])}; Set-WinHomeLocation -GeoId {int(snapshot['home_location'])}")
+        except Exception as exc:
+            errors.append(str(exc))
+        try:
+            file_restarted = self._restore_file(snapshot)
+            proxy = snapshot.get("proxy") or {}
+            proxy_ok = True
+            if proxy.get("group") and proxy.get("selected"):
+                proxy_ok = self.controller.select(proxy["group"], proxy["selected"])
+            runtime_ok = self.controller.patch({
+                "dns": copy.deepcopy(snapshot.get("dns_config") or {}),
+                "tun": {"enable": bool(snapshot.get("tun")),
+                        "dns-hijack": copy.deepcopy(snapshot.get("tun_dns_hijack") or [])},
+            })
+            # 文件被恢复并重启时，原文件已是运行时原值；否则 API 失败必须报错。
+            if not file_restarted and (not proxy_ok or not runtime_ok):
+                errors.append("Clash 运行时节点/DNS/TUN 未能通过 API 完整恢复")
+        except Exception as exc:
+            errors.append(str(exc))
+        return errors
+
+    def verify(self, node: Node) -> ApplyReport:
+        current = collect_status(node=node, force_live=True)
+        errors = list(current.errors)
+        if current.country_code != "US":
+            errors.append("出口国家未确认为 US")
+        if WINDOWS_TZ.get(node.timezone) != current.timezone and node.timezone != current.timezone:
+            errors.append("系统时区未与节点对齐")
+        if current.dns_leak is not False:
+            errors.append("DNS 泄漏检查未通过或未知")
+        if current.tun is not True:
+            errors.append("TUN 未确认为开启")
+        if current.latency_ms is None:
+            errors.append("节点延迟未测得")
+        return ApplyReport(node=node, ip=current.ip, geo=current.geo, timezone=current.timezone,
+                           dns_leak=current.dns_leak, tun=current.tun, ok=not errors,
+                           latency_ms=current.latency_ms, errors=errors,
+                           note="真实验证：任何未知/不一致都会失败并触发回滚")
+
+
+# ---- 七步编排与回滚 --------------------------------------------------------
+
+
+def _apply_with_backend(node: Node, backend: Any) -> ApplyReport:
+    snapshot = backend.snapshot()
+    backend.snapshot_data = snapshot
+    backend.save_snapshot(snapshot)
+    completed = ["snapshot"]
+    try:
+        steps = [("switch_node", lambda: backend.switch_node(node)),
+                 ("set_tun", lambda: backend.set_tun(True)),
+                 ("set_dns", backend.set_dns),
+                 ("set_region", lambda: backend.set_region(node)),
+                 ("enable_kill_switch", backend.enable_kill_switch)]
+        for name, action in steps:
+            action()
+            completed.append(name)
+        report = backend.verify(node)
+        completed.append("verify")
+        if not report.ok:
+            raise ApplyError("验证未通过：" + "；".join(report.errors))
+        report.steps = completed
+        report.dry_run = backend.dry_run
+        return report
+    except Exception as exc:
+        rollback_errors = backend.restore(snapshot)
+        detail = str(exc)
+        if rollback_errors:
+            detail += "；回滚未完全成功：" + "；".join(rollback_errors)
+        else:
+            detail += "；已执行回滚"
+        if not rollback_errors:
+            try:
+                backend.clear_state()
+            except Exception:
+                pass
+        # 回滚不完整时保留状态文件，供人工核对和再次 restore。
+        raise ApplyError(detail) from exc
+
+
+def apply(node: Node) -> ApplyReport:
+    """按七步应用；非 Windows / USENV_DRY_RUN=1 自动安全演练。"""
+    global _DRY_BACKEND
+    if os.name == "nt" and not _dry_forced():
+        backend = WindowsBackend(node)
+    else:
+        backend = DryRunBackend()
+        _DRY_BACKEND = backend
+    return _apply_with_backend(node, backend)
+
+
+def restore() -> RestoreReport:
+    if os.name == "nt" and not _dry_forced():
+        path = WindowsBackend._default_state_path()
+        if not path.exists():
+            raise ApplyError("没有可恢复的应用状态")
+        try:
+            snapshot = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ApplyError("应用状态损坏，拒绝盲目恢复") from exc
+        backend = WindowsBackend(config_path=Path(snapshot["config_path"]))
+    else:
+        if _DRY_BACKEND is None or not _DRY_BACKEND.snapshot_data:
+            raise ApplyError("当前进程没有 dry-run 应用状态；真实跨进程恢复请在 Windows 上执行")
+        backend = _DRY_BACKEND
+        snapshot = backend.snapshot_data
+    errors = backend.restore(snapshot)
+    if errors:
+        raise ApplyError("恢复未完全成功：" + "；".join(errors))
+    backend.clear_state()
+    return RestoreReport(ok=True, dry_run=backend.dry_run,
+                         steps=["disable_kill_switch", "restore_region", "restore_dns_tun_proxy"],
+                         note="已按记录原值恢复" if not backend.dry_run else "dry-run：已验证原值恢复，未修改系统")
+
+
+# ---- 真实状态查询（失败为 None/未知，不编数字） ----------------------------
+
+
+def _http_json(url: str, timeout: float = 5) -> dict:
+    request = urllib.request.Request(url, headers={"User-Agent": "us-env/0.1", "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            data = json.loads(response.read(64 * 1024).decode("utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception as exc:
+        raise ApplyError(f"状态查询失败（{type(exc).__name__}）") from exc
+
+
+def _ip_geo(ip: str = "") -> dict:
+    errors = []
+    urls = [f"https://ipinfo.io/{ip}/json"] if ip else ["https://ipinfo.io/json"]
+    urls.append(f"https://ipapi.co/{ip}/json/" if ip else "https://ipapi.co/json/")
+    for url in urls:
+        try:
+            data = _http_json(url)
+            address = str(data.get("ip") or ip or "")
+            ipaddress.ip_address(address)
+            country = str(data.get("country") or data.get("country_code") or "").upper()
+            if len(country) != 2:
+                country = "US" if "united states" in str(data.get("country_name", "")).lower() else ""
+            geo = ", ".join(x for x in [str(data.get("city") or ""), str(data.get("region") or ""),
+                                       str(data.get("country_name") or country)] if x)
+            return {"ip": address, "country_code": country, "geo": geo or "未知"}
+        except Exception as exc:
+            errors.append(str(exc))
+    raise ApplyError("；".join(errors) or "出口 IP 查询失败")
+
+
+def _system_timezone() -> str:
+    if os.name == "nt":
+        try:
+            proc = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-TimeZone).Id"],
+                                  capture_output=True, text=True, timeout=10)
+            if proc.returncode == 0 and proc.stdout.strip():
+                return proc.stdout.strip()
+        except OSError:
+            pass
+    for path in (Path("/etc/timezone"),):
+        try:
+            value = path.read_text(encoding="utf-8").strip()
+            if value:
+                return value
+        except OSError:
+            pass
+    return datetime.now().astimezone().tzname() or "未知"
+
+
+def _tun_status() -> bool | None:
+    if os.name == "nt":
+        try:
+            proc = subprocess.run(["powershell", "-NoProfile", "-Command",
+                                   "@(Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and $_.InterfaceDescription -match 'TUN|TAP|Mihomo|Clash|Wintun' }).Count"],
+                                  capture_output=True, text=True, timeout=10)
+            if proc.returncode == 0:
+                return int(proc.stdout.strip() or "0") > 0
+        except (OSError, ValueError):
+            return None
+    sys_net = Path("/sys/class/net")
+    if sys_net.exists():
+        names = [p.name.lower() for p in sys_net.iterdir()]
+        if any(name.startswith(("tun", "utun", "mihomo", "clash")) for name in names):
+            return True
+        return False
+    return None
+
+
+def _dns_leak(exit_country: str) -> tuple[bool | None, str]:
+    """EDNS 单次探针；拿不到解析器国家就返回未知，不武断称无泄漏。"""
+    try:
+        data = _http_json("https://edns.ip-api.com/json/")
+        dns = data.get("dns") if isinstance(data.get("dns"), dict) else data
+        resolver = str(dns.get("ip") or dns.get("resolver") or "")
+        ipaddress.ip_address(resolver)
+        country = str(dns.get("country") or dns.get("country_code") or "").upper()
+        if len(country) != 2:
+            resolver_geo = _ip_geo(resolver)
+            country = resolver_geo["country_code"]
+        if not exit_country or len(country) != 2:
+            return None, f"DNS 解析器 {resolver}，国家未知"
+        return country != exit_country, f"DNS 解析器国家 {country}（单次 EDNS 探针）"
+    except Exception as exc:
+        return None, f"DNS 泄漏检查未知：{exc}"
+
+
+def collect_status(node: Node | None = None, force_live: bool = False) -> Status:
+    if _dry_forced() and not force_live:
+        return Status(ip="DRY-RUN（未查询）", geo="DRY-RUN（未查询）", timezone=_system_timezone(),
+                      dns_leak=None, tun=None, ok=False, dry_run=True,
+                      note="dry-run：未进行公网 IP/DNS 查询")
+    errors = []
+    try:
+        ip_data = _ip_geo()
+        ip, geo, country = ip_data["ip"], ip_data["geo"], ip_data["country_code"]
+    except Exception as exc:
+        ip, geo, country = "", "查询失败", ""
+        errors.append(str(exc))
+    dns_leak, dns_note = _dns_leak(country)
+    latency = None
+    if node is not None:
+        try:
+            from .health import probe
+            measured = probe(node)
+            if measured.ok:
+                latency = measured.latency_ms
+            else:
+                errors.append("节点健康检测不可用")
+        except Exception as exc:
+            errors.append(f"节点延迟检测失败：{exc}")
+    return Status(ip=ip, geo=geo, timezone=_system_timezone(), dns_leak=dns_leak,
+                  tun=_tun_status(), ok=bool(ip) and not errors, country_code=country,
+                  dns=dns_note, latency_ms=latency, errors=errors,
+                  note="真实只读查询；未知字段不以成功填充")
+
+
+def status() -> Status:
+    return collect_status()
+
+
+# ---- 无系统改动自测 --------------------------------------------------------
+
+
+def _selftest() -> int:
+    global _DRY_BACKEND
+    node = Node("DRY-RUN-US-CA", "dry-run.invalid", 443, "ss", "US-CA", "America/Los_Angeles")
+    backend = DryRunBackend()
+    _DRY_BACKEND = backend
+    original = copy.deepcopy(backend.current)
+    report = _apply_with_backend(node, backend)
+    assert report.ok and report.dry_run and len(report.steps) == 7
+    assert backend.current["kill_switch"] and backend.current["tun"]
+    assert report.ip.startswith("DRY-RUN") and report.latency_ms is None
+    print("[1/5] OK 七步 dry-run：切节点/TUN/DNS/地区/断网保护/验证，未编真实 IP")
+    restored = restore()
+    assert restored.ok and restored.dry_run and backend.current == original
+    print("[2/5] OK dry-run restore：时区/地区/DNS/TUN/节点/防火墙全部回到原值")
+    failing = DryRunBackend()
+    failing.fail_on = "enable_kill_switch"
+    before = copy.deepcopy(failing.current)
+    try:
+        _apply_with_backend(node, failing)
+    except ApplyError as exc:
+        assert "已执行回滚" in str(exc)
+    else:
+        raise AssertionError("故障注入必须失败")
+    assert failing.current == before, (failing.current, before)
+    print("[3/5] OK 中途失败：已改项完整回滚，原状态无残留")
+    bad = Node("bad-timezone", "dry-run.invalid", 443, "ss", "US", "Mars/Olympus")
+    try:
+        _apply_with_backend(bad, DryRunBackend())
+    except ApplyError:
+        pass
+    else:
+        raise AssertionError("未知时区必须失败")
+    print("[4/5] OK 未映射时区明确失败，不硬改系统")
+    assert all(value not in json.dumps(report_to_dict(report), ensure_ascii=False)
+               for value in (node.server, "password", "secret", "raw"))
+    print("[5/5] OK 报告序列化不含节点地址/raw/secret/password")
+    print("=== apply dry-run 自测通过 5/5（Windows 真机步骤未执行）===")
+    return 0
+
+
+def report_to_dict(report: ApplyReport | RestoreReport | Status) -> dict:
+    if isinstance(report, ApplyReport):
+        return {"node": {"name": report.node.name, "region": report.node.region,
+                         "timezone": report.node.timezone},
+                "ip": report.ip, "geo": report.geo, "timezone": report.timezone,
+                "dns_leak": report.dns_leak, "tun": report.tun, "ok": report.ok,
+                "latency_ms": report.latency_ms, "dry_run": report.dry_run,
+                "steps": report.steps, "errors": report.errors, "note": report.note}
+    return {key: value for key, value in report.__dict__.items() if key != "node"}
+
+
+if __name__ == "__main__":
+    raise SystemExit(_selftest())
