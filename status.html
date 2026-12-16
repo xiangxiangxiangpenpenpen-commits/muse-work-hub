@@ -78,12 +78,12 @@ footer code{color:var(--ice);background:rgba(110,168,255,.1);padding:1px 5px;bor
 <body>
 <div class="wrap">
   <h1>Muse 中转站 · <span>状态看板</span></h1>
-  <p class="sub">生成于 2026-12-16 21:26 · 分支 <code>main</code> · HEAD <code>c5cac74</code> 新任务：WorkBuddy 做常驻运行器 + 豆包写平台手册 [skip ci]</p>
+  <p class="sub">生成于 2026-12-16 23:36 · 分支 <code>main</code> · HEAD <code>9253ced</code> 新增工作流：状态看板自动刷新（只回写 status.html，云端实测）</p>
 
   <div class="grid">
-    <div class="card"><div class="k">任务总数</div><div class="v">14</div></div>
-    <div class="card"><div class="k">已完成</div><div class="v">13<small>/ 14</small></div></div>
-    <div class="card"><div class="k">待回写</div><div class="v">1</div></div>
+    <div class="card"><div class="k">任务总数</div><div class="v">15</div></div>
+    <div class="card"><div class="k">已完成</div><div class="v">13<small>/ 15</small></div></div>
+    <div class="card"><div class="k">待回写</div><div class="v">2</div></div>
     <div class="card"><div class="k">评审平均分</div><div class="v">34.7<small>PASS 13</small></div></div>
     <div class="card"><div class="k">网关自检</div><div class="v">25/25<small>项</small></div></div>
   </div>
@@ -127,6 +127,13 @@ footer code{color:var(--ice);background:rgba(110,168,255,.1);padding:1px 5px;bor
         <td data-label="状态"><span class="tag done">已完成</span></td>
         <td data-label="评审"><span class="pass">PASS</span> <span class="muted">35/40</span></td>
         <td data-label="文件"><a href="results/2026-12-16-doubao-status-board.result.md">结果</a> · <a href="results/2026-12-16-doubao-status-board.review.md">评审</a></td>
+      </tr>
+      <tr>
+        <td data-label="任务"><div>重新推送状态看板自动刷新工作流</div><a href="tasks/2026-12-16-doubao-workflow-retry.md" class="muted" style="font-size:12px">tasks/2026-12-16-doubao-workflow-retry.md</a></td>
+        <td data-label="指派">豆包</td>
+        <td data-label="状态"><span class="tag dispatched">已派发</span></td>
+        <td data-label="评审"><span class="muted">待评审</span></td>
+        <td data-label="文件"><span class="muted">—</span> · <span class="muted">—</span></td>
       </tr>
       <tr>
         <td data-label="任务"><div>实现成本看板（05，用量计数 + 阈值提醒）</div><a href="tasks/2026-12-16-workbuddy-cost-dashboard.md" class="muted" style="font-size:12px">tasks/2026-12-16-workbuddy-cost-dashboard.md</a></td>
@@ -197,12 +204,12 @@ footer code{color:var(--ice);background:rgba(110,168,255,.1);padding:1px 5px;bor
 
   <section>
     <h2>待办队列</h2>
-    <ul class="queue" style="list-style:none;padding:0"><li><span class="tag doing">进行中</span> 实现常驻运行器（网关一直跑着）<span class="meta">WorkBuddy · 已派发待回写</span></li><li><span class="tag dropped">已取消</span> N5 豆包真实 API 联调<span class="meta">已取消：豆包现为桌面端工人直连仓库，不走 API 网关</span></li></ul>
+    <ul class="queue" style="list-style:none;padding:0"><li><span class="tag doing">进行中</span> 重新推送状态看板自动刷新工作流<span class="meta">豆包 · 已派发待回写</span></li><li><span class="tag doing">进行中</span> 实现常驻运行器（网关一直跑着）<span class="meta">WorkBuddy · 已派发待回写</span></li><li><span class="tag dropped">已取消</span> N5 豆包真实 API 联调<span class="meta">已取消：豆包现为桌面端工人直连仓库，不走 API 网关</span></li></ul>
   </section>
 
   <section>
     <h2>最近提交</h2>
-    <ul class="list"><li><span class="h">c5cac74</span><span class="d">12-16 21:20</span><span class="m">新任务：WorkBuddy 做常驻运行器 + 豆包写平台手册 [skip ci]</span></li><li><span class="h">d16f0f9</span><span class="d">12-16 20:52</span><span class="m">结果与自评：状态看板自动刷新（工作流文件待 workflow 权限，先交付结果与看板）</span></li><li><span class="h">fbb7c41</span><span class="d">12-16 20:07</span><span class="m">完成任务：实现成本看板（N7）——用量计数+月度汇总+阈值告警，selftest 25/25 [skip ci]</span></li><li><span class="h">91d22c6</span><span class="d">12-16 19:18</span><span class="m">新任务：豆包做状态看板自动刷新（Actions） [skip ci]</span></li><li><span class="h">9d4226d</span><span class="d">12-16 19:04</span><span class="m">完成任务：状态看板（豆包本体）——tools/status_board.py 生成单文件 status.html，自评 PASS 35/40 [skip ci]</span></li><li><span class="h">1a4ad28</span><span class="d">12-16 18:55</span><span class="m">新任务：WorkBuddy 做成本看板（N7）+ 豆包做状态看板 [skip ci]</span></li><li><span class="h">628ae42</span><span class="d">12-16 18:53</span><span class="m">文件队列落地（01）：JSONL 追加日志队列+崩溃续跑+死信，仅常驻模式 [skip ci]</span></li><li><span class="h">2018a07</span><span class="d">12-16 18:45</span><span class="m">项目计划：多 AI 协作中转站分工与路线图 [skip ci]</span></li></ul>
+    <ul class="list"><li><span class="h">9253ced</span><span class="d">12-16 23:24</span><span class="m">新增工作流：状态看板自动刷新（只回写 status.html，云端实测）</span></li><li><span class="h">3abc3b4</span><span class="d">12-16 23:24</span><span class="m">结果：看板工作流重推因凭证认证失败停止 [skip ci]</span></li><li><span class="h">0adc12c</span><span class="d">12-16 22:27</span><span class="m">新任务：豆包重新推送状态看板工作流 [skip ci]</span></li><li><span class="h">5e82aa5</span><span class="d">12-16 21:58</span><span class="m">新任务：WorkBuddy 做常驻运行器 + 豆包写平台手册 [skip ci]</span></li><li><span class="h">bab16b6</span><span class="d">12-16 21:57</span><span class="m">新任务：WorkBuddy 做常驻运行器 + 豆包写平台手册 [skip ci]</span></li><li><span class="h">4dc70a8</span><span class="d">12-16 21:49</span><span class="m">建议：豆包提交下一轮任务候选（仓库体检/评审看板/离线演练）[skip ci]</span></li><li><span class="h">1be8da1</span><span class="d">12-16 21:26</span><span class="m">完成任务：平台使用与运维手册 docs/PLATFORM_GUIDE.md（豆包本体），自评 PASS 35/40 [skip ci]</span></li><li><span class="h">c5cac74</span><span class="d">12-16 21:20</span><span class="m">新任务：WorkBuddy 做常驻运行器 + 豆包写平台手册 [skip ci]</span></li></ul>
   </section>
 
   <footer>
