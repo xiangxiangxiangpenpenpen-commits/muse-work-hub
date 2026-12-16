@@ -59,3 +59,15 @@ python -m us_env.main --gui
 
 **Q：节点哪来的？**
 全是你自己电脑上 VPN 软件里的。本软件不提供、不出售任何节点或订阅。
+
+---
+
+## 给开发/验收的人（老大不用看）
+
+一键跑验收清单（对齐 `REQUIREMENTS_V01.md` §9）：
+
+```bat
+python tools/verify_v01.py
+```
+
+输出逐条 PASS / SKIP / FAIL。引擎没落地时相关项标 SKIP（预期），有 FAIL 退出码为 1。密钥扫描已排除本工具自身与 `sample-config/` 假配置。
