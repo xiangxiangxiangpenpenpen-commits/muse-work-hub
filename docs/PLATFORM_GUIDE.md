@@ -261,6 +261,28 @@ python -m agenthub.main --poll --interval 300   # 常驻，每 300 秒一轮（�
 - **常驻运行器已交付**（WorkBuddy 实现，Muse 在项目计划与后续任务中登记 **37/40 PASS**）：支持单轮异常不死、指数退避、心跳 `data/heartbeat.json`；Windows 下双击 `scripts/start-resident.cmd`（或在 cmd 执行 `scripts\start-resident.cmd`）即可最小化启动，崩溃退出码非 0 时 30 秒后重启，Ctrl+C 干净退出则不重启，日志写 `agent-hub/data/logs/resident.log`；
 - 开机自启步骤见 `agent-hub/README.md` 的 Resident Runner 一节。**代码与文档交付不等于 Windows 云电脑实测已完成**，实际启动、Ctrl+C 与开机自启菜单核对由后续专项任务验收。
 
+### 桌面调度网关（轨道 A：投递后排队）
+
+1. **起本地 HTTP 服务**（默认 `127.0.0.1:8765`，只负责投递与查询）：
+   ```bash
+   python tools/dispatch_server.py
+   ```
+2. **不用服务也能投递**：以下 `--direct` 与 HTTP 共用同一套落盘、幂等和显式提交逻辑：
+   ```bash
+   python tools/dispatch.py submit --direct --assignee doubao --title "实现 XX" --body-file task.md
+   ```
+3. **接 Windows 任务计划程序**：新建每小时触发的操作，程序填仓库内 `scripts\dispatch-task.cmd`，参数用 `status` 或 `health`；要投递则直接执行：
+   ```bat
+   scripts\dispatch-task.cmd submit "任务标题" "C:\绝对路径\body.md"
+   scripts\dispatch-task.cmd status
+   scripts\dispatch-task.cmd health
+   ```
+   脚本从 `%~dp0` 推导仓库绝对路径、解析本机 Python 绝对路径，日志追加到 `agent-hub/data/logs/dispatch.log`。缺参数或文件会打印用法/错误并退出，不做危险操作。`.cmd` 只支持 HTTP 投递；无后台服务时改用上面的 CLI `--direct`。
+
+HTTP 速查：`GET /health` 查服务；`POST /task` 投递 JSON；`GET /status` 查 open 任务、活跃锁和最近结果。`DISPATCH_PORT` 可改端口；`DISPATCH_TOKEN` 存在时 POST 必须带 `Authorization: Bearer <token>`，只读端点免鉴权。服务只允许回环绑定与访问，不监听公网。
+
+**不要误解为立即执行**：轨道 A 是“投递即排队”，工人下一轮拉取后才认领；`python tools/dispatch_e2e.py` 可在临时目录验证全链路。轨道 B 是老大本机 `codebuddy /login` 后可用 `--serve` / `-p` 的即时升级路径，详见 `docs/CLI_SCHEDULING_FINDINGS.md`，本手册不展开也不保存凭证。
+
 **怎么选**：临时验证用 `--once`；要长期无人值守且电脑常开用形态 B；不想管电脑就用形态 A（需配 Secrets）。
 
 ---

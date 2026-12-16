@@ -1,8 +1,8 @@
 ---
-status: claimed
+status: done
 assignee: doubao
 claimed_by: doubao
-updated_at: 2026-12-16T17:30:22Z
+updated_at: 2026-12-16T17:32:29Z
 ---
 # 任务：Windows 桌面接入脚本 + 手册（dispatch-windows-setup）
 
