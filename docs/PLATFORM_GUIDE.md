@@ -1,7 +1,7 @@
 # 平台使用与运维手册（muse-work-hub）
 
 > 写给老大和新人：拿到这本就能派任务、看结果、处理常见故障。
-> 更新：2026-12-16 · 适用分支 `main` · 内容以仓库实际文件为准，没实现的功能会明确标注「未实现 / 进行中」。
+> 更新：2026-12-17 · 适用分支 `main` · 内容以仓库实际文件为准，没实现的功能会明确标注「未实现 / 进行中」。
 
 ---
 
@@ -37,15 +37,17 @@ muse-work-hub/
 ├── status.html                # 看板产物，手机/电脑浏览器直接打开
 ├── .github/workflows/
 │   ├── agenthub.yml           # 网关云端全自动
-│   └── status-board.yml       # 看板自动刷新（待 Token 补 Workflows 权限后推送）
+│   └── status-board.yml       # 看板自动刷新（已上线：Actions 绿勾，bot 自动回写）
 └── PROJECT_PLAN.md            # 分工、现状、下一步
 ```
 
-### 1.2 网关模块分工（`agent-hub/agenthub/`）
+### 1.2 网关模块分工（`agent-hub/agenthub/`，共 12 个 `.py` 文件）
 
 | 文件 | 干什么 |
 |---|---|
+| `__init__.py` | 包定义与版本号（`__version__`）；不含调度逻辑 |
 | `main.py` | 命令行入口：`--once` / `--poll` / `--status` / `--selftest`，常驻轮询循环、队列消费 |
+| `resident.py` | 常驻运行器：单轮异常隔离、指数退避、健康状态与 `heartbeat.json` 心跳读写 |
 | `hub.py` | 调度核心：找仓库、解析任务、去重、调用适配器、写结果、失败留档、自动 commit/push |
 | `adapters.py` | AI 适配器：deepseek / doubao(Ark) / codex，OpenAI 兼容接口，未配 key 自动离线降级 |
 | `reviewer.py` | 评审：解析模型返回的 JSON 分数、生成评审 md、VERDICT 结论头、PASS 阈值 |
@@ -55,6 +57,8 @@ muse-work-hub/
 | `security.py` | 密钥扫描（`github_pat_` / `ghp_` / `sk-` / `AKIA`），提交前拦截 |
 | `webhook.py` | Webhook 信号：签名校验、双 secret 轮换、防重放（锦上添花项） |
 | `cost.py` | 成本看板：用量计数、按月汇总、阈值告警，单价走配置 |
+
+> 当前状态：v0.2 遗留的 6 项问题已核查修复，网关自检为 **34/34**；`results/INDEX.md` 已完成一轮全量补全，后续新增结果由网关滚动刷新。
 
 ### 1.3 任务 → 结果 → 评审 的流转
 
@@ -87,8 +91,8 @@ Muse pull → 独立评审 → 通过就派下一个任务，不通过就派返�
 | 谁 | 登记形态 | 干什么 | 怎么被叫醒 |
 |---|---|---|---|
 | **Muse（总调度）** | 云端 | 分工、派任务、独立评审（0–40 分）、汇总、管仓库、修网关 | 老大叫它；它自己轮询拉结果 |
-| **WorkBuddy（主力写代码）** | GLM 5.3 Flash，云电脑 + Tailscale 直连 Hub | 网关模块、设计文档落地、自评 | 老大告诉它一声「拉任务」 |
-| **豆包（本手册执行者之一）** | Kimi 3.1 Pro，电脑直连 GitHub 仓库 | 看板、文档、平台手册、备用评审 | 定时轮询仓库（每小时）+ 老大直接吩咐 |
+| **豆包（主力）** | Kimi 3.1 Pro，电脑直连 GitHub 仓库 | 重活：网关核心代码、复杂实现、看板、文档手册、备用评审 | 定时轮询仓库（每小时）+ 老大直接吩咐 |
+| **WorkBuddy（轻活）** | GLM 5.3 Flash，云电脑 + Tailscale 直连 Hub | 轻活 / 例行小任务、自评；要积分，省着用 | 老大告诉它一声「拉任务」 |
 | **老大** | 人 | 拍板、给 key、检查成果 | — |
 
 > 花名册的型号与接入方式按 Muse 在任务里的登记原样记录；如有变动，以 `PROJECT_PLAN.md` 和最新任务文件为准。
@@ -165,7 +169,7 @@ Muse pull → 独立评审 → 通过就派下一个任务，不通过就派返�
 ```bash
 cd agent-hub
 cp .env.example .env          # 需要 API 时才填 key；不填就是离线降级
-python -m agenthub.main --selftest          # 先自检，当前 25/25
+python -m agenthub.main --selftest          # 先自检，当前 34/34
 python -m agenthub.main --status            # 看适配器、配置、成本、队列状态
 python -m agenthub.main --once              # 跑一轮试试
 python -m agenthub.main --poll --interval 300   # 常驻，每 300 秒一轮（默认就是 300）
@@ -175,7 +179,8 @@ python -m agenthub.main --poll --interval 300   # 常驻，每 300 秒一轮（�
 - 幂等库：`agent-hub/data/idempotency.db`（WAL 模式，不进 git）；
 - 想自动推回 GitHub：`AUTO_PUSH=true`（本机要配好 git 凭据）；
 - 运行痕迹都在 `agent-hub/data/`：审计 `audit.log.jsonl`、成本 `cost.jsonl`；
-- **进行中**：常驻运行器（单轮异常不死进程、心跳 `data/heartbeat.json`、`scripts/start-resident.cmd` 启动脚本、开机自启步骤）正由 WorkBuddy 实现，落地前以 `--poll` 手动启动为准，别假设已经有开机自启。
+- **常驻运行器已交付**（WorkBuddy 实现，Muse 在项目计划与后续任务中登记 **37/40 PASS**）：支持单轮异常不死、指数退避、心跳 `data/heartbeat.json`；Windows 下双击 `scripts/start-resident.cmd`（或在 cmd 执行 `scripts\start-resident.cmd`）即可最小化启动，崩溃退出码非 0 时 30 秒后重启，Ctrl+C 干净退出则不重启，日志写 `agent-hub/data/logs/resident.log`；
+- 开机自启步骤见 `agent-hub/README.md` 的 Resident Runner 一节。**代码与文档交付不等于 Windows 云电脑实测已完成**，实际启动、Ctrl+C 与开机自启菜单核对由后续专项任务验收。
 
 **怎么选**：临时验证用 `--once`；要长期无人值守且电脑常开用形态 B；不想管电脑就用形态 A（需配 Secrets）。
 
@@ -223,22 +228,22 @@ python -m agenthub.main --poll --interval 300   # 常驻，每 300 秒一轮（�
 ```bash
 cd agent-hub && python -m agenthub.main --selftest
 ```
-输出形如 `[12/25] 重复投递去重 OK`，**最后一行是 `=== 自检通过 25/25 ===` 才算全过**。卡在第几项，就去查对应模块（任务解析→`hub.py`，队列→`queue.py`，成本→`cost.py`，安全→`security.py`/`audit.py`）；再跑 `--status` 核对配置、仓库路径、密钥状态。
+输出形如 `[12/34] 重复投递去重 OK`，**最后一行是 `=== 自检通过 34/34 ===` 才算全过**。卡在第几项，就去查对应模块（任务解析→`hub.py`，队列→`queue.py`，成本→`cost.py`，安全→`security.py`/`audit.py`）；再跑 `--status` 核对配置、仓库路径、密钥状态。
 
 **⑥ 网关找不到仓库 / 状态不对**
 设 `HUB_REPO_PATH=<仓库本地绝对路径>`，或确认 `agent-hub` 就在 `muse-work-hub` 里面（自动探测依赖这个布局）。
 
 **⑦ 看板不是最新**
 手动刷新：`python3 tools/status_board.py`（仓库根目录），然后提交 `status.html`。
-自动刷新依赖 `.github/workflows/status-board.yml`，**该文件目前因 Token 权限未推送**，所以在权限补上之前，看板以工人提交时生成的版本为准。
+自动刷新**已跑通**：`.github/workflows/status-board.yml` 已上线，Actions 实际运行绿勾，`status-board-bot` 会自动提交 `chore: 自动刷新状态看板 [skip ci]` 且只回写 `status.html`。发现内容滞后时仍可先手动生成，并到 Actions 页面核对最近一次运行状态。
 
 ---
 
 ## 7. 快速上手：从零到派第一个任务
 
 1. **克隆**：`git clone <仓库地址> muse-work-hub && cd muse-work-hub`（私有库需配好 Token）。
-2. **自检**：`cd agent-hub && python -m agenthub.main --selftest`，看到 `=== 自检通过 25/25 ===`；再 `python -m agenthub.main --status` 看适配器与配置。
-3. **想清楚派给谁**：写代码找 WorkBuddy，看板/文档/手册找豆包，要真实 API 调用才需要配 Secrets。
+2. **自检**：`cd agent-hub && python -m agenthub.main --selftest`，看到 `=== 自检通过 34/34 ===`；再 `python -m agenthub.main --status` 看适配器与配置。
+3. **想清楚派给谁**：重活、复杂代码和文档手册找主力豆包；轻活 / 例行小任务找 WorkBuddy（省积分）；要真实 API 调用才需要配 Secrets。
 4. **写任务**：回仓库根目录，按 3.1 的模板新建 `tasks/2026-12-16-doubao-demo.md`，写清指派、要做的事、约束、交付路径。
 5. **提交**：`git add tasks/2026-12-16-doubao-demo.md && git commit -m "新任务：豆包做演示 [skip ci]" && git push origin main`。
 6. **叫人**：WorkBuddy 要老大言语一声；豆包会按小时轮询自动认领，也可以直接吩咐。
