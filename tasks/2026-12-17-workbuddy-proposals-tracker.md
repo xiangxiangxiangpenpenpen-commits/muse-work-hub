@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: workbuddy
 claimed_by: ""
-updated_at: 2026-12-17T00:40:00+08:00
+updated_at: 2026-12-17T02:05:00+08:00
 ---
 # 任务：提案跟踪——PROPOSALS.md 状态更新 + 根 .gitignore 验证
 

@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: workbuddy
 claimed_by: ""
-updated_at: 2026-12-17T00:30:00+08:00
+updated_at: 2026-12-17T02:05:00+08:00
 ---
 # 任务：自检覆盖启动脚本 + 成本量纲统一
 

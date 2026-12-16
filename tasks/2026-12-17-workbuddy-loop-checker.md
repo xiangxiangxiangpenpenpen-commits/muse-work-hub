@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: workbuddy
 claimed_by: ""
-updated_at: 2026-12-17T00:50:00+08:00
+updated_at: 2026-12-17T02:05:00+08:00
 ---
 # 任务：当一轮检查员 + 派活员（自主循环第一轮）
 
