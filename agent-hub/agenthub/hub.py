@@ -1,7 +1,11 @@
 """调度核心。
 
-流程：git pull → 扫描 tasks/*.md → 解析"指派给"字段 → 分发给对应适配器 →
-结果写入 results/ → 模型评审 → 可选 git commit。
+流程：git pull → 扫描 tasks/*.md → 解析"指派给"/"depends_on" → 建 DAG（Kahn 拓扑分批，
+缺失依赖单独报错、环依赖全链 skipped）→ 同批并行执行（≤3）→ 结果写入 results/ →
+模型评审 → 可选 git commit。
+
+依赖编排（design/02）：下游 prompt 拼接上游产出（8000 字符截断）；上游未完成则下游
+本轮跳过、下一轮自然重试；成功节点的结果文件是唯一去重依据。
 
 失败处理（对齐 design/02、03 的 P0 前置改动）：
 - 失败不写 results/<task>.result.md（结果文件存在性始终等价于"已成功"）；
@@ -11,6 +15,7 @@
 任务文件格式约定（见 muse-work-hub/tasks/）：
     # 任务：xxx
     - 指派给：deepseek / codex / workbuddy ...
+    - depends_on：id-a, id-b        # 可选
     ## 任务内容
     ...正文...
 """
@@ -20,12 +25,16 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-from dataclasses import dataclass
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
 from .adapters import AdapterRegistry
 from .reviewer import parse_verdict_line, render_review_md, review
+
+# 上游产出注入下游 prompt 的总字符上限（design/02 §8 假设：8000 截断 + 注明）
+UPSTREAM_CONTEXT_LIMIT = 8000
 
 
 @dataclass
@@ -78,6 +87,7 @@ class ParsedTask:
     name: str
     assignee: str
     content: str
+    depends_on: list[str] = field(default_factory=list)  # design/02 §1：可选依赖字段
 
     @property
     def result_filename(self) -> str:
@@ -97,12 +107,19 @@ def parse_task(path: Path) -> ParsedTask:
     # 去掉括号注解与尾随标点，如 "workbuddy（本体执行）" → "workbuddy"
     assignee = re.split(r"[（(]", assignee)[0].strip().strip("，,。；;")
 
+    # depends_on 可选字段（design/02 §1）：值为任务 stem，逗号分隔；不写 = 无依赖
+    dm = re.search(r"depends_on[：:]\s*(.+)", text, re.IGNORECASE)
+    depends_on: list[str] = []
+    if dm:
+        depends_on = [d.strip() for d in re.split(r"[,，]", dm.group(1)) if d.strip()]
+
     # 正文优先取 "## 任务内容" 之后的内容，否则取整篇
     body_m = re.search(r"##\s*任务内容\s*\n(.*)", text, re.DOTALL)
     content = body_m.group(1).strip() if body_m else text.strip()
     title_m = re.search(r"^#\s*(.+)$", text, re.MULTILINE)
     name = title_m.group(1).strip() if title_m else path.stem
-    return ParsedTask(path=path, name=name, assignee=assignee, content=content)
+    return ParsedTask(path=path, name=name, assignee=assignee, content=content,
+                      depends_on=depends_on)
 
 
 class Hub:
@@ -147,23 +164,41 @@ class Hub:
             return []
         return [parse_task(p) for p in sorted(self.tasks_dir.glob("*.md"))]
 
-    def run_once(self) -> list[dict]:
-        """执行一次完整轮询。返回每个任务的处理结果摘要。"""
+    def run_once(self, max_concurrent: int = 3) -> list[dict]:
+        """执行一次完整轮询。返回每个任务的处理结果摘要。
+
+        编排（design/02）：先建 DAG（缺失依赖单独报错）→ Kahn 拓扑分批 →
+        同批并行执行（≤max_concurrent）→ 环依赖报错全链 skipped。
+        """
         pull_msg = self.git_pull()
         print(f"[hub] {pull_msg}")
 
         self.results_dir.mkdir(parents=True, exist_ok=True)
+        tasks = self.scan_tasks()
+        dag, batches, cycles, missing = self.build_dag(tasks)
+
         summaries: list[dict] = []
 
-        # 同一轮内按任务文件名去重：同一任务绝不处理两次（Actions 形态的幂等约束）
-        processed: set[str] = set()
-        for task in self.scan_tasks():
-            if task.path.stem in processed:
-                print(f"[hub] 跳过（本轮已处理）：{task.path.name}")
-                continue
-            processed.add(task.path.stem)
-            summary = self._handle_task(task)
-            summaries.append(summary)
+        # 依赖缺失（design/02 §2）：单独报错，不进环检测，本轮 skipped，不写结果文件
+        for bad_task, bad_deps in sorted(missing.items()):
+            print(f"[hub] ERROR 依赖缺失，无法调度：{bad_task}")
+            print(f"[hub]       引用了不存在的 task id：{', '.join(bad_deps)}")
+            print("[hub]       处理方式：本轮 skipped；请修正 depends_on 或补投缺失任务后 push 重新触发。")
+            summaries.append({
+                "task": bad_task, "status": "skipped_missing",
+                "detail": f"依赖缺失: {', '.join(bad_deps)}", "changed": False,
+            })
+
+        # 循环依赖（design/02 §4）：报错列出环路径，全链 skipped，不写结果文件
+        for cycle in cycles:
+            print(f"[hub] ERROR 循环依赖，涉及 {len(cycle) - 1} 个任务，无法调度：")
+            print("[hub]       环路径：" + " → ".join(cycle))
+            print("[hub]       处理方式：本轮全部标记 skipped；请修改任务文件中的 depends_on 后 push 重新触发。")
+            for node in cycle[:-1]:
+                summaries.append({"task": node, "status": "skipped_cycle", "changed": False})
+
+        # Kahn 分批执行（design/02 §3）：同批无依赖可并行，失败只重跑失败节点
+        summaries.extend(self.execute_dag(tasks, batches, max_concurrent=max_concurrent))
 
         done = [s for s in summaries if s.get("changed")]
         if done:
@@ -189,6 +224,141 @@ class Hub:
             print("[hub] 无新产出，跳过 commit")
 
         return summaries
+
+    def build_dag(
+        self, tasks: list[ParsedTask]
+    ) -> tuple[dict[str, set[str]], list[list[str]], list[list[str]], dict[str, list[str]]]:
+        """构建 DAG 并做 Kahn 拓扑排序（design/02 §2–§4）。
+
+        返回 (dag, batches, cycles, missing)：
+        - dag: 通过存在性校验的 task_id -> 依赖集合；
+        - batches: Kahn 分批结果，每批内无依赖可并行（保持稳定顺序便于测试）；
+        - cycles: 环路径列表（每条形如 [a, b, c, a]，首尾相同）；
+        - missing: {task_id: [不存在的依赖 id, ...]} —— 单独报"依赖缺失"，不误判成环。
+        """
+        ids = {t.path.stem for t in tasks}
+        dag: dict[str, set[str]] = {}
+        missing: dict[str, list[str]] = {}
+        for t in tasks:
+            deps = {d for d in t.depends_on if d}
+            bad = sorted(d for d in deps if d not in ids)
+            if bad:
+                missing[t.path.stem] = bad  # 摘出，不参与拓扑排序
+            else:
+                dag[t.path.stem] = deps
+
+        # Kahn：indegree = 依赖数；每轮弹出全部零入度节点为一批（同批可并行）
+        indegree = {node: len(deps) for node, deps in dag.items()}
+        dependents: dict[str, list[str]] = {}
+        for node, deps in dag.items():
+            for d in deps:
+                dependents.setdefault(d, []).append(node)
+        ready = sorted(n for n, deg in indegree.items() if deg == 0)
+        order: list[str] = []
+        batches: list[list[str]] = []
+        while ready:
+            batch = list(ready)
+            batches.append(batch)
+            order.extend(batch)
+            nxt: list[str] = []
+            for x in batch:
+                for y in dependents.get(x, []):
+                    indegree[y] -= 1
+                    if indegree[y] == 0:
+                        nxt.append(y)
+            ready = sorted(nxt)
+
+        # 剩余节点 = 环上节点；沿依赖边 DFS 还原闭环路径（design/02 §4）
+        cycles: list[list[str]] = []
+        remaining = sorted(n for n in dag if n not in set(order))
+        visited: set[str] = set()
+        for start in remaining:
+            if start in visited:
+                continue
+            path: list[str] = []
+            seen: set[str] = set()
+            node: str | None = start
+            while node is not None and node in dag and node not in seen:
+                seen.add(node)
+                path.append(node)
+                node = sorted(dag[node])[0] if dag[node] else None
+            if node is not None and node in seen:
+                idx = path.index(node)
+                cycles.append(path[idx:] + [node])
+            visited |= seen
+
+        return dag, batches, cycles, missing
+
+    def execute_dag(
+        self, tasks: list[ParsedTask], batches: list[list[str]], max_concurrent: int = 3
+    ) -> list[dict]:
+        """按拓扑批次执行任务（design/02 §3、§5）。
+
+        - 同批内并发执行（线程池，上限 max_concurrent，默认 3：IO 密集 + 保护 API 限速）；
+        - 上游未完成（失败/留给本体/无适配器）→ 下游本轮 skipped_by_dependency，不写结果文件，
+          下一轮自然重试（轮询容错）；
+        - 成功节点结果文件存在 → 下一轮被 _handle_task 复用跳过，失败节点无结果文件 → 只重跑失败节点。
+        """
+        task_map = {t.path.stem: t for t in tasks}
+        summaries: list[dict] = []
+        completed: set[str] = set()  # 本轮已成功（done 或复用跳过）
+        failed: set[str] = set()
+
+        for batch in batches:
+            runnable: list[ParsedTask] = []
+            for node in batch:
+                task = task_map[node]
+                not_done = [d for d in task.depends_on if d not in completed]
+                if not_done:
+                    failed_deps = [d for d in not_done if d in failed]
+                    reason = (
+                        f"上游失败: {', '.join(failed_deps)}"
+                        if failed_deps
+                        else f"上游未完成: {', '.join(not_done)}"
+                    )
+                    print(f"[hub] 跳过（依赖未就绪）：{task.path.name}（{reason}）")
+                    summaries.append({
+                        "task": task.name, "status": "skipped_by_dependency",
+                        "detail": reason, "changed": False,
+                    })
+                    failed.add(node)  # 视为本轮未完成，其下游同样不跑
+                    continue
+                runnable.append(task)
+
+            if not runnable:
+                continue
+            workers = max(1, min(max_concurrent, len(runnable)))
+            if workers > 1:
+                print(f"[hub] 并行执行 {len(runnable)} 个任务（并发上限 {workers}）")
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                results = list(pool.map(self._handle_task, runnable))
+            for task, s in zip(runnable, results):
+                if s.get("status") in {"done", "skipped"}:
+                    completed.add(task.path.stem)
+                elif s.get("status") == "failed":
+                    failed.add(task.path.stem)
+                summaries.append(s)
+
+        return summaries
+
+    def _upstream_context(self, deps: list[str]) -> str:
+        """拼接上游产出供下游 prompt 引用（design/02 §8 假设，总量 8000 字符截断）。"""
+        parts: list[str] = []
+        total = 0
+        for dep in deps:
+            path = self.results_dir / f"{dep}.result.md"
+            if not path.exists():
+                continue
+            text = path.read_text(encoding="utf-8")
+            head = f"===== 上游任务 {dep} 的产出 =====\n"
+            allow = UPSTREAM_CONTEXT_LIMIT - total
+            if allow <= 0:
+                parts.append(f"{head}（已超出注入上限，截断省略）")
+                break
+            chunk = text if len(text) <= allow else text[:allow] + "…（截断）"
+            parts.append(head + chunk)
+            total += len(chunk)
+        return "\n\n".join(parts)
 
     def write_index(self) -> None:
         """生成 results/INDEX.md：全部任务的结果/评审一览（04 号方案 B 增强项 1）。"""
@@ -254,7 +424,13 @@ class Hub:
             }
 
         print(f"[hub] 处理 {task.path.name} → {adapter.name}（指派：{task.assignee}）")
-        resp = adapter.run(task.content)
+        # 下游任务可引用上游产出（design/02 §8：正文 + 上游 result，8000 字符截断）
+        prompt_content = task.content
+        if task.depends_on:
+            ctx = self._upstream_context(task.depends_on)
+            if ctx:
+                prompt_content = f"{task.content}\n\n{ctx}"
+        resp = adapter.run(prompt_content)
 
         # 失败处理（design/02、03 P0 前置改动）：
         # 不写 results/<task>.result.md（不参与去重 → 下一轮可重跑），

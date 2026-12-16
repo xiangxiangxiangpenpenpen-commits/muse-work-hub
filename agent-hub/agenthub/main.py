@@ -75,7 +75,7 @@ def cmd_selftest() -> None:
         )
         t2 = parse_task(p2)
         assert t2.assignee == "workbuddy", f"「指派：」格式或括号注解剥离失败: {t2.assignee}"
-    print("  [1/7] 任务解析          OK")
+    print("  [1/11] 任务解析          OK")
 
     # 2) 评审 JSON 解析（容忍 ```json 包裹）
     sample = (
@@ -84,30 +84,30 @@ def cmd_selftest() -> None:
     )
     parsed = _try_parse_json(sample)
     assert parsed and parsed["total"] == 35, "评审 JSON 解析失败"
-    print("  [2/7] 评审 JSON 解析    OK")
+    print("  [2/11] 评审 JSON 解析    OK")
 
     # 3) 阈值判定
     assert PASS_SCORE == 24, "PASS_SCORE 阈值异常"
-    print("  [3/7] 评审阈值          OK")
+    print("  [3/11] 评审阈值          OK")
 
     # 4) 评审渲染 + VERDICT 结论头（04 号方案 B 增强项 3）
     md = render_review_md(parsed, "测试任务")
     assert "评审：测试任务" in md and "35 / 40" in md, "评审渲染失败"
     assert md.startswith("**VERDICT: PASS**"), "评审文件缺少 VERDICT 结论头"
     assert parse_verdict_line(md.splitlines()[0]) == ("PASS", 35), "VERDICT 行解析失败"
-    print("  [4/7] 评审渲染+VERDICT  OK")
+    print("  [4/11] 评审渲染+VERDICT  OK")
 
     # 5) 注册表与别名
     reg = build_registry()
     assert reg.get("deepseek-harness") is not None, "别名 deepseek-harness 失效"
     assert reg.get("豆包") is not None, "别名 豆包 失效"
     assert reg.get("no-such-adapter") is None, "未知适配器应返回 None"
-    print("  [5/7] 适配器注册表      OK")
+    print("  [5/11] 适配器注册表      OK")
 
     # 6) 配置探测（仓库路径自动发现）
     cfg = Config.from_env()
     assert (cfg.repo_path / "tasks").is_dir(), f"仓库探测失败: {cfg.repo_path}"
-    print("  [6/7] 仓库路径探测      OK")
+    print("  [6/11] 仓库路径探测      OK")
 
     # 7) 失败处理（design/02、03 P0 前置改动）：
     #    失败不写结果文件 → 下一轮重跑 → 成功后写出 → 再下一轮被正确去重
@@ -172,9 +172,137 @@ def cmd_selftest() -> None:
         for t in hub.scan_tasks():
             assert t.path.stem not in seen or False, "同轮重复处理"
             seen.add(t.path.stem)
-    print("  [7/7] 失败重跑+去重     OK")
+    print("  [7/11] 失败重跑+去重    OK")
 
-    print("=== 自检通过 7/7 ===")
+    # ===== 以下为 DAG 编排用例（design/02）=====
+
+    def _make_temp_hub(tasks_text: dict[str, str], adapter=None, reviewer: str = "none"):
+        """构建临时仓库 + Hub 的辅助函数（DAG 用例共用）。"""
+        root = _Path(tempfile.mkdtemp())
+        (root / "tasks").mkdir()
+        (root / "results").mkdir()
+        for stem, text in tasks_text.items():
+            (root / "tasks" / f"{stem}.md").write_text(text, encoding="utf-8")
+        reg = build_registry()
+        if adapter is not None:
+            reg.register(adapter)  # type: ignore[arg-type]
+        hub = Hub(
+            Config(repo_path=root, auto_pull=False, auto_commit=False,
+                   auto_push=False, reviewer=reviewer),
+            reg,  # type: ignore[arg-type]
+        )
+        return root, hub
+
+    # 8) 环依赖报错（design/02 §4）：a→b→c→a，报环路径，全链不调度、不写结果文件
+    root8, hub8 = _make_temp_hub({
+        "a": "# 任务：a\n- 指派给：deepseek\n- depends_on：b\n## 任务内容\n内容\n",
+        "b": "# 任务：b\n- 指派给：deepseek\n- depends_on：c\n## 任务内容\n内容\n",
+        "c": "# 任务：c\n- 指派给：deepseek\n- depends_on：a\n## 任务内容\n内容\n",
+    })
+    tasks8 = hub8.scan_tasks()
+    _, batches8, cycles8, missing8 = hub8.build_dag(tasks8)
+    assert not batches8, "环依赖不应产生可执行批次"
+    assert not missing8, "环依赖不应被误报为依赖缺失"
+    assert cycles8 and len(cycles8[0]) >= 4, f"环路径还原失败: {cycles8}"
+    assert cycles8[0][0] == cycles8[0][-1], "环路径首尾应相同"
+    s8 = hub8.run_once()
+    assert all(x["status"] in {"skipped_cycle"} for x in s8), f"环依赖任务应全链 skipped: {s8}"
+    assert not list((root8 / "results").glob("*.result.md")), "环依赖不应写任何结果文件"
+    print("  [8/11] 环依赖报错       OK")
+
+    # 9) 缺失依赖报错（design/02 §2）：引用不存在的 id → "依赖缺失"而非环依赖
+    root9, hub9 = _make_temp_hub({
+        "x": "# 任务：x\n- 指派给：deepseek\n- depends_on：2026-12-15-nonexistent\n## 任务内容\n内容\n",
+        "y": "# 任务：y\n- 指派给：deepseek\n## 任务内容\n内容\n",
+    })
+    tasks9 = hub9.scan_tasks()
+    _, batches9, cycles9, missing9 = hub9.build_dag(tasks9)
+    assert missing9 == {"x": ["2026-12-15-nonexistent"]}, f"缺失依赖识别失败: {missing9}"
+    assert not cycles9, "缺失依赖不应误报为环依赖"
+    s9 = hub9.run_once()
+    statuses9 = {x["task"]: x["status"] for x in s9}
+    assert statuses9.get("x") == "skipped_missing", f"x 应报依赖缺失: {statuses9}"
+    y_status = statuses9.get("y") or statuses9.get("任务：y")
+    assert y_status == "done", f"无依赖任务 y 应照常执行: {statuses9}"
+    print("  [9/11] 缺失依赖报错     OK")
+
+    # 10) 失败只重跑失败节点（design/02 §5）：base 成功复用，mid 失败重跑，leaf 随后就绪
+    class _FailOnceAdapter:
+        """按任务标记统计调用次数：MID 标记第 1 次调用失败，之后成功。"""
+
+        name = "failonce"
+
+        def __init__(self):
+            self.calls: dict[str, int] = {}
+            self.prompts: dict[str, list[str]] = {}
+
+        def run(self, prompt: str) -> AdapterResult:
+            # 扫描顺序按拓扑逆序（LEAF→MID→BASE）：任务的"自有标记"优先于
+            # 上游产出里出现的其他标记（上游 result 正文会包含上游的标记）
+            marker = next((m for m in ("LEAF", "MID", "BASE") if f"[{m}]" in prompt), "OTHER")
+            self.calls[marker] = self.calls.get(marker, 0) + 1
+            self.prompts.setdefault(marker, []).append(prompt)
+            if marker == "MID" and self.calls[marker] == 1:
+                return AdapterResult(text="", ok=False, mode="api", error="MID 第 1 次失败")
+            return AdapterResult(text=f"产出[{marker}]", ok=True, mode="api")
+
+    root10, hub10 = _make_temp_hub({
+        "base": "# 任务：base\n- 指派给：failonce\n## 任务内容\n[BASE]\n",
+        "mid": "# 任务：mid\n- 指派给：failonce\n- depends_on：base\n## 任务内容\n[MID]\n",
+        "leaf": "# 任务：leaf\n- 指派给：failonce\n- depends_on：mid\n## 任务内容\n[LEAF]\n",
+    }, adapter=_FailOnceAdapter())
+    ad10 = hub10.registry.get("failonce")
+    s10_r1 = hub10.run_once()
+    st_r1 = {x["task"]: x["status"] for x in s10_r1}
+    assert st_r1.get("任务：base") == "done", f"round1 base: {st_r1}"
+    assert st_r1.get("任务：mid") == "failed", f"round1 mid 应失败: {st_r1}"
+    assert st_r1.get("任务：leaf") == "skipped_by_dependency", f"round1 leaf 应随上游跳过: {st_r1}"
+    # 第 2 轮：base 复用不重跑；mid 重跑成功；leaf 解锁执行
+    s10_r2 = hub10.run_once()
+    st_r2 = {x["task"]: x["status"] for x in s10_r2}
+    assert st_r2.get("任务：base") == "skipped", f"round2 base 应复用跳过: {st_r2}"
+    assert st_r2.get("任务：mid") == "done", f"round2 mid 应重跑成功: {st_r2}"
+    assert st_r2.get("任务：leaf") == "done", f"round2 leaf 应执行: {st_r2}"
+    assert ad10.calls["BASE"] == 1, f"base 应只执行 1 次（复用）: {ad10.calls}"
+    assert ad10.calls["MID"] == 2, f"mid 应恰好执行 2 次（失败+重跑）: {ad10.calls}"
+    assert ad10.calls["LEAF"] == 1, f"leaf 应只执行 1 次: {ad10.calls}"
+    # 下游 prompt 引用上游产出（design/02 §8）：leaf 的 prompt 应注入 mid 的产出
+    leaf_prompt = ad10.prompts["LEAF"][0]
+    assert "===== 上游任务 mid 的产出 =====" in leaf_prompt, "leaf 未收到 mid 的上游产出"
+    assert "产出[MID]" in leaf_prompt, "上游产出内容未进入下游 prompt"
+    print("  [10/11] 失败只重跑失败节点 OK")
+
+    # 11) 并行上限（design/02 §3）：6 个无依赖任务，max_concurrent=3，观测并发 ≤3 且 ≥2
+    import threading as _threading
+
+    class _SlowAdapter:
+        name = "slow"
+
+        def __init__(self):
+            self._lock = _threading.Lock()
+            self._running = 0
+            self.max_observed = 0
+
+        def run(self, prompt: str) -> AdapterResult:
+            with self._lock:
+                self._running += 1
+                self.max_observed = max(self.max_observed, self._running)
+            time.sleep(0.15)
+            with self._lock:
+                self._running -= 1
+            return AdapterResult(text="ok", ok=True, mode="api")
+
+    slow = _SlowAdapter()
+    root11, hub11 = _make_temp_hub(
+        {f"p{i}": f"# 任务：p{i}\n- 指派给：slow\n## 任务内容\n内容\n" for i in range(6)},
+        adapter=slow,
+    )
+    hub11.run_once(max_concurrent=3)
+    assert slow.max_observed <= 3, f"并发超出上限: {slow.max_observed}"
+    assert slow.max_observed >= 2, f"未发生并行（max={slow.max_observed}）"
+    print("  [11/11] 并行上限        OK")
+
+    print("=== 自检通过 11/11 ===")
 
 
 def main() -> None:
@@ -185,6 +313,8 @@ def main() -> None:
     group.add_argument("--status", action="store_true", help="查看状态")
     group.add_argument("--selftest", action="store_true", help="冒烟自检（不联网不改仓库）")
     parser.add_argument("--interval", type=int, default=300, help="轮询间隔秒数（默认 300）")
+    parser.add_argument("--max-concurrent", type=int, default=3,
+                        help="DAG 同批并行执行上限（默认 3，design/02 §3）")
     args = parser.parse_args()
 
     _load_dotenv()
@@ -199,21 +329,21 @@ def main() -> None:
     hub = Hub(Config.from_env(), build_registry())
 
     if args.once:
-        _run(hub)
+        _run(hub, max_concurrent=args.max_concurrent)
         return
 
     print(f"[hub] 进入常驻轮询模式，间隔 {args.interval}s。Ctrl+C 退出。")
     try:
         while True:
-            _run(hub)
+            _run(hub, max_concurrent=args.max_concurrent)
             time.sleep(args.interval)
     except KeyboardInterrupt:
         print("\n[hub] 已停止。")
 
 
-def _run(hub: Hub) -> None:
+def _run(hub: Hub, max_concurrent: int = 3) -> None:
     print("=" * 60)
-    summaries = hub.run_once()
+    summaries = hub.run_once(max_concurrent=max_concurrent)
     if not summaries:
         print("[hub] tasks/ 中没有任务。")
         return
