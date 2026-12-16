@@ -13,6 +13,8 @@ authorization/prompt/result 全文）一律丢弃并在该行的 `redacted`
     cost_alert —— 用量进入告警区（>=80% 告警线）或超额时的阈值告警（design/05）
 扩展（常驻运行器任务 2026-12-16-workbuddy-resident-runner，同一先例）：
     runner_error —— 常驻主循环单轮异常（已捕获、退避重试，进程不死）
+扩展（解析失败留档任务 2026-12-17-doubao-e2e-failure-archive）：
+    parse_failure_archive —— 坏任务原文按内容哈希首次留档成功（幂等，不重复登记）
 
 落盘位置：agent-hub/data/audit.log.jsonl（data/ 已被 .gitignore 排除，
 与幂等库同一目录，绝不进 git）。
@@ -40,6 +42,7 @@ EVENTS = frozenset({
     "secret_rotation",
     "cost_alert",  # 成本阈值告警（design/05；任务约定对 §4 枚举的扩充）
     "runner_error",  # 常驻运行器单轮异常（已捕获退避，进程不死）
+    "parse_failure_archive",  # 解析失败原文首次按内容哈希留档成功
 })
 
 # 禁止字段（design/06 §4 明确清单 + 常见别名）：命中即丢弃，绝不进日志

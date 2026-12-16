@@ -9,7 +9,8 @@
 
 失败处理（对齐 design/02、03 的 P0 前置改动）：
 - 失败不写 results/<task>.result.md（结果文件存在性始终等价于"已成功"）；
-- 失败留档写到 results/failures/<task>.failed.md（追加式），不参与去重判定；
+- 执行失败留档写到 results/failures/<task>.failed.md（追加式），不参与结果去重；
+- 解析失败留档写到 results/failures/<task>.<sha8>.failed.md（内容哈希定名，幂等）；
 - 失败任务下一轮可重跑，成功任务的结果文件仍是唯一去重依据。
 
 幂等存储（design/03）：常驻模式下用 SQLite（agent-hub/data/idempotency.db，WAL）
@@ -26,6 +27,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import os
 import re
@@ -311,7 +313,7 @@ class Hub:
             return []
         current_worker = (os.environ.get("HUB_WORKER", "") if worker is None else worker).strip().lower()
         # v0.2 遗留修复第 3 项：坏任务文件（编码错误/读取失败/解析异常）只跳过自己，
-        # 不再因为一个文件让整轮 poll 退出；留审计 task_skipped 便于排查。
+        # 不再因为一个文件让整轮 poll 退出；留审计 task_skipped + 内容哈希失败留档。
         tasks: list[ParsedTask] = []
         for path in sorted(self.tasks_dir.glob("*.md")):
             try:
@@ -319,6 +321,20 @@ class Hub:
             except Exception as exc:  # noqa: BLE001 - 单文件坏掉不能拖垮整轮
                 detail = f"任务文件解析失败（已跳过）：{exc}"
                 print(f"[hub] ERROR {path.name}：{detail}")
+                try:
+                    archive_path = self._archive_parse_failure(path, exc)
+                except Exception as archive_exc:  # 留档失败同样不能拖垮整轮
+                    print(f"[hub] WARNING {path.name}：解析失败留档未写入：{archive_exc}")
+                else:
+                    if archive_path is not None:
+                        print(f"[hub] 解析失败已留档：{archive_path.name}")
+                        try:
+                            self.audit.log(
+                                "parse_failure_archive", task_id=path.stem,
+                                detail=f"留档文件：{archive_path.name}",
+                            )
+                        except Exception:  # noqa: BLE001 - 审计失败不影响主流程
+                            pass
                 try:
                     self.audit.log("task_skipped", task_id=path.stem, detail=detail)
                 except Exception:  # noqa: BLE001 - 审计失败也不能影响主流程
@@ -774,6 +790,40 @@ class Hub:
     @staticmethod
     def _elapsed_ms(started: datetime) -> int:
         return int((datetime.now() - started).total_seconds() * 1000)
+
+    def _archive_parse_failure(self, path: Path, error: Exception) -> Path | None:
+        """按原文字节哈希留档解析失败；已存在时返回 None，不写文件、不审计。"""
+        raw = path.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        failures_dir = self.results_dir / "failures"
+        archive_path = failures_dir / f"{path.stem}.{digest[:8]}.failed.md"
+        if archive_path.exists():
+            return None
+
+        try:
+            relative_path = path.relative_to(self.config.repo_path).as_posix()
+        except ValueError:
+            relative_path = path.name
+        original = raw.decode("utf-8", errors="backslashreplace")
+        stamp = datetime.now().astimezone().isoformat(timespec="seconds")
+        archive_text = (
+            "# 任务解析失败留档\n\n"
+            f"- 任务路径：`{relative_path}`\n"
+            f"- 留档时间：{stamp}\n"
+            f"- 原文件 SHA-256：`{digest}`\n"
+            f"- 解析错误：{type(error).__name__}: {error}\n\n"
+            "## 原始文件内容\n\n"
+            "以下按 UTF-8 展示；无法解码的字节使用 `\\xNN` 转义，哈希按原始字节计算。\n\n"
+            f"{original}{'' if original.endswith(chr(10)) else chr(10)}"
+        )
+        failures_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            # 独占创建避免并发扫描互相覆盖；竞态下已有人建好即视为幂等成功。
+            with archive_path.open("x", encoding="utf-8", newline="") as fh:
+                fh.write(archive_text)
+        except FileExistsError:
+            return None
+        return archive_path
 
     def _record_failure(self, task: ParsedTask, model: str, error: str) -> Path:
         """失败留档：追加到 results/failures/<task>.failed.md。

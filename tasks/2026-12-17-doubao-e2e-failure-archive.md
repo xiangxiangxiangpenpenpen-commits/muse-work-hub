@@ -1,7 +1,7 @@
 ---
-status: open
+status: done
 assignee: doubao
-updated_at: 2026-12-17T05:10:00+08:00
+updated_at: 2026-12-17T05:24:26+08:00
 estimate: 40-50min
 ---
 # 任务：e2e 失败留档补齐——不可解析任务写 failures/*.failed.md（约 40–50 分钟）

@@ -1224,7 +1224,53 @@ def cmd_selftest() -> None:
             f"双块状态只能由首块决定: {[t.path.stem for t in scanned40]}"
     print("  [40/40] 重复 front-matter 防护 OK")
 
-    print("=== 自检通过 40/40 ===")
+    # 41) 解析失败按内容哈希留档：原文/错误/路径/时间齐备，重扫幂等
+    import hashlib as _hashlib
+
+    with tempfile.TemporaryDirectory() as td:
+        root41 = _Path(td)
+        tasks41_dir = root41 / "tasks"
+        tasks41_dir.mkdir()
+        (root41 / "results").mkdir()
+        bad_bytes41 = b"\xff\xfe\x00bad task"
+        (tasks41_dir / "bad.md").write_bytes(bad_bytes41)
+        (tasks41_dir / "normal.md").write_text(
+            "# 任务：normal\n- 指派给：deepseek\n## 任务内容\n正常内容\n", encoding="utf-8")
+        hub41 = Hub(Config(repo_path=root41, auto_pull=False, auto_commit=False,
+                           auto_push=False, reviewer="none"), build_registry())
+        hub41._audit = AuditLogger(root41 / "data" / "audit.log.jsonl")
+
+        scanned41_first = hub41.scan_tasks(worker="doubao")
+        assert [t.path.stem for t in scanned41_first] == ["normal"], "正常任务不得受坏任务影响"
+        digest41 = _hashlib.sha256(bad_bytes41).hexdigest()
+        failures41_dir = root41 / "results" / "failures"
+        archive41 = failures41_dir / f"bad.{digest41[:8]}.failed.md"
+        assert archive41.exists(), f"解析失败留档不存在: {archive41}"
+        assert [p.name for p in failures41_dir.iterdir()] == [archive41.name], \
+            "正常任务不得产生多余 failures 文件"
+        archive_text41 = archive41.read_text(encoding="utf-8")
+        assert "tasks/bad.md" in archive_text41 and "留档时间：" in archive_text41
+        assert digest41 in archive_text41 and "UnicodeDecodeError" in archive_text41
+        assert "\\xff\\xfe" in archive_text41 and "bad task" in archive_text41
+        archive_events41 = [r for r in hub41.audit.read_all()
+                            if r.get("event") == "parse_failure_archive"]
+        assert len(archive_events41) == 1, f"首次留档应登记一次审计: {archive_events41}"
+        assert archive_events41[0].get("task_id") == "bad"
+        assert archive41.name in archive_events41[0].get("detail", "")
+        first_archive_hash41 = _hashlib.sha256(archive41.read_bytes()).hexdigest()
+        first_archive_mtime41 = archive41.stat().st_mtime_ns
+
+        scanned41_second = hub41.scan_tasks(worker="doubao")
+        assert [t.path.stem for t in scanned41_second] == ["normal"]
+        assert [p.name for p in failures41_dir.iterdir()] == [archive41.name], "重扫不得新增留档"
+        assert _hashlib.sha256(archive41.read_bytes()).hexdigest() == first_archive_hash41
+        assert archive41.stat().st_mtime_ns == first_archive_mtime41, "重扫不得改写既有留档"
+        archive_events_after41 = [r for r in hub41.audit.read_all()
+                                  if r.get("event") == "parse_failure_archive"]
+        assert len(archive_events_after41) == 1, "同内容重扫不得重复登记 parse_failure_archive"
+    print("  [41/41] 解析失败留档与幂等 OK")
+
+    print("=== 自检通过 41/41 ===")
 
 
 def main() -> None:

@@ -206,20 +206,38 @@ def execute() -> list[Check]:
                           and "aa-e2e-bad" in audit_text,
                           "损坏任务被隔离，后续正常任务仍完成且有审计证据", command_text,
                           f"坏任务 ERROR 命中；后续 B 结果存在；audit task_skipped 命中={'aa-e2e-bad' in audit_text}")
-            failed_file = repo / "results" / "failures" / "aa-e2e-bad.failed.md"
-            if failed_file.exists():
-                drill.require(True, "损坏任务失败留档", "检查临时 results/failures/aa-e2e-bad.failed.md",
-                              "failed 文件存在")
-            else:
-                drill.gap("损坏任务只有审计、没有 failed 留档（不擅自改网关）",
-                          "检查临时 results/failures/aa-e2e-bad.failed.md 与 agent-hub/data/audit.log.jsonl",
-                          "scan_tasks 已隔离并写 task_skipped 审计，但解析失败阶段未生成 failures/*.failed.md；建议 Muse 决定是否补齐")
+            bad_bytes = (repo / "tasks" / "aa-e2e-bad.md").read_bytes()
+            bad_sha8 = hashlib.sha256(bad_bytes).hexdigest()[:8]
+            failed_file = repo / "results" / "failures" / f"aa-e2e-bad.{bad_sha8}.failed.md"
+            failed_text = failed_file.read_text(encoding="utf-8") if failed_file.exists() else ""
+            failed_files_before = sorted(p.name for p in (repo / "results" / "failures").glob("*.failed.md"))
+            failed_hash_before = hashlib.sha256(failed_file.read_bytes()).hexdigest() if failed_file.exists() else ""
+            archive_audit_before = audit_text.count('"event": "parse_failure_archive"')
+            drill.require(failed_file.exists() and failed_files_before == [failed_file.name]
+                          and "tasks/aa-e2e-bad.md" in failed_text and "UnicodeDecodeError" in failed_text
+                          and "\\xff\\xfe" in failed_text and archive_audit_before == 1,
+                          "损坏任务按内容 SHA-256 留档并登记审计",
+                          "检查临时 results/failures/aa-e2e-bad.<sha8>.failed.md 与审计事件",
+                          f"file={failed_file.name}；exists={failed_file.exists()}；files={failed_files_before}；"
+                          f"原文/路径/错误命中={'tasks/aa-e2e-bad.md' in failed_text and 'UnicodeDecodeError' in failed_text}；"
+                          f"parse_failure_archive={archive_audit_before}")
             hashes_before = result_hashes(repo)
             second = run(command, repo / "agent-hub", env)
             second_output = second.stdout + second.stderr
             second_summary = output_summary(second, ("跳过", "处理 zz-", "无新产出", "ERROR"))
             drill.require(second.returncode == 0, "第二轮真实 CLI 退出成功", command_text,
                           f"rc={second.returncode}；{second_summary}")
+            failed_files_after = sorted(p.name for p in (repo / "results" / "failures").glob("*.failed.md"))
+            failed_hash_after = hashlib.sha256(failed_file.read_bytes()).hexdigest() if failed_file.exists() else ""
+            audit_text_after = bad_audit.read_text(encoding="utf-8", errors="replace") if bad_audit.exists() else ""
+            archive_audit_after = audit_text_after.count('"event": "parse_failure_archive"')
+            drill.require(failed_files_after == failed_files_before and failed_hash_after == failed_hash_before
+                          and archive_audit_after == archive_audit_before == 1,
+                          "同一坏任务重扫不改留档、不重复审计",
+                          "两轮 failures 文件名、文件 SHA-256 与 parse_failure_archive 计数对比",
+                          f"文件名相同={failed_files_after == failed_files_before}；"
+                          f"内容哈希相同={failed_hash_after == failed_hash_before}；"
+                          f"审计次数 {archive_audit_before}→{archive_audit_after}")
             for suffix in ("a", "b"):
                 stem = f"zz-e2e-offline-{suffix}"
                 drill.require(f"跳过（结果已存在）：{stem}.md" in second_output,
