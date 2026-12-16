@@ -43,6 +43,13 @@ def cmd_status() -> None:
     print(f"  自动 push：{cfg.auto_push}")
     print(f"  评审模型：{cfg.reviewer}")
     print(f"  幂等存储：{'启用（agent-hub/data/idempotency.db，常驻模式）' if cfg.idempotency else '关闭'}")
+    from .audit import default_audit_path
+
+    print(f"  审计日志：{default_audit_path()}")
+    webhook_current = os.environ.get("HUB_WEBHOOK_SECRET", "").strip()
+    webhook_prev = os.environ.get("HUB_WEBHOOK_SECRET_PREVIOUS", "").strip()
+    print(f"  Webhook secret：{'已配置' if webhook_current else '未配置'}"
+          f"（轮换并存旧 secret：{'已配置' if webhook_prev else '无'}，仅存环境变量）")
     if os.environ.get("GITHUB_ACTIONS", "").lower() == "true":
         print("  运行环境：GitHub Actions（pull 已自动禁用）")
     print("提示：密钥只在环境变量中读取，不会出现在本程序输出的文件里。")
@@ -76,7 +83,7 @@ def cmd_selftest() -> None:
         )
         t2 = parse_task(p2)
         assert t2.assignee == "workbuddy", f"「指派：」格式或括号注解剥离失败: {t2.assignee}"
-    print("  [1/14] 任务解析          OK")
+    print("  [1/18] 任务解析          OK")
 
     # 2) 评审 JSON 解析（容忍 ```json 包裹）
     sample = (
@@ -85,30 +92,30 @@ def cmd_selftest() -> None:
     )
     parsed = _try_parse_json(sample)
     assert parsed and parsed["total"] == 35, "评审 JSON 解析失败"
-    print("  [2/14] 评审 JSON 解析    OK")
+    print("  [2/18] 评审 JSON 解析    OK")
 
     # 3) 阈值判定
     assert PASS_SCORE == 24, "PASS_SCORE 阈值异常"
-    print("  [3/14] 评审阈值          OK")
+    print("  [3/18] 评审阈值          OK")
 
     # 4) 评审渲染 + VERDICT 结论头（04 号方案 B 增强项 3）
     md = render_review_md(parsed, "测试任务")
     assert "评审：测试任务" in md and "35 / 40" in md, "评审渲染失败"
     assert md.startswith("**VERDICT: PASS**"), "评审文件缺少 VERDICT 结论头"
     assert parse_verdict_line(md.splitlines()[0]) == ("PASS", 35), "VERDICT 行解析失败"
-    print("  [4/14] 评审渲染+VERDICT  OK")
+    print("  [4/18] 评审渲染+VERDICT  OK")
 
     # 5) 注册表与别名
     reg = build_registry()
     assert reg.get("deepseek-harness") is not None, "别名 deepseek-harness 失效"
     assert reg.get("豆包") is not None, "别名 豆包 失效"
     assert reg.get("no-such-adapter") is None, "未知适配器应返回 None"
-    print("  [5/14] 适配器注册表      OK")
+    print("  [5/18] 适配器注册表      OK")
 
     # 6) 配置探测（仓库路径自动发现）
     cfg = Config.from_env()
     assert (cfg.repo_path / "tasks").is_dir(), f"仓库探测失败: {cfg.repo_path}"
-    print("  [6/14] 仓库路径探测      OK")
+    print("  [6/18] 仓库路径探测      OK")
 
     # 7) 失败处理（design/02、03 P0 前置改动）：
     #    失败不写结果文件 → 下一轮重跑 → 成功后写出 → 再下一轮被正确去重
@@ -173,7 +180,7 @@ def cmd_selftest() -> None:
         for t in hub.scan_tasks():
             assert t.path.stem not in seen or False, "同轮重复处理"
             seen.add(t.path.stem)
-    print("  [7/14] 失败重跑+去重    OK")
+    print("  [7/18] 失败重跑+去重    OK")
 
     # ===== 以下为 DAG 编排用例（design/02）=====
 
@@ -209,7 +216,7 @@ def cmd_selftest() -> None:
     s8 = hub8.run_once()
     assert all(x["status"] in {"skipped_cycle"} for x in s8), f"环依赖任务应全链 skipped: {s8}"
     assert not list((root8 / "results").glob("*.result.md")), "环依赖不应写任何结果文件"
-    print("  [8/14] 环依赖报错       OK")
+    print("  [8/18] 环依赖报错       OK")
 
     # 9) 缺失依赖报错（design/02 §2）：引用不存在的 id → "依赖缺失"而非环依赖
     root9, hub9 = _make_temp_hub({
@@ -225,7 +232,7 @@ def cmd_selftest() -> None:
     assert statuses9.get("x") == "skipped_missing", f"x 应报依赖缺失: {statuses9}"
     y_status = statuses9.get("y") or statuses9.get("任务：y")
     assert y_status == "done", f"无依赖任务 y 应照常执行: {statuses9}"
-    print("  [9/14] 缺失依赖报错     OK")
+    print("  [9/18] 缺失依赖报错     OK")
 
     # 10) 失败只重跑失败节点（design/02 §5）：base 成功复用，mid 失败重跑，leaf 随后就绪
     class _FailOnceAdapter:
@@ -271,7 +278,7 @@ def cmd_selftest() -> None:
     leaf_prompt = ad10.prompts["LEAF"][0]
     assert "===== 上游任务 mid 的产出 =====" in leaf_prompt, "leaf 未收到 mid 的上游产出"
     assert "产出[MID]" in leaf_prompt, "上游产出内容未进入下游 prompt"
-    print("  [10/14] 失败只重跑失败节点 OK")
+    print("  [10/18] 失败只重跑失败节点 OK")
 
     # 11) 并行上限（design/02 §3）：6 个无依赖任务，max_concurrent=3，观测并发 ≤3 且 ≥2
     import threading as _threading
@@ -301,7 +308,7 @@ def cmd_selftest() -> None:
     hub11.run_once(max_concurrent=3)
     assert slow.max_observed <= 3, f"并发超出上限: {slow.max_observed}"
     assert slow.max_observed >= 2, f"未发生并行（max={slow.max_observed}）"
-    print("  [11/14] 并行上限        OK")
+    print("  [11/18] 并行上限        OK")
 
     # ===== 以下为幂等存储用例（design/03）=====
 
@@ -334,7 +341,7 @@ def cmd_selftest() -> None:
         ).fetchone()[0]
         assert after >= before, "心跳应刷新 updated_at"
         store.close()
-    print("  [12/14] 重复投递去重    OK")
+    print("  [12/18] 重复投递去重    OK")
 
     # 13) claimed 超时回收（design/03 §3：崩溃残留 600s 后 → failed，可重试）
     with tempfile.TemporaryDirectory() as td:
@@ -358,7 +365,7 @@ def cmd_selftest() -> None:
         # 未超时的 claimed 不被误回收
         assert store.reclaim_stale() == 0, "未超时 claimed 不应被回收"
         store.close()
-    print("  [13/14] claimed 超时回收 OK")
+    print("  [13/18] claimed 超时回收 OK")
 
     # 14) 数据库文件不被 git 提交（design/03 §2：.gitignore 排除 *.db / data/）
     project_dir = _Path(__file__).resolve().parent.parent  # agent-hub/
@@ -373,9 +380,136 @@ def cmd_selftest() -> None:
             cwd=str(project_dir), capture_output=True,
         )
         assert probe.returncode == 0, f"git check-ignore 未命中 {rel}"
-    print("  [14/14] DB 不进 git     OK")
+    print("  [14/18] DB 不进 git     OK")
 
-    print("=== 自检通过 14/14 ===")
+    # ===== 以下为安全审计用例（design/06）=====
+
+    # 15) 审计日志 schema 与禁止字段（design/06 §4）：白名单外/禁止字段绝不落盘
+    from .audit import AuditLogger, EVENTS, FORBIDDEN_FIELDS
+    from .security import scan_secrets, redact_secrets
+
+    with tempfile.TemporaryDirectory() as td:
+        logger = AuditLogger(_Path(td) / "data" / "audit.log.jsonl")
+        rec = logger.log(
+            "task_done", task_id="demo", assignee="deepseek", adapter="deepseek",
+            mode="api", verdict="PASS", total=35, duration_ms=1200,
+            delivery_id="d-sec-1", attempt=1,
+            # 禁止字段：即使被恶意/误传入也必须丢弃
+            api_key="sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2", token="ghp_" + "Zz9Yy8Xx7Ww6Vv5Uu4Tt3Ss2Rr1Qq0Pp2Oo",
+            password="hunter2", authorization="Bearer x",
+            prompt="任务全文……", result="产出全文……", junk_field="应被丢弃",
+        )
+        assert rec is not None, "合法事件应被写入"
+        assert rec["task_id"] == "demo" and rec["verdict"] == "PASS", "合法字段应保留"
+        assert set(rec) & FORBIDDEN_FIELDS == set(), "禁止字段绝不能出现在日志记录中"
+        assert rec.get("redacted") and set(rec["redacted"]) >= {
+            "api_key", "token", "password", "authorization", "prompt", "result", "junk_field",
+        }, f"被丢弃字段应记录在 redacted 里: {rec.get('redacted')}"
+        rows = logger.read_all()
+        raw = (_Path(td) / "data" / "audit.log.jsonl").read_text(encoding="utf-8")
+        for banned in ("hunter2", "A1b2C3d4E5f6G7h8I9j0K1l2", "Zz9Yy8Xx7Ww6Vv5Uu4Tt3Ss2Rr1Qq0Pp2Oo"):
+            assert banned not in raw, f"禁止字段值泄漏进了日志文件: {banned}"
+        assert logger.log("not_an_event", task_id="x") is None, "枚举外事件应拒写"
+        # detail 侧门防护：疑似密钥进 detail 会被脱敏
+        rec2 = logger.log("push_result", detail="error sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2 leak")
+        assert "sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2" not in (rec2 or {}).get("detail", ""), \
+            "detail 中的疑似密钥应被脱敏"
+    print("  [15/18] 审计日志禁止字段 OK")
+
+    # 16) 密钥特征扫描（design/06 §5 R4）：scan + redact + rubric/system_prompt 合规项
+    sample_token = "sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"
+    assert scan_secrets(f"key={sample_token}") == ["sk_key"], "sk- 特征串应命中"
+    assert scan_secrets("普通文本没有密钥") == [], "普通文本不应误报"
+    red = redact_secrets(f"oops {sample_token}")
+    assert "[REDACTED:sk_key]" in red and sample_token not in red, "脱敏应替换特征串"
+    from .adapters import BaseAdapter as _BA  # noqa: PLC0415
+    from . import reviewer as _reviewer_mod
+
+    # system_prompt 固化"不输出密钥"（design/06 §5 R6 ①）
+    _p = _BA.__new__(_BA)
+    _BA.__init__(_p, "NO_SUCH_ENV", "NO_SUCH_ENV2", "NO_SUCH_ENV3", "u", "m")
+    assert "不得输出" in _p.system_prompt and "密钥" in _p.system_prompt, \
+        "system_prompt 未固化密钥约束（design/06 §5 R6 ①）"
+    assert "疑似密钥" in _reviewer_mod.RUBRIC, "评审 rubric 未含疑似密钥检查（R6 ③）"
+    print("  [16/18] 密钥扫描+R6 合规项 OK")
+
+    # 17) Webhook：签名双 secret 轮换 + 防重放（design/06 §2、§5 R2/R3 按修正版）
+    import hashlib as _hashlib
+    import hmac as _hmac
+
+    from .webhook import verify_signature, WebhookGuard
+
+    payload = b'{"action":"opened"}'
+    new_secret, old_secret = "rotating-new-secret", "still-valid-old-secret"
+
+    def _sign(secret: str) -> str:
+        return "sha256=" + _hmac.new(secret.encode(), payload, _hashlib.sha256).hexdigest()
+
+    # 当前 secret 通过；旧 secret 在并存期同样通过（SOP 第 1 步）
+    assert verify_signature(payload, _sign(new_secret), new_secret, old_secret), "新 secret 校验失败"
+    assert verify_signature(payload, _sign(old_secret), new_secret, old_secret), "旧 secret 并存接受失败"
+    # 移除旧 secret 支持（SOP 第 3 步）后旧签名被拒
+    assert not verify_signature(payload, _sign(old_secret), new_secret, ""), "移除旧 secret 后旧签名应被拒"
+    # 坏签名 / 空 secret / 无 sha256 前缀容错
+    assert not verify_signature(payload, _sign("wrong"), new_secret, old_secret), "错误签名应被拒"
+    assert not verify_signature(payload, _sign(new_secret), "", old_secret), "空当前 secret 应被拒"
+    assert verify_signature(payload, _sign(new_secret).replace("sha256=", ""), new_secret), "容错：允许无前缀签名"
+
+    with tempfile.TemporaryDirectory() as td:
+        store17 = IdempotencyStore(_Path(td) / "data" / "idempotency.db")
+        audit17 = AuditLogger(_Path(td) / "data" / "audit.log.jsonl")
+        guard = WebhookGuard(store17, audit17, current_secret=new_secret,
+                             previous_secret=old_secret)
+        d1 = guard.handle("delivery-A", "push", payload, _sign(new_secret))
+        assert d1.accepted and d1.reason == "ok", f"首次投递应放行: {d1}"
+        # 防重放（R2 按修正版）：同一 delivery 第二次投递，即使签名合法也拒收
+        d2 = guard.handle("delivery-A", "push", payload, _sign(new_secret))
+        assert not d2.accepted and d2.reason == "replay", f"重复投递应被拒收: {d2}"
+        # 伪造请求（R3）：坏签名只记日志，不执行任何任务
+        d3 = guard.handle("delivery-B", "push", payload, "sha256=" + "0" * 64)
+        assert not d3.accepted and d3.reason == "bad_signature", f"伪造请求应被拒: {d3}"
+        # 轮换事件：旧→新，旧 secret 降级为 previous 并存接受；审计记录 secret_rotation
+        guard.rotate_secret("brand-new-secret", note="selftest 轮换")
+        assert verify_signature(payload, _sign("brand-new-secret"), guard.current_secret,
+                                guard.previous_secret), "轮换后新 secret 应生效"
+        assert verify_signature(payload, _sign(new_secret), guard.current_secret,
+                                guard.previous_secret), "轮换后上一代 secret 应并存接受"
+        # 只保留一代并存：再上一次的 old_secret 在二次轮换后不再被接受（SOP 第 3 步语义）
+        assert not verify_signature(payload, _sign(old_secret), guard.current_secret,
+                                    guard.previous_secret), "二次轮换后最早的 secret 应退出"
+        events = {r["event"] for r in audit17.read_all()}
+        assert {"webhook_received", "webhook_sig_invalid", "secret_rotation"} <= events, \
+            f"审计事件缺失: {events}"
+        store17.close()
+    print("  [17/18] Webhook 签名+轮换+防重放 OK")
+
+    # 18) R1 兜底链核实 + §6 检查清单逐项自动核对（design/06 §5、§6）
+    repo_root = project_dir.parent  # muse-work-hub/
+    # R1 ①：workflow 只监听 tasks/** 与 agent-hub/**
+    wf = (repo_root / ".github" / "workflows" / "agenthub.yml").read_text(encoding="utf-8")
+    assert '"tasks/**"' in wf and '"agent-hub/**"' in wf, "R1① workflow paths 未限定"
+    assert "results/" not in wf.split("permissions:")[0].replace(
+        "# ", "").split("paths:", 1)[-1].split("workflow_dispatch")[0], \
+        "workflow 不应监听 results/（R1①）"
+    # R1 ②：结果回写 commit 带 [skip ci]
+    hub_src = (project_dir / "agenthub" / "hub.py").read_text(encoding="utf-8")
+    assert "[skip ci]" in hub_src, "R1② hub.py 未带 [skip ci]"
+    # R1 ③：幂等层已落地（design/03，可导入且提供领取/回收/心跳）
+    from . import idempotency as _idem_mod
+    assert hasattr(_idem_mod.IdempotencyStore, "try_claim"), "R1③ 幂等领取缺失"
+    assert hasattr(_idem_mod.IdempotencyStore, "reclaim_stale"), "R1③ 超时回收缺失"
+    # §6 清单：.env 不在 git 追踪中
+    ls = _subprocess.run(["git", "ls-files", ".env"], cwd=str(repo_root),
+                         capture_output=True, text=True)
+    assert not (ls.stdout or "").strip(), "§6 清单：.env 不应被 git 追踪"
+    # §6 清单：workflow permissions 仅 contents: write
+    perm_block = wf.split("permissions:", 1)[1].split("concurrency:", 1)[0]
+    assert "contents: write" in perm_block, "§6 清单：workflow 权限应仅 contents: write"
+    assert "packages" not in perm_block and "actions" not in perm_block.replace("workflow_dispatch", ""), \
+        "§6 清单：workflow 不得有多余权限"
+    print("  [18/18] R1 兜底链+§6 清单 OK")
+
+    print("=== 自检通过 18/18 ===")
 
 
 def main() -> None:

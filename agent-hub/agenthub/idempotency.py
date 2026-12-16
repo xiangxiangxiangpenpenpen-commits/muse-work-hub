@@ -7,6 +7,10 @@ results 存在性检查（人读层）之上。
 
 数据结构（design/03 §3）：PRIMARY KEY (delivery_id, task_id)，
 status ∈ claimed | done | failed；failed 允许再次投递时重试。
+
+另有 deliveries 表（design/06 §5 R2 防重放）：GitHub Webhook 无时间戳请求头，
+防重放走"delivery ID + 幂等表拒收重复投递"（按修正版，非时间窗方案）——
+同一 X-GitHub-Delivery 第二次投递一律拒收。
 """
 
 from __future__ import annotations
@@ -54,6 +58,12 @@ class IdempotencyStore:
                 " updated_at  TEXT NOT NULL,"
                 " PRIMARY KEY (delivery_id, task_id))"
             )
+            # design/06 §5 R2：webhook 投递登记表（防重放）
+            self.conn.execute(
+                "CREATE TABLE IF NOT EXISTS deliveries ("
+                " delivery_id TEXT PRIMARY KEY,"
+                " first_seen  TEXT NOT NULL)"
+            )
             self.conn.commit()
 
     def try_claim(self, delivery_id: str, task_id: str) -> bool:
@@ -92,6 +102,38 @@ class IdempotencyStore:
     def mark_done(self, delivery_id: str, task_id: str) -> None:
         self._set_status(delivery_id, task_id, "done")
 
+    def register_delivery(self, delivery_id: str) -> bool:
+        """webhook 投递登记（design/06 §5 R2 防重放，按修正版）。
+
+        True = 首次投递，放行；False = 该 delivery 已存在，拒收（重放）。
+        限制说明：GitHub Webhook 无时间戳请求头，无法做时间窗校验，
+        防重放只能靠 delivery ID + 本表（design/06 §5 R2）。
+        """
+        with self._lock:
+            cur = self.conn.execute(
+                "INSERT OR IGNORE INTO deliveries(delivery_id, first_seen) VALUES (?,?)",
+                (delivery_id, _now()),
+            )
+            self.conn.commit()
+            return cur.rowcount == 1
+
+    def delivery_seen(self, delivery_id: str) -> bool:
+        """查询投递是否已登记过（排查/测试用）。"""
+        with self._lock:
+            row = self.conn.execute(
+                "SELECT 1 FROM deliveries WHERE delivery_id=?", (delivery_id,)
+            ).fetchone()
+            return row is not None
+
+    def get_attempt(self, delivery_id: str, task_id: str) -> int | None:
+        """查询某 (delivery, task) 的 attempt（审计日志用）。无记录返回 None。"""
+        with self._lock:
+            row = self.conn.execute(
+                "SELECT attempt FROM idempotency WHERE delivery_id=? AND task_id=?",
+                (delivery_id, task_id),
+            ).fetchone()
+            return int(row[0]) if row else None
+
     def mark_failed(self, delivery_id: str, task_id: str) -> None:
         self._set_status(delivery_id, task_id, "failed")
 
@@ -123,6 +165,7 @@ class IdempotencyStore:
     def cleanup(self, ttl_days: int = TTL_DAYS, max_rows: int = MAX_ROWS) -> int:
         """清理（design/03 §5）：TTL 90 天 + 上限 10,000 行，仅删 done/failed。
         claimed 不进 TTL 清理（由 reclaim 先转 failed）。返回删除行数。
+        deliveries 表（design/06 防重放登记）一并按 TTL 清理。
         """
         with self._lock:
             removed = 0
@@ -142,6 +185,12 @@ class IdempotencyStore:
                     {"extra": extra},
                 )
                 removed += cur.rowcount
+            cur = self.conn.execute(
+                "DELETE FROM deliveries"
+                "   WHERE first_seen < datetime('now', :lag, 'localtime')",
+                {"lag": f"-{int(ttl_days) * 86400} seconds"},
+            )
+            removed += cur.rowcount
             self.conn.commit()
             return removed
 

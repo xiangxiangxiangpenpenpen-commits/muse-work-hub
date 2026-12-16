@@ -35,7 +35,9 @@ from datetime import datetime
 from pathlib import Path
 
 from .adapters import AdapterRegistry
+from .audit import AuditLogger, default_audit_path
 from .reviewer import parse_verdict_line, render_review_md, review
+from .security import scan_secrets
 
 # 上游产出注入下游 prompt 的总字符上限（design/02 §8 假设：8000 截断 + 注明）
 UPSTREAM_CONTEXT_LIMIT = 8000
@@ -135,6 +137,14 @@ class Hub:
         self.tasks_dir = config.repo_path / "tasks"
         self.results_dir = config.repo_path / "results"
         self._store = None  # 幂等表懒加载（design/03：数据库文件在 agent-hub/data/）
+        self._audit = None  # 审计日志懒加载（design/06 §4：data/audit.log.jsonl）
+
+    @property
+    def audit(self) -> AuditLogger:
+        """结构化审计日志（design/06 §4）：JSONL，白名单字段，不进 git。"""
+        if self._audit is None:
+            self._audit = AuditLogger(default_audit_path())
+        return self._audit
 
     @property
     def store(self):
@@ -158,6 +168,14 @@ class Hub:
         if not self.config.auto_commit:
             return "skip(auto_commit=false)"
         self._git("add", "-A")
+        # 密钥特征扫描（design/06 §5 R4）：提交前扫描暂存区，命中即拒绝提交
+        rc, staged = self._git_run("diff", "--cached")
+        hits = scan_secrets(staged)
+        if rc == 0 and hits:
+            self._git("reset")  # 撤销暂存，防止密钥入库
+            msg = f"[security] 暂存区检出疑似密钥特征串（{', '.join(hits)}），已拒绝提交"
+            print(f"[hub] {msg}")
+            return msg
         return self._git("commit", "-m", message)
 
     def git_push(self) -> str:
@@ -165,7 +183,8 @@ class Hub:
             return "skip(auto_push=false)"
         return self._git("push")
 
-    def _git(self, *args: str) -> str:
+    def _git_run(self, *args: str) -> tuple[int, str]:
+        """执行 git 命令，返回 (返回码, 完整输出)（供密钥扫描等需要全文的场景）。"""
         try:
             proc = subprocess.run(
                 ["git", *args],
@@ -174,10 +193,14 @@ class Hub:
                 text=True,
                 timeout=120,
             )
-            out = (proc.stdout or proc.stderr or "").strip()
-            return f"[git {' '.join(args)}] rc={proc.returncode} {out[:200]}"
-        except Exception as exc:  # noqa: BLE001
-            return f"[git {' '.join(args)}] 失败: {exc}"
+            return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
+        except Exception:  # noqa: BLE001
+            return -1, ""
+
+    def _git(self, *args: str) -> str:
+        rc, out = self._git_run(*args)
+        out = out.strip()
+        return f"[git {' '.join(args)}] rc={rc} {out[:200]}"
 
     def scan_tasks(self) -> list[ParsedTask]:
         if not self.tasks_dir.exists():
@@ -253,7 +276,10 @@ class Hub:
             # [skip ci] 防止结果回写再次触发 Actions（双保险，workflow 另有 paths 过滤）
             message += " [skip ci]"
             print(f"[hub] {self.git_commit(message)}")
-            print(f"[hub] {self.git_push()}")
+            push_msg = self.git_push()
+            print(f"[hub] {push_msg}")
+            # 审计（design/06 §4）：push_result 事件（detail 只含 git 摘要，无密钥）
+            self.audit.log("push_result", delivery_id=delivery_id, detail=push_msg)
         else:
             print("[hub] 无新产出，跳过 commit")
 
@@ -433,15 +459,20 @@ class Hub:
         (self.results_dir / "INDEX.md").write_text("\n".join(lines), encoding="utf-8")
 
     def _handle_task(self, task: ParsedTask, delivery_id: str = "") -> dict:
+        started = datetime.now()
         result_path = self.results_dir / task.result_filename
         if result_path.exists():
             print(f"[hub] 跳过（结果已存在）：{task.path.name}")
+            self._audit_log("task_skipped", task, detail="结果文件已存在（去重）",
+                            delivery_id=delivery_id)
             return {"task": task.name, "status": "skipped", "changed": False}
 
         # WorkBuddy 本体（会话中的 AI 助手）不走 API：留给 WorkBuddy 在会话里认领处理。
         # 不写结果文件，避免占坑导致该任务以后被跳过。
         if task.assignee.strip().lower() in {"workbuddy", "work-buddy"}:
             print(f"[hub] 留给 WorkBuddy 本体认领（不走 API）：{task.path.name}")
+            self._audit_log("task_claimed", task, adapter="workbuddy", mode="local",
+                            detail="留给 WorkBuddy 本体认领", delivery_id=delivery_id)
             return {
                 "task": task.name,
                 "status": "pending_workbuddy",
@@ -452,6 +483,8 @@ class Hub:
         adapter = self.registry.get(task.assignee)
         if adapter is None:
             print(f"[hub] 未知指派 '{task.assignee}'，跳过：{task.path.name}")
+            self._audit_log("task_skipped", task, detail=f"未知指派 '{task.assignee}'",
+                            delivery_id=delivery_id)
             return {
                 "task": task.name,
                 "status": "no_adapter",
@@ -464,12 +497,17 @@ class Hub:
         store = self.store if delivery_id else None
         if store is not None and not store.try_claim(delivery_id, task.path.stem):
             print(f"[hub] 跳过（已被同投递领取）：{task.path.name}")
+            self._audit_log("task_skipped", task, detail="幂等表显示该任务已被领取",
+                            delivery_id=delivery_id)
             return {
                 "task": task.name, "status": "skipped_claimed",
                 "detail": "幂等表显示该任务已被领取", "changed": False,
             }
 
         print(f"[hub] 处理 {task.path.name} → {adapter.name}（指派：{task.assignee}）")
+        self._audit_log("task_claimed", task, adapter=adapter.name,
+                        delivery_id=delivery_id,
+                        attempt=store.get_attempt(delivery_id, task.path.stem) if store else None)
         # 下游任务可引用上游产出（design/02 §8：正文 + 上游 result，8000 字符截断）
         prompt_content = task.content
         if task.depends_on:
@@ -504,6 +542,10 @@ class Hub:
                 store.mark_failed(delivery_id, task.path.stem)
             failure_path = self._record_failure(task, adapter.name, resp.error)
             print(f"[hub] 执行失败，已留档 {failure_path.name}（结果文件未写出，下一轮重跑）")
+            self._audit_log("task_failed", task, adapter=adapter.name, mode=resp.mode,
+                            detail=f"执行失败：{resp.error}", delivery_id=delivery_id,
+                            attempt=store.get_attempt(delivery_id, task.path.stem) if store else None,
+                            duration_ms=self._elapsed_ms(started))
             return {
                 "task": task.name,
                 "status": "failed",
@@ -535,6 +577,16 @@ class Hub:
         review_path = self.results_dir / task.review_filename
         review_path.write_text(render_review_md(rv, task.name), encoding="utf-8")
 
+        # 审计（design/06 §4）：task_done + review_done（schema 字段，无任何正文/密钥）
+        self._audit_log("task_done", task, adapter=adapter.name, mode=resp.mode,
+                        verdict=rv.get("verdict"), total=rv.get("total"),
+                        delivery_id=delivery_id,
+                        attempt=store.get_attempt(delivery_id, task.path.stem) if store else None,
+                        duration_ms=self._elapsed_ms(started))
+        self._audit_log("review_done", task, adapter=rv.get("reviewer"), mode=rv.get("mode"),
+                        verdict=rv.get("verdict"), total=rv.get("total"),
+                        delivery_id=delivery_id)
+
         return {
             "task": task.name,
             "status": "done",
@@ -545,6 +597,15 @@ class Hub:
             "total": rv.get("total", 0),
             "changed": True,
         }
+
+    def _audit_log(self, event: str, task: ParsedTask, **fields) -> None:
+        """审计日志便捷封装：统一带上 task_id / assignee（design/06 §4 schema）。"""
+        self.audit.log(event, task_id=task.path.stem,
+                       assignee=task.assignee.strip().lower(), **fields)
+
+    @staticmethod
+    def _elapsed_ms(started: datetime) -> int:
+        return int((datetime.now() - started).total_seconds() * 1000)
 
     def _record_failure(self, task: ParsedTask, model: str, error: str) -> Path:
         """失败留档：追加到 results/failures/<task>.failed.md。
