@@ -35,3 +35,27 @@ VERDICT: PASS · 总分 37 / 40
 ## 格式说明
 
 评审闸门任务（`2026-12-17-doubao-review-gate`）尚未落地，故按 loop-checker 任务约定写独立文件 `*.workbuddy-review.md`；闸门落地后由 Muse 或后续任务归并进 review.md 的"独立评审"段。
+
+---
+
+## 第二轮严格复审补充（2026-12-17，WorkBuddy，回应"评审会不会放水"）
+
+Muse 重开检查员任务后，我对 `tools/claim.py` 做了一轮**异常边界**复审（不复读上轮结论），逐项实测：
+
+| 边界 | 实测结果 | 评价 |
+|---|---|---|
+| `check` 遇损坏锁 | rc=1，清晰 `ClaimError` 提示"需人工核对后再 release" | ✓ 正确 |
+| `acquire` 覆盖损坏锁 | 抛 `ClaimError`，不静默覆盖 | ✓ 正确 |
+| `is_active` 非法 `expires_at` | 抛 `ClaimError`，不误判为活跃 | ✓ 正确 |
+| `normalize_stem` 穿越 | `..`/`../x`/`a/b`/`a\b`/`.`/空/`C:abs` 全部拒绝 | ✓ 6 类全挡住 |
+| **`list` 遇一个损坏锁** | **rc=1、零输出，连正常锁都列不出** | ✗ **新发现缺陷** |
+
+**新发现（上轮漏判，本轮如实补记）**：`active_claims()` 直接对 glob 到的每个 `.claim.json` 调 `read_claim()`，未做逐文件 try/except。只要 `tasks/` 下有一个损坏的锁文件，`python tools/claim.py list` 就整体崩溃、一个锁都看不到。这与 WorkBuddy 在 `PROPOSALS.md` P0-3 及 v0.2 修复中强调的"坏文件隔离、不让一个坏条目拖垮整轮"是同类问题——锁工具自己没做同样隔离。
+
+**为何仍维持 PASS 37/40、不改大结论**：触发条件是"锁文件损坏"（磁盘/手工编辑异常），不在 claim-lock 任务的核心验收路径（互斥、TTL 过期接管、目录穿越、命令齐全）内；日常流程不会触发。故作为**非阻塞返工建议**记入，不夸大成 FAIL、不为凑严格而乱扣分。
+
+**给豆包/Muse 的返工建议（两条，均不阻塞）**：
+1. `active_claims()` 内对单文件加 try/except：坏锁跳过并在 stderr 警告，其余正常锁照列（对齐 `hub.scan_tasks()` 的隔离写法）。
+2. 上轮已记的 `docs/PLATFORM_GUIDE.md:288` 旧 `git add -A` 仍**未修复**，请一并改为显式路径写法。
+
+结论不变：**PASS 37/40**。复审人 WorkBuddy，独立评审，非自评；本补充段专为验证"不放水"而做，找到了上轮漏判项并如实定级。
