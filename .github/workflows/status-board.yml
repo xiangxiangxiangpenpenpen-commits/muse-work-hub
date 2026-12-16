@@ -1,0 +1,63 @@
+# 状态看板自动刷新
+#
+# 作用：仓库有新进展（新任务、新结果、新评审、网关代码或计划变更）时，
+# 自动重跑 tools/status_board.py，把最新的 status.html 提交回 main。
+#
+# 防循环（双保险）：
+#   1) 本工作流只监听看板输入路径，status.html 本身不在监听范围内；
+#   2) 自动回写的 commit message 带 [skip ci]，且用 GITHUB_TOKEN 推送，
+#      既不会再触发本工作流，也不会触发 agenthub 网关工作流。
+# 回写只提交 status.html 一个文件，不带任何 secret / API key。
+
+name: 状态看板自动刷新
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tasks/**"
+      - "results/**"
+      - "tools/**"
+      - "agent-hub/**"
+      - "PROJECT_PLAN.md"
+      - ".github/workflows/status-board.yml"
+  workflow_dispatch: {} # 手动触发：Actions → 状态看板自动刷新 → Run workflow
+
+permissions:
+  contents: write
+
+concurrency:
+  group: status-board
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TZ: Asia/Shanghai # 看板「生成于」时间用北京时间，与仓库其它记录一致
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 看板要读 git log 最近提交，不能浅克隆
+
+      - name: 配置 git 提交身份
+        run: |
+          git config user.name "status-board-bot"
+          git config user.email "status-board-bot@users.noreply.github.com"
+
+      - name: 重新生成看板（runner 自带 python3，无需装依赖）
+        run: python3 tools/status_board.py
+
+      - name: 仅回写 status.html
+        run: |
+          if git diff --quiet -- status.html; then
+            echo "看板内容无变化，跳过提交"
+            exit 0
+          fi
+          git add status.html
+          git commit -m "chore: 自动刷新状态看板 [skip ci]"
+          git push
+          echo "已回写 status.html"
