@@ -209,6 +209,18 @@ python3 tools/repo_doctor.py --selftest   # 在系统临时目录跑正反例，
 
 报告分三类：**确定问题**（结构或一致性错误）、**需 Muse 判断**（待回写、待独立评审、旧命名、占位墓碑等）、**工具限制**（无法读取或无法扫描）。退出码：`0` = 无确定问题；`1` = 有确定问题或自测失败；`2` = 工具执行异常。适合以后接 CI，但当前默认只读、不联网、不自动修复，也不在仓库生成报告文件。
 
+### 3.5 无密钥、隔离式端到端演练（与 `--selftest` 分工）
+
+```bash
+python3 tools/e2e_drill.py
+```
+
+- `--selftest`：验证模块、内部函数与临时对象行为，适合快速回归；**不等于真实 CLI 链路验收**。
+- `e2e_drill.py`：从当前 HEAD 本地 clone 到系统临时目录，移除临时远端、清空 key 相关环境，真实执行两轮 `python -m agenthub.main --once`，覆盖任务扫描、离线结果、fallback 评审、自动 commit、`[skip ci]`、跳过 push、第二轮去重、坏任务隔离与审计。
+- 隔离约束：只允许 file 协议；`AUTO_PUSH=false`、`AUTO_PULL=false`；临时 `.env` 不存在；不联网、不调用真实模型、不 push。报告只写 stdout，临时目录自动清理。
+- 真实仓库保护：演练前后比较全工作树逐文件 SHA-256 与 HEAD；任何变化都会 FAIL。
+- 报告口径：`PASS` 为实测通过；`GAP` 为已发现但本工具无权修复的网关行为缺口；`FAIL` 或工具异常退出 1，全部断言通过退出 0。已知 GAP 是“不可解析任务有 `task_skipped` 审计，但没有 `results/failures/*.failed.md`”，是否补齐由 Muse 决定。
+
 ---
 
 ## 4. 两种运行形态

@@ -23,7 +23,7 @@
 - **`results/`**：看 `<任务名>.result.md`（交付与验证）和 `<任务名>.review.md`（首行自评 + 末尾“独立评审”段）；Muse / 第三方独立评审 PASS 且 ≥24 才计完成，纯自评只计待独立评审。
 - **`status.html` / `results/INDEX.md`**：看完成判定、自评与独立评审两列；在仓库根目录跑 `python3 tools/status_board.py` 同时刷新。看板快照超过 24 小时会提示过期。
 
-## 3. 常见故障：5 条速查
+## 3. 常见故障：6 条速查
 
 1. **Token 缺 Workflows 权限**  
    现象：推工作流报 `without workflow scope`，或写入 API 返回 403。  
@@ -44,6 +44,9 @@
 5. **网关自检失败**  
    现象：`cd agent-hub && python -m agenthub.main --selftest` 中途失败，最后没有自检通过行。  
    处理：按失败序号查对应模块，再跑 `python -m agenthub.main --status` 核对配置、仓库路径与密钥状态。
+
+6. **要验证真实 CLI，不只看模块自检**
+   运行 `python3 tools/e2e_drill.py`：临时 clone 真实跑两轮 CLI，验证离线占位、评审、commit、去重与坏任务隔离；不联网、不 push、自动清理并校验真实仓库前后一致。与 `--selftest` 互补。
 
 ## 4. Token 权限一行表
 

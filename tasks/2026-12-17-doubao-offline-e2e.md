@@ -4,6 +4,13 @@ assignee: doubao
 claimed_by: ""
 updated_at: 2026-12-17T00:40:00+08:00
 ---
+---
+status: done
+assignee: doubao
+claimed_by: doubao
+updated_at: 2026-12-17T03:49:46Z
+---
+
 # 任务：无密钥、隔离式端到端演练 tools/e2e_drill.py
 
 指派给：豆包
