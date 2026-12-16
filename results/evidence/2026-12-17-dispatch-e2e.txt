@@ -1,0 +1,42 @@
+===== 时间：2026-12-17T07:27:46+08:00 · HEAD：228ed96b =====
+[OK] 1. 真实 CLI health — 服务在线：version=1.0  repo=/tmp/dispatch-e2e-o0b7npax/repo  time=2026-12-17T07:27:40+08:00
+[OK] 2. 真实 CLI submit → HTTP → 原子落盘 — 2026-12-17-doubao-dispatch-e2e-fixture.md；front-matter 与三段落完整
+[OK] 3. open 状态可查 — open_tasks=[2026-12-17-doubao-dispatch-e2e-fixture]；in_progress=[]
+[OK] 4. 重复投递幂等 — created:false 的人读提示；任务文件仍为 1 个
+[OK] 5. 坏参数被真实 HTTP 拒绝 — assignee=root → HTTP 400
+[OK] 6. 真实 CLI 错误 token 401 后状态正常 — rc=1 且错误可读；未落盘；status 仍返回原 open 任务
+[OK] 7. claim → in_progress — open_tasks=[]；活跃锁 worker=doubao
+[OK] 8. claim 撞锁被拒绝 — 第二工人非零退出；原锁 worker 未被覆盖
+[OK] 9. 结果回写 → release → recent_results — 活跃锁清空；结果 PASS 40/40 可查
+[OK] 10. 真实 CLI status 最终人读视图 — 最近结果含桩结果；活跃认领为 0
+[OK] 11. 临时目录清理 — TemporaryDirectory 已退出，测试任务/锁/结果均随目录删除
+[OK] 12. 真实仓库未被触碰 — 逐文件 SHA-256 与 HEAD 前后一致（218 个文件项）
+=== dispatch-e2e OK（12/12 步，全程无 push）===
+===== 时间：2026-12-17T07:28:00+08:00 · HEAD：228ed96b =====
+[OK] 1. 真实 CLI health — 服务在线：version=1.0  repo=/tmp/dispatch-e2e-j5u5hedq/repo  time=2026-12-17T07:27:54+08:00
+[OK] 2. 真实 CLI submit → HTTP → 原子落盘 — 2026-12-17-doubao-dispatch-e2e-fixture.md；front-matter 与三段落完整
+[OK] 3. open 状态可查 — open_tasks=[2026-12-17-doubao-dispatch-e2e-fixture]；in_progress=[]
+[OK] 4. 重复投递幂等 — created:false 的人读提示；任务文件仍为 1 个
+[OK] 5. 坏参数被真实 HTTP 拒绝 — assignee=root → HTTP 400
+[OK] 6. 真实 CLI 错误 token 401 后状态正常 — rc=1 且错误可读；未落盘；status 仍返回原 open 任务
+[OK] 7. claim → in_progress — open_tasks=[]；活跃锁 worker=doubao
+[OK] 8. claim 撞锁被拒绝 — 第二工人非零退出；原锁 worker 未被覆盖
+[OK] 9. 结果回写 → release → recent_results — 活跃锁清空；结果 PASS 40/40 可查
+[OK] 10. 真实 CLI status 最终人读视图 — 最近结果含桩结果；活跃认领为 0
+[OK] 11. 临时目录清理 — TemporaryDirectory 已退出，测试任务/锁/结果均随目录删除
+[OK] 12. 真实仓库未被触碰 — 逐文件 SHA-256 与 HEAD 前后一致（219 个文件项）
+=== dispatch-e2e OK（12/12 步，全程无 push）===
+===== 时间：2026-12-17T07:29:34+08:00 · HEAD：228ed96b =====
+[OK] 1. 真实 CLI health — 服务在线：version=1.0  repo=/tmp/dispatch-e2e-ogmbe16a/repo  time=2026-12-17T07:29:28+08:00
+[OK] 2. 真实 CLI submit → HTTP → 原子落盘 — 2026-12-17-doubao-dispatch-e2e-fixture.md；front-matter 与三段落完整
+[OK] 3. open 状态可查 — open_tasks=[2026-12-17-doubao-dispatch-e2e-fixture]；in_progress=[]
+[OK] 4. 重复投递幂等 — created:false 的人读提示；任务文件仍为 1 个
+[OK] 5. 坏参数被真实 HTTP 拒绝 — assignee=root → HTTP 400
+[OK] 6. 真实 CLI 错误 token 401 后状态正常 — rc=1 且错误可读；未落盘；status 仍返回原 open 任务
+[OK] 7. claim → in_progress — open_tasks=[]；活跃锁 worker=doubao
+[OK] 8. claim 撞锁被拒绝 — 第二工人非零退出；原锁 worker 未被覆盖
+[OK] 9. 结果回写 → release → recent_results — 活跃锁清空；结果 PASS 40/40 可查
+[OK] 10. 真实 CLI status 最终人读视图 — 最近结果含桩结果；活跃认领为 0
+[OK] 11. 临时目录清理 — TemporaryDirectory 已退出，测试任务/锁/结果均随目录删除
+[OK] 12. 真实仓库未被触碰 — 逐文件 SHA-256 与 HEAD 前后一致（220 个文件项）
+=== dispatch-e2e OK（12/12 步，全程无 push）===

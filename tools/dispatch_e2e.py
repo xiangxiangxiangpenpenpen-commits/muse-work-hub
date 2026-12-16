@@ -72,7 +72,7 @@ def execute() -> int:
         path = evidence_dir / f"{stamp[:10]}-dispatch-e2e.txt"
         with path.open("a", encoding="utf-8", newline="\n") as handle:
             handle.write(f"===== 时间：{stamp} · HEAD：{head8} =====\n")
-            handle.write("\n".join(lines) + "\n\n")
+            handle.write("\n".join(lines) + "\n")
         print(f"证据已追加：{path.relative_to(ROOT).as_posix()}")
 
     before = snapshot()
