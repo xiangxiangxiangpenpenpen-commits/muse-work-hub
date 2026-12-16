@@ -1,6 +1,6 @@
 # 任务结果索引（评审闸门口径）
 
-生成于 2026-12-17 05:26:31 +0800；由 `python3 tools/status_board.py` 刷新。
+生成于 2026-12-17 06:08:06 +0800；由 `python3 tools/status_board.py` 刷新。
 
 完成需结果正文非空、VERDICT 存在、任务名匹配，并由 Muse / 第三方独立评审 PASS 且 ≥24；纯自评与 fallback 不计完成。
 
@@ -33,7 +33,7 @@
 | 2026-12-17-doubao-dispatch-e2e | 待独立评审 | self · PASS · 38/40 | — | `2026-12-17-doubao-dispatch-e2e.result.md` |
 | 2026-12-17-doubao-dispatch-server | 待独立评审 | self · PASS · 38/40 | — | `2026-12-17-doubao-dispatch-server.result.md` |
 | 2026-12-17-doubao-dispatch-windows-setup | 已完成 | self · PASS · 35/40 | 第三方 · PASS · 34/40 | `2026-12-17-doubao-dispatch-windows-setup.result.md` |
-| 2026-12-17-doubao-e2e-failure-archive | 待独立评审 | self · PASS · 38/40 | — | `2026-12-17-doubao-e2e-failure-archive.result.md` |
+| 2026-12-17-doubao-e2e-failure-archive | 已完成 | self · PASS · 38/40 | 第三方 · PASS · 38/40 | `2026-12-17-doubao-e2e-failure-archive.result.md` |
 | 2026-12-17-doubao-fm-duplicate-block | 已完成 | self · PASS · 38/40 | 第三方 · PASS · 38/40 | `2026-12-17-doubao-fm-duplicate-block.result.md` |
 | 2026-12-17-doubao-fm-parser-fix | 已完成 | self · PASS · 38/40 | 第三方 · PASS · 38/40 | `2026-12-17-doubao-fm-parser-fix.result.md` |
 | 2026-12-17-doubao-offline-e2e | 已完成 | self · PASS · 38/40 | 第三方 · PASS · 38/40 | `2026-12-17-doubao-offline-e2e.result.md` |
