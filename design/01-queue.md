@@ -28,7 +28,7 @@ agenthub 有两种形态（见 README），**队列只对常驻形态有意义**
 | 可观测性 | 1 | 2（可 tail 文件） | 4 | 5（网页直接看） | 3（控制台） |
 | 运维复杂度 | 5（零） | 5（零） | 2 | 4（有 API 配额） | 3 |
 | 与标准库兼容 | 5 | 5 | 2（要 pip redis） | 3（urllib 可调 API） | 2（要 SDK/HTTP 签名） |
-| **合计** | **25** | **27** | **22** | **28** | **24** |
+| **合计** | **21** | **27** | **23** | **28** | **24** |
 
 注：GitHub Issues 总分最高，但它是"任务级"队列而非"事件级"——用 Issues 当队列会把任务事实来源分裂到两处（tasks/ 与 Issues），违反"仓库文件为唯一事实来源"原则。**因此不推荐 Issues 作队列**，但它适合做"人读的状态看板"（v0.3 可选）。
 
@@ -70,8 +70,8 @@ class Queue(Protocol):
         """待处理数量（含 in-flight）。"""
 ```
 
-两个实现类：`FileQueue`（JSONL + 消费位点文件）、`RedisStreamQueue`（同名方法语义）。
-`dequeue` 的"标记 in-flight"实现：FileQueue 用位点（offset）前移 + in-flight 记录；RedisStream 用 consumer group 的 PEL。
+两个实现类：`FileQueue`（JSONL 追加文件 + 独立的消费位点文件）、`RedisStreamQueue`（同名方法语义）。
+`dequeue` 的"标记 in-flight"实现：FileQueue 记录消费位点与 in-flight 集合；RedisStream 用 consumer group 的 PEL（Pending Entries List）。
 
 ## 4. 重试与退避
 

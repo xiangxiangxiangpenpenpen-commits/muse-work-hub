@@ -20,7 +20,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .adapters import AdapterRegistry
-from .reviewer import render_review_md, review
+from .reviewer import parse_verdict_line, render_review_md, review
 
 
 @dataclass
@@ -150,17 +150,62 @@ class Hub:
             summary = self._handle_task(task)
             summaries.append(summary)
 
-        done_count = sum(1 for s in summaries if s.get("changed"))
-        if done_count:
-            stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+        done = [s for s in summaries if s.get("changed")]
+        if done:
+            # 04 号方案 B 增强项 1：刷新 results/INDEX.md 索引
+            self.write_index()
+            # 增强项 2：commit message 可扫读（任务名 + VERDICT + 分数）
+            parts = [
+                f"{s['task']}({s.get('verdict', 'REVIEW')} {s.get('total', 0)}/40)"
+                for s in done
+            ]
+            message = f"完成 {len(done)} 个任务：{', '.join(parts)}"
+            if len(message) > 180:  # GitHub 提交流友好长度，超出截断
+                message = message[:177] + "..."
             # [skip ci] 防止结果回写再次触发 Actions（双保险，workflow 另有 paths 过滤）
-            message = f"完成 {done_count} 个任务：{stamp} [skip ci]"
+            message += " [skip ci]"
             print(f"[hub] {self.git_commit(message)}")
             print(f"[hub] {self.git_push()}")
         else:
             print("[hub] 无新产出，跳过 commit")
 
         return summaries
+
+    def write_index(self) -> None:
+        """生成 results/INDEX.md：全部任务的结果/评审一览（04 号方案 B 增强项 1）。"""
+        rows = []
+        for review_path in sorted(self.results_dir.glob("*.review.md")):
+            task_id = review_path.name[: -len(".review.md")]
+            verdict, total = "-", "-"
+            head = review_path.read_text(encoding="utf-8").splitlines()
+            if head:
+                parsed = parse_verdict_line(head[0])
+                if parsed:
+                    verdict, total = parsed
+            # 结果文件：新约定 <id>.result.md 优先；无则兼容旧命名（同前缀的普通 md）
+            result_path = self.results_dir / f"{task_id}.result.md"
+            if result_path.exists():
+                result_ref = f"`{result_path.name}`"
+            else:
+                legacy = [
+                    p.name
+                    for p in sorted(self.results_dir.glob("*.md"))
+                    if p.name.startswith(task_id)
+                    and not p.name.endswith((".result.md", ".review.md"))
+                ]
+                result_ref = f"`{legacy[0]}`（旧命名）" if legacy else "（缺失）"
+            rows.append(f"| {task_id} | {verdict} | {total}/40 | {result_ref} |")
+        lines = [
+            "# 任务结果索引（自动生成，请勿手改）",
+            "",
+            "由 agenthub 网关在每轮产出后刷新；结论与总分提取自各评审文件的 VERDICT 行。",
+            "",
+            "| 任务 | 评审结论 | 总分 | 结果文件 |",
+            "|---|---|---|---|",
+            *rows,
+            "",
+        ]
+        (self.results_dir / "INDEX.md").write_text("\n".join(lines), encoding="utf-8")
 
     def _handle_task(self, task: ParsedTask) -> dict:
         result_path = self.results_dir / task.result_filename
@@ -218,5 +263,6 @@ class Hub:
             "model": adapter.name,
             "mode": resp.mode,
             "verdict": rv.get("verdict", "REVIEW"),
+            "total": rv.get("total", 0),
             "changed": True,
         }

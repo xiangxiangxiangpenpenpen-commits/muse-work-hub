@@ -53,7 +53,7 @@ def cmd_selftest() -> None:
     from pathlib import Path as _Path
 
     from .hub import Config, parse_task
-    from .reviewer import PASS_SCORE, _try_parse_json, render_review_md
+    from .reviewer import PASS_SCORE, _try_parse_json, parse_verdict_line, render_review_md
 
     # 1) 任务解析
     with tempfile.TemporaryDirectory() as td:
@@ -81,10 +81,12 @@ def cmd_selftest() -> None:
     assert PASS_SCORE == 24, "PASS_SCORE 阈值异常"
     print("  [3/6] 评审阈值          OK")
 
-    # 4) 评审渲染
+    # 4) 评审渲染 + VERDICT 结论头（04 号方案 B 增强项 3）
     md = render_review_md(parsed, "测试任务")
     assert "评审：测试任务" in md and "35 / 40" in md, "评审渲染失败"
-    print("  [4/6] 评审渲染          OK")
+    assert md.startswith("**VERDICT: PASS**"), "评审文件缺少 VERDICT 结论头"
+    assert parse_verdict_line(md.splitlines()[0]) == ("PASS", 35), "VERDICT 行解析失败"
+    print("  [4/6] 评审渲染+VERDICT  OK")
 
     # 5) 注册表与别名
     reg = build_registry()

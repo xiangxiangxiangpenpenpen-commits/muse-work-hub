@@ -31,6 +31,15 @@ RUBRIC = """请作为质检评审，对下面的【任务】与【产出】打�
 # 评审阈值：总分低于此值标记 REVIEW
 PASS_SCORE = 24  # 满分 40
 
+# VERDICT 结论头（04 号设计：评审文件首行，人机皆可解析）
+VERDICT_RE = re.compile(r"\*\*VERDICT:\s*(PASS|REVIEW|FAIL)\*\*\s*·\s*总分\s*(\d+)\s*/\s*40")
+
+
+def parse_verdict_line(line: str) -> tuple[str, int] | None:
+    """从评审文件首行提取 (verdict, total)。无匹配返回 None。"""
+    m = VERDICT_RE.search(line or "")
+    return (m.group(1), int(m.group(2))) if m else None
+
 
 def review(registry: AdapterRegistry, reviewer_name: str,
            task_text: str, result_text: str) -> dict:
@@ -91,9 +100,15 @@ def _default_review(reason: str) -> dict:
 
 
 def render_review_md(review_data: dict, task_name: str) -> str:
-    """把评审字典渲染成 Markdown 文件正文。"""
+    """把评审字典渲染成 Markdown 文件正文。首行为 VERDICT 结论头（04 号方案 B）。"""
     scores = review_data.get("scores", {})
+    verdict = review_data.get("verdict", "REVIEW")
+    total = review_data.get("total", 0)
     lines = [
+        f"**VERDICT: {verdict}** · 总分 {total} / 40"
+        f" · 评审：{review_data.get('reviewer', 'unknown')}"
+        f"({review_data.get('mode', 'unknown')})",
+        "",
         f"# 评审：{task_name}",
         "",
         f"- 评审模型：{review_data.get('reviewer', 'unknown')}",

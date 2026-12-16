@@ -16,6 +16,12 @@ logs/
 *.log
 .state.json
 
+# SQLite 幂等库及 WAL 边文件（design/03 的前置约定，绝不提交）
+*.db
+*.db-shm
+*.db-wal
+data/
+
 # 编辑器 / 系统
 .vscode/
 .idea/
