@@ -69,6 +69,16 @@ def is_placeholder_text(text: str) -> bool:
     return bool(re.search(r"(?m)^\s*placeholder_invalid\s*[:：]\s*true\s*$", text, re.I))
 
 
+def source_task_refs(text: str) -> set[str]:
+    """只读“来源任务 / 任务”字段；正文参考其它任务不等于交付来源不符。"""
+    refs = set()
+    for line in text.splitlines():
+        if not re.match(r"^\s*(?:[-*]\s*)?(?:来源任务|任务|关联任务)\s*[：:]", line):
+            continue
+        refs.update(Path(value).stem for value in re.findall(r"tasks/([^\s`]+?)\.md", line))
+    return refs
+
+
 def front_matter(text: str) -> dict:
     if not text.startswith("---\n"):
         return {}
@@ -235,8 +245,7 @@ def parse_review(path: Path | None) -> dict:
 
 def task_name_matches(task: dict, result: Path, review: dict) -> bool:
     stem = task["stem"]
-    refs = set(re.findall(r"tasks/([^\s`]+?)\.md", read(result))) | set(review["task_refs"])
-    refs = {Path(value).stem for value in refs}
+    refs = source_task_refs(read(result)) | source_task_refs(review["text"])
     if refs and stem not in refs:
         return False
     if result.name == f"{stem}.result.md":

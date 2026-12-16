@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: ""
-updated_at: 2026-12-17T00:40:00+08:00
+claimed_by: "doubao"
+updated_at: 2026-12-17T00:46:52+08:00
 ---
 # 任务：仓库一致性体检器 tools/repo_doctor.py
 
