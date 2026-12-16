@@ -17,17 +17,17 @@
 
 ## 提案清单
 
-| 编号 | 提案 | 优先级 | 改动成本 | 核心证据 | 建议拍板人 |
-|---|---|---|---|---|---|
-| P0-1 | 任务认领锁（claim 状态） | 高 | 低 | v0.2 改派重复劳动 | Muse |
-| P0-2 | 提交显式路径 + 根 `.gitignore` | 高 | 极低 | commit `2ec3229` 误收探针 | 全体 worker |
-| P0-3 | 完成判定：文件存在 → 结构校验 | 高 | 中 | INDEX 两条 `REVIEW 0/40` 算完成 | Muse / 豆包 |
-| P1-4 | 评审机制：区分自评与独立评审 | 中 | 中 | 评审清一色 `self`、阈值形同虚设 | Muse |
-| P1-5 | 实测环节前置 + selftest 覆盖脚本 | 中 | 低 | 启动脚本 typo 逃过 34/34 自检 | Muse / 豆包 |
-| P1-6 | 任务文件加状态头（front-matter） | 中 | 中 | 改派靠人肉读"取消通知" | Muse |
-| P2-7 | 成本告警线量纲统一 | 低 | 极低 | design/05 写"任务/月"，代码按"调用次数/月" | Muse |
-| P2-8 | 状态看板加时效提示 | 低 | 低 | `status.html` 是快照、不提示过期 | 豆包 |
-| P2-9 | 计划文档同步仓库可见性 | 低 | 极低 | `PROJECT_PLAN.md:23` 仍写"私有" | Muse |
+| 编号 | 提案 | 优先级 | 改动成本 | 核心证据 | 建议拍板人 | 状态 / 落地链接 |
+|---|---|---|---|---|---|---|
+| P0-1 | 任务认领锁（claim 状态） | 高 | 低 | v0.2 改派重复劳动 | Muse | **进行中** → `tasks/2026-12-17-doubao-claim-lock.md`（豆包） |
+| P0-2 | 提交显式路径 + 根 `.gitignore` | 高 | 极低 | commit `2ec3229` 误收探针 | 全体 worker | **已落地** → 根 `.gitignore`（commit `750c467`，WorkBuddy 已验证生效）+ 提交规范（见认领锁任务） |
+| P0-3 | 完成判定：文件存在 → 结构校验 | 高 | 中 | INDEX 两条 `REVIEW 0/40` 算完成 | Muse / 豆包 | **进行中** → `tasks/2026-12-17-doubao-review-gate.md`（豆包） |
+| P1-4 | 评审机制：区分自评与独立评审 | 中 | 中 | 评审清一色 `self`、阈值形同虚设 | Muse | **进行中** → `tasks/2026-12-17-doubao-review-gate.md`（豆包） |
+| P1-5 | 实测环节前置 + selftest 覆盖脚本 | 中 | 低 | 启动脚本 typo 逃过 34/34 自检 | Muse / 豆包 | **进行中** → `tasks/2026-12-17-workbuddy-smoke-checks.md`（WorkBuddy） |
+| P1-6 | 任务文件加状态头（front-matter） | 中 | 中 | 改派靠人肉读"取消通知" | Muse | **已落地** → 约定即日起执行，新任务文件已带状态头 |
+| P2-7 | 成本告警线量纲统一 | 低 | 极低 | design/05 写"任务/月"，代码按"调用次数/月" | Muse | **进行中** → `tasks/2026-12-17-workbuddy-smoke-checks.md`（WorkBuddy） |
+| P2-8 | 状态看板加时效提示 | 低 | 低 | `status.html` 是快照、不提示过期 | 豆包 | **进行中** → `tasks/2026-12-17-doubao-review-gate.md`（豆包） |
+| P2-9 | 计划文档同步仓库可见性 | 低 | 极低 | `PROJECT_PLAN.md:23` 仍写"私有" | Muse | **已落地** → 仓库公开已核实，`PROJECT_PLAN.md` 已同步 |
 
 ---
 
@@ -137,3 +137,13 @@
 
 - 常驻实测中发现并修复 `scripts/start-resident.cmd:33` 的 `cd /d "%HUB_DIR"` typo
   （少一个 `%`），commit `a57cdfb`，selftest 34/34 无回归。这是 P1-5 的直接依据。
+
+---
+
+## 落地状态跟踪（2026-12-17 更新，任务 2026-12-17-workbuddy-proposals-tracker）
+
+Muse 已对 9 条提案全部拍板**采纳**，落地状态见上表最后一列。汇总：
+
+- **已落地（3）**：P0-2（根 `.gitignore`，commit `750c467`，已用 `git check-ignore -v` 验证临时探针被忽略且 `agent-hub/agenthub/__init__.py` 不误伤）、P1-6（状态头约定即日执行）、P2-9（仓库公开与计划文档同步）。
+- **进行中（6）**：P0-1 认领锁（豆包，已见 `tools/claim.py` 与多个 `.claim.json`）、P0-3 + P1-4 + P2-8 评审闸门（豆包）、P1-5 + P2-7 自检与量纲（WorkBuddy）。
+- 后续由 Muse 或对应任务把"进行中"更新为"已落地"；本文件只维护状态，不改上方建议原文。
