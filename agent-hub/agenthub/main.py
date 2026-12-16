@@ -12,21 +12,63 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import time
 from datetime import datetime
+from pathlib import Path
 
 from .adapters import build_registry
 from .hub import Config, Hub
 
 
-def _load_dotenv() -> None:
-    """尽力加载 .env（若安装了 python-dotenv 则用之，否则跳过）。"""
+def _parse_dotenv_file(path: Path, env: dict | None = None,
+                       override: bool = False) -> int:
+    """内置 .env 解析器（无 python-dotenv 时的兜底，v0.2 遗留修复第 4 项）。
+
+    支持 KEY=VALUE、可选 export 前缀、# 注释、单双引号包裹；已存在的环境变量
+    默认不覆盖（与 python-dotenv 的 load_dotenv 默认行为一致）。返回加载项数。
+    """
+    target = os.environ if env is None else env
+    loaded = 0
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].strip()
+        if "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]
+        if not override and key in target:
+            continue
+        target[key] = value
+        loaded += 1
+    return loaded
+
+
+def _load_dotenv() -> str:
+    """加载 agent-hub/.env。装了 python-dotenv 就用它；没有则内置解析并给出提示。
+
+    返回实际方式："dotenv" / "builtin" / "missing"，便于自测断言。
+    """
+    path = Path(__file__).resolve().parent.parent / ".env"
+    if not path.exists():
+        return "missing"
     try:
         from dotenv import load_dotenv  # type: ignore
-
-        load_dotenv()
     except ImportError:
-        pass
+        loaded = _parse_dotenv_file(path)
+        print(f"[dotenv] 未安装 python-dotenv，已用内置解析器加载 {path.name}（{loaded} 项）"
+              '；如需标准实现可单独执行 pip install "python-dotenv>=1.0.0"')
+        return "builtin"
+    load_dotenv(path)
+    return "dotenv"
 
 
 def cmd_status() -> None:
@@ -43,6 +85,9 @@ def cmd_status() -> None:
     print(f"  自动 commit：{cfg.auto_commit}")
     print(f"  自动 push：{cfg.auto_push}")
     print(f"  评审模型：{cfg.reviewer}")
+    from .reviewer import get_pass_score
+
+    print(f"  评审通过线：{get_pass_score()} / 40（REVIEW_MIN_SCORE，默认 24）")
     print(f"  幂等存储：{'启用（agent-hub/data/idempotency.db，常驻模式）' if cfg.idempotency else '关闭'}")
     from .audit import default_audit_path
 
@@ -111,7 +156,7 @@ def cmd_selftest() -> None:
         )
         t2 = parse_task(p2)
         assert t2.assignee == "workbuddy", f"「指派：」格式或括号注解剥离失败: {t2.assignee}"
-    print("  [1/28] 任务解析          OK")
+    print("  [1/34] 任务解析          OK")
 
     # 2) 评审 JSON 解析（容忍 ```json 包裹）
     sample = (
@@ -120,30 +165,30 @@ def cmd_selftest() -> None:
     )
     parsed = _try_parse_json(sample)
     assert parsed and parsed["total"] == 35, "评审 JSON 解析失败"
-    print("  [2/28] 评审 JSON 解析    OK")
+    print("  [2/34] 评审 JSON 解析    OK")
 
     # 3) 阈值判定
     assert PASS_SCORE == 24, "PASS_SCORE 阈值异常"
-    print("  [3/28] 评审阈值          OK")
+    print("  [3/34] 评审阈值          OK")
 
     # 4) 评审渲染 + VERDICT 结论头（04 号方案 B 增强项 3）
     md = render_review_md(parsed, "测试任务")
     assert "评审：测试任务" in md and "35 / 40" in md, "评审渲染失败"
     assert md.startswith("**VERDICT: PASS**"), "评审文件缺少 VERDICT 结论头"
     assert parse_verdict_line(md.splitlines()[0]) == ("PASS", 35), "VERDICT 行解析失败"
-    print("  [4/28] 评审渲染+VERDICT  OK")
+    print("  [4/34] 评审渲染+VERDICT  OK")
 
     # 5) 注册表与别名
     reg = build_registry()
     assert reg.get("deepseek-harness") is not None, "别名 deepseek-harness 失效"
     assert reg.get("豆包") is not None, "别名 豆包 失效"
     assert reg.get("no-such-adapter") is None, "未知适配器应返回 None"
-    print("  [5/28] 适配器注册表      OK")
+    print("  [5/34] 适配器注册表      OK")
 
     # 6) 配置探测（仓库路径自动发现）
     cfg = Config.from_env()
     assert (cfg.repo_path / "tasks").is_dir(), f"仓库探测失败: {cfg.repo_path}"
-    print("  [6/28] 仓库路径探测      OK")
+    print("  [6/34] 仓库路径探测      OK")
 
     # 7) 失败处理（design/02、03 P0 前置改动）：
     #    失败不写结果文件 → 下一轮重跑 → 成功后写出 → 再下一轮被正确去重
@@ -208,7 +253,7 @@ def cmd_selftest() -> None:
         for t in hub.scan_tasks():
             assert t.path.stem not in seen or False, "同轮重复处理"
             seen.add(t.path.stem)
-    print("  [7/28] 失败重跑+去重    OK")
+    print("  [7/34] 失败重跑+去重    OK")
 
     # ===== 以下为 DAG 编排用例（design/02）=====
 
@@ -244,7 +289,7 @@ def cmd_selftest() -> None:
     s8 = hub8.run_once()
     assert all(x["status"] in {"skipped_cycle"} for x in s8), f"环依赖任务应全链 skipped: {s8}"
     assert not list((root8 / "results").glob("*.result.md")), "环依赖不应写任何结果文件"
-    print("  [8/28] 环依赖报错       OK")
+    print("  [8/34] 环依赖报错       OK")
 
     # 9) 缺失依赖报错（design/02 §2）：引用不存在的 id → "依赖缺失"而非环依赖
     root9, hub9 = _make_temp_hub({
@@ -260,7 +305,7 @@ def cmd_selftest() -> None:
     assert statuses9.get("x") == "skipped_missing", f"x 应报依赖缺失: {statuses9}"
     y_status = statuses9.get("y") or statuses9.get("任务：y")
     assert y_status == "done", f"无依赖任务 y 应照常执行: {statuses9}"
-    print("  [9/28] 缺失依赖报错     OK")
+    print("  [9/34] 缺失依赖报错     OK")
 
     # 10) 失败只重跑失败节点（design/02 §5）：base 成功复用，mid 失败重跑，leaf 随后就绪
     class _FailOnceAdapter:
@@ -306,7 +351,7 @@ def cmd_selftest() -> None:
     leaf_prompt = ad10.prompts["LEAF"][0]
     assert "===== 上游任务 mid 的产出 =====" in leaf_prompt, "leaf 未收到 mid 的上游产出"
     assert "产出[MID]" in leaf_prompt, "上游产出内容未进入下游 prompt"
-    print("  [10/28] 失败只重跑失败节点 OK")
+    print("  [10/34] 失败只重跑失败节点 OK")
 
     # 11) 并行上限（design/02 §3）：6 个无依赖任务，max_concurrent=3，观测并发 ≤3 且 ≥2
     import threading as _threading
@@ -336,7 +381,7 @@ def cmd_selftest() -> None:
     hub11.run_once(max_concurrent=3)
     assert slow.max_observed <= 3, f"并发超出上限: {slow.max_observed}"
     assert slow.max_observed >= 2, f"未发生并行（max={slow.max_observed}）"
-    print("  [11/28] 并行上限        OK")
+    print("  [11/34] 并行上限        OK")
 
     # ===== 以下为幂等存储用例（design/03）=====
 
@@ -369,7 +414,7 @@ def cmd_selftest() -> None:
         ).fetchone()[0]
         assert after >= before, "心跳应刷新 updated_at"
         store.close()
-    print("  [12/28] 重复投递去重    OK")
+    print("  [12/34] 重复投递去重    OK")
 
     # 13) claimed 超时回收（design/03 §3：崩溃残留 600s 后 → failed，可重试）
     with tempfile.TemporaryDirectory() as td:
@@ -393,7 +438,7 @@ def cmd_selftest() -> None:
         # 未超时的 claimed 不被误回收
         assert store.reclaim_stale() == 0, "未超时 claimed 不应被回收"
         store.close()
-    print("  [13/28] claimed 超时回收 OK")
+    print("  [13/34] claimed 超时回收 OK")
 
     # 14) 数据库文件不被 git 提交（design/03 §2：.gitignore 排除 *.db / data/）
     project_dir = _Path(__file__).resolve().parent.parent  # agent-hub/
@@ -408,7 +453,7 @@ def cmd_selftest() -> None:
             cwd=str(project_dir), capture_output=True,
         )
         assert probe.returncode == 0, f"git check-ignore 未命中 {rel}"
-    print("  [14/28] DB 不进 git     OK")
+    print("  [14/34] DB 不进 git     OK")
 
     # ===== 以下为安全审计用例（design/06）=====
 
@@ -442,7 +487,7 @@ def cmd_selftest() -> None:
         rec2 = logger.log("push_result", detail="error sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2 leak")
         assert "sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2" not in (rec2 or {}).get("detail", ""), \
             "detail 中的疑似密钥应被脱敏"
-    print("  [15/28] 审计日志禁止字段 OK")
+    print("  [15/34] 审计日志禁止字段 OK")
 
     # 16) 密钥特征扫描（design/06 §5 R4）：scan + redact + rubric/system_prompt 合规项
     sample_token = "sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"
@@ -459,7 +504,7 @@ def cmd_selftest() -> None:
     assert "不得输出" in _p.system_prompt and "密钥" in _p.system_prompt, \
         "system_prompt 未固化密钥约束（design/06 §5 R6 ①）"
     assert "疑似密钥" in _reviewer_mod.RUBRIC, "评审 rubric 未含疑似密钥检查（R6 ③）"
-    print("  [16/28] 密钥扫描+R6 合规项 OK")
+    print("  [16/34] 密钥扫描+R6 合规项 OK")
 
     # 17) Webhook：签名双 secret 轮换 + 防重放（design/06 §2、§5 R2/R3 按修正版）
     import hashlib as _hashlib
@@ -509,7 +554,7 @@ def cmd_selftest() -> None:
         assert {"webhook_received", "webhook_sig_invalid", "secret_rotation"} <= events, \
             f"审计事件缺失: {events}"
         store17.close()
-    print("  [17/28] Webhook 签名+轮换+防重放 OK")
+    print("  [17/34] Webhook 签名+轮换+防重放 OK")
 
     # 18) R1 兜底链核实 + §6 检查清单逐项自动核对（design/06 §5、§6）
     repo_root = project_dir.parent  # muse-work-hub/
@@ -535,7 +580,7 @@ def cmd_selftest() -> None:
     assert "contents: write" in perm_block, "§6 清单：workflow 权限应仅 contents: write"
     assert "packages" not in perm_block and "actions" not in perm_block.replace("workflow_dispatch", ""), \
         "§6 清单：workflow 不得有多余权限"
-    print("  [18/28] R1 兜底链+§6 清单 OK")
+    print("  [18/34] R1 兜底链+§6 清单 OK")
 
     # ===== 以下为文件队列用例（design/01）=====
 
@@ -584,7 +629,7 @@ def cmd_selftest() -> None:
         dead = _json.loads(dead_lines[-1])
         assert dead["task"] == "doomed" and dead["attempt"] == 3, f"死信内容错误: {dead}"
         assert q.dequeue(limit=5) == [], "死信事件不应再被取出"
-    print("  [19/28] 队列 FIFO+ack+退避+死信 OK")
+    print("  [19/34] 队列 FIFO+ack+退避+死信 OK")
 
     # 20) 崩溃续跑（design/01 §5 第 1 步）：位点/in-flight 不落盘，重启后未 ack 事件
     #     自动重回队列（不丢）；配合幂等表任务级去重保证不重；损坏半行被跳过
@@ -607,7 +652,7 @@ def cmd_selftest() -> None:
             f"崩溃时 in-flight 的事件应自动重回队列（不丢）: {recovered}"
         # 不重的另一半由幂等表兜底（design/03，见用例 12-13），此处断言协同点存在
         assert hasattr(IdempotencyStore, "try_claim"), "队列重放去重依赖幂等表（design/03）"
-        print("  [20/28] 崩溃续跑+损坏行跳过 OK")
+        print("  [20/34] 崩溃续跑+损坏行跳过 OK")
 
     # 21) 形态边界（design/01 §0）：Actions 模式不走队列；poll 模式才启用
     saved_actions = os.environ.pop("GITHUB_ACTIONS", None)
@@ -637,7 +682,7 @@ def cmd_selftest() -> None:
             os.environ["QUEUE_ENABLED"] = saved_queue
         else:
             os.environ.pop("QUEUE_ENABLED", None)
-    print("  [21/28] 形态边界：Actions 不走队列 OK")
+    print("  [21/34] 形态边界：Actions 不走队列 OK")
 
     # ===== 以下为成本看板用例（design/05）=====
 
@@ -666,7 +711,7 @@ def cmd_selftest() -> None:
         tracker.record("deepseek", "deepseek-chat", "api", ok=False, ts=ts_a)
         s2 = tracker.month_summary("2026-12")
         assert s2["failed_calls"] == 1 and s2["tokens"] == 5000, f"失败调用计费错误: {s2}"
-    print("  [22/28] 成本计数累加    OK")
+    print("  [22/34] 成本计数累加    OK")
 
     # 23) 跨月分开算（design/05 §2）：相邻两月的用量与费用互不混算
     with tempfile.TemporaryDirectory() as td:
@@ -684,7 +729,7 @@ def cmd_selftest() -> None:
         assert abs(nov["cost_yuan"] - 0.002) < 1e-9
         assert abs(dec["cost_yuan"] - 0.002) < 1e-9
         assert nov["tokens"] == 1000 and dec["tokens"] == 1000, "跨月 token 混算"
-    print("  [23/28] 跨月分开算      OK")
+    print("  [23/34] 跨月分开算      OK")
 
     # 24) 阈值告警触发点（design/05 §3 修正临界点）：80% 预警、超额按动作告警/阻断
     with tempfile.TemporaryDirectory() as td:
@@ -724,7 +769,7 @@ def cmd_selftest() -> None:
         # 默认告警线 = design/05 修正后的保守临界点 2786
         assert DEFAULT_MONTHLY_LIMIT == 2786, \
             f"默认告警线应按 design/05 修正临界点 2786: {DEFAULT_MONTHLY_LIMIT}"
-    print("  [24/28] 阈值告警触发点  OK")
+    print("  [24/34] 阈值告警触发点  OK")
 
     # 25) 单价走配置（COST_PRICE_*_PER_1K 环境变量），不写死在代码里
     saved_price = os.environ.pop("COST_PRICE_PER_1K", None)
@@ -765,7 +810,7 @@ def cmd_selftest() -> None:
             else:
                 os.environ.pop(name, None)
         reset_tracker()
-    print("  [25/28] 单价走配置      OK")
+    print("  [25/34] 单价走配置      OK")
 
     # ===== 以下为常驻运行器用例（任务 2026-12-16-workbuddy-resident-runner）=====
 
@@ -804,7 +849,7 @@ def cmd_selftest() -> None:
         assert s2 == "ok" and runner.consecutive_failures == 0, \
             f"恢复成功后连续失败应清零: {s2}, {runner.consecutive_failures}"
         assert runner.last_success_at is not None, "成功时间应更新"
-    print("  [26/28] 单轮异常不死    OK")
+    print("  [26/34] 单轮异常不死    OK")
 
     # 27) 退避节流：连续失败指数退避（base×2^n），封顶 backoff_cap；成功后回到基间隔
     with tempfile.TemporaryDirectory() as td:
@@ -823,7 +868,7 @@ def cmd_selftest() -> None:
         s = runner.run_cycle()  # _BoomHub 第 1 次调用失败
         assert s == "failed" and runner.next_delay() == 20, \
             f"run_cycle 失败 1 次后退避应为 20s: {runner.next_delay()}"
-    print("  [27/28] 退避节流封顶    OK")
+    print("  [27/34] 退避节流封顶    OK")
 
     # 28) 心跳写盘：每轮结束原子写 heartbeat.json，字段完整、可读回、反映真实状态
     with tempfile.TemporaryDirectory() as td:
@@ -849,9 +894,125 @@ def cmd_selftest() -> None:
         assert ResidentRunner.read_heartbeat(hb_path) is None, "损坏心跳应返回 None"
         assert ResidentRunner.read_heartbeat(_Path(td) / "nope.json") is None, \
             "缺失心跳应返回 None"
-    print("  [28/28] 心跳写盘+读回  OK")
+    print("  [28/34] 心跳写盘+读回  OK")
 
-    print("=== 自检通过 28/28 ===")
+    # ===== 以下为 v0.2 六项遗留核查修复用例（任务 2026-12-16-workbuddy-v02-fixes-audit）=====
+
+    # 29) 第 1 项：REVIEW_MIN_SCORE 接线（review() 用配置阈值，不再写死 24）
+    from .reviewer import get_pass_score, normalize_scores, review as do_review
+
+    saved_score = os.environ.pop("REVIEW_MIN_SCORE", None)
+    try:
+        assert get_pass_score() == 24, "未配置时阈值应回落默认 24"
+
+        class _ScoreAdapter:
+            name = "scoretest"
+
+            def run(self, prompt: str) -> AdapterResult:
+                return AdapterResult(
+                    text='{"scores":{"完成度":9},"total":30,"comment":"ok"}',
+                    ok=True, mode="api",
+                )
+
+        reg29 = build_registry()
+        reg29.register(_ScoreAdapter())  # type: ignore[arg-type]
+        os.environ["REVIEW_MIN_SCORE"] = "35"
+        assert get_pass_score() == 35, "环境变量阈值应生效"
+        assert do_review(reg29, "scoretest", "任务", "产出")["verdict"] == "REVIEW", \
+            "总分 30 < 阈值 35 应判 REVIEW"
+        os.environ["REVIEW_MIN_SCORE"] = "20"
+        assert do_review(reg29, "scoretest", "任务", "产出")["verdict"] == "PASS", \
+            "总分 30 >= 阈值 20 应判 PASS"
+        os.environ["REVIEW_MIN_SCORE"] = "not-a-number"
+        assert get_pass_score() == 24, "非法阈值应回落默认 24"
+    finally:
+        if saved_score is not None:
+            os.environ["REVIEW_MIN_SCORE"] = saved_score
+        else:
+            os.environ.pop("REVIEW_MIN_SCORE", None)
+    print("  [29/34] 评审阈值接线    OK")
+
+    # 30) 第 2 项：scores 非 dict 不崩溃（normalize_scores + render_review_md 双层保护）
+    assert normalize_scores(["bad", "list"]) == {}, "list 应规整为空 dict"
+    assert normalize_scores(None) == {} and normalize_scores("oops") == {}, \
+        "None/str 应规整为空 dict"
+    assert normalize_scores({"完成度": "9", "正确性": None, "质量": True}) == {"完成度": 9}, \
+        "数字字符串保留、None/bool 丢弃"
+    md30 = render_review_md(
+        {"scores": ["bad"], "verdict": "PASS", "total": 30, "reviewer": "x", "mode": "api"},
+        "类型保护测试",
+    )
+    assert md30.startswith("**VERDICT: PASS**") and "总分 30 / 40" in md30, \
+        "scores 非 dict 时评审渲染不应崩溃"
+    print("  [30/34] 分数字段类型保护 OK")
+
+    # 31) 第 3 项：坏任务文件只影响自己，不拖垮整轮 poll
+    with tempfile.TemporaryDirectory() as td:
+        root31 = _Path(td)
+        (root31 / "tasks").mkdir()
+        (root31 / "results").mkdir()
+        (root31 / "tasks" / "good.md").write_text(
+            "# 任务：正常\n- 指派给：nosuchadapter\n## 任务内容\n内容\n", encoding="utf-8")
+        (root31 / "tasks" / "bad.md").write_bytes(b"# \xff\xfe invalid utf-8 task")
+        hub31 = Hub(Config(repo_path=root31, auto_pull=False, auto_commit=False,
+                           auto_push=False, reviewer="none"), build_registry())
+        tasks31 = hub31.scan_tasks()
+        assert [t.path.stem for t in tasks31] == ["good"], \
+            f"坏任务文件应被跳过: {[t.path.stem for t in tasks31]}"
+        s31 = hub31.run_once()
+        assert len(s31) == 1 and s31[0]["status"] == "no_adapter", \
+            f"整轮不应因坏文件崩溃: {s31}"
+    print("  [31/34] 坏任务隔离      OK")
+
+    # 32) 第 4 项：未装 python-dotenv 时内置解析 .env（不静默忽略）
+    with tempfile.TemporaryDirectory() as td:
+        env32 = {"KEEP": "original"}
+        path32 = _Path(td) / ".env"
+        path32.write_text(
+            "# 注释\nSELFTEST_A=1\nexport SELFTEST_B=\"two words\"\n"
+            "KEEP=changed\nINVALID LINE\nSELFTEST_C='three'\n",
+            encoding="utf-8",
+        )
+        n32 = _parse_dotenv_file(path32, env=env32)
+        assert n32 == 3, f"应加载 3 项有效配置: {n32}"
+        assert env32 == {"KEEP": "original", "SELFTEST_A": "1",
+                         "SELFTEST_B": "two words", "SELFTEST_C": "three"}, \
+            f"解析结果错误: {env32}"
+        env32b = {"KEEP": "original"}
+        _parse_dotenv_file(path32, env=env32b, override=True)
+        assert env32b["KEEP"] == "changed", "override=True 时应覆盖已有值"
+        assert _load_dotenv.__doc__ and "内置" in _load_dotenv.__doc__, \
+            "_load_dotenv 应说明内置兜底行为"
+    print("  [32/34] dotenv 内置兜底 OK")
+
+    # 33) 第 5 项：.env.example 覆盖代码实际读取的全部配置项
+    project_dir = _Path(__file__).resolve().parent.parent
+    example33 = (project_dir / ".env.example").read_text(encoding="utf-8")
+    expected_keys = (
+        "HUB_REPO_PATH", "AUTO_PULL", "AUTO_COMMIT", "AUTO_PUSH", "REVIEWER",
+        "REVIEW_MIN_SCORE", "IDEMPOTENCY_ENABLED", "QUEUE_ENABLED",
+        "HUB_WEBHOOK_SECRET", "HUB_WEBHOOK_SECRET_PREVIOUS",
+        "COST_MONTHLY_LIMIT", "COST_LIMIT_ACTION", "COST_PRICE_PER_1K",
+        "DEEPSEEK_API_KEY", "DEEPSEEK_BASE_URL", "DEEPSEEK_MODEL",
+        "ARK_API_KEY", "ARK_BASE_URL", "ARK_MODEL",
+        "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL",
+    )
+    missing33 = [k for k in expected_keys if f"{k}=" not in example33]
+    assert not missing33, f".env.example 缺少配置项: {missing33}"
+    assert "REVIEW_MIN_SCORE" in (project_dir / "agenthub" / "reviewer.py").read_text(
+        encoding="utf-8"), "REVIEW_MIN_SCORE 应已在代码中接线"
+    print("  [33/34] 环境配置对齐    OK")
+
+    # 34) 第 6 项：requirements.txt 注释规范（无被注释掉的双 # 依赖行）
+    req34 = (project_dir / "requirements.txt").read_text(encoding="utf-8")
+    bad_lines = [ln for ln in req34.splitlines()
+                 if re.match(r"^#\s*[A-Za-z0-9_.-]+[<>=!~]", ln.strip())]
+    assert not bad_lines, f"requirements.txt 仍有注释掉的依赖行: {bad_lines}"
+    assert "python-dotenv" in req34 and "内置" in req34, \
+        "requirements.txt 应说明内置兜底与可选依赖安装方式"
+    print("  [34/34] 依赖注释规范    OK")
+
+    print("=== 自检通过 34/34 ===")
 
 
 def main() -> None:

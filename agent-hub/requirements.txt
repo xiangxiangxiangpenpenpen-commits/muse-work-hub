@@ -1,3 +1,6 @@
-# 本项目仅用 Python 标准库即可运行（urllib / json / pathlib）。
-# 以下可选依赖用于增强体验，不装也能跑：
-# python-dotenv>=1.0.0   # 可选：自动加载 .env 文件
+# 核心运行只需 Python 标准库（urllib / json / pathlib / sqlite3）。
+#
+# .env 加载：未安装第三方库时，main._parse_dotenv_file 会作为内置兜底解析器
+# 读取 .env 并打印提示，因此不装任何依赖也能正常配置密钥与端点。
+# 若偏好标准实现，可单独执行（不要取消注释本文件里的依赖行）：
+#   pip install "python-dotenv>=1.0.0"

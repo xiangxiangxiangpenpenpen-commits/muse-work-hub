@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 
 from .adapters import AdapterRegistry
@@ -31,8 +32,42 @@ RUBRIC = """请作为质检评审，对下面的【任务】与【产出】打�
 }
 """
 
-# 评审阈值：总分低于此值标记 REVIEW
-PASS_SCORE = 24  # 满分 40
+# 评审阈值默认值：总分低于此值标记 REVIEW（满分 40）
+PASS_SCORE = 24  # 满分 40；实际使用值可被环境变量 REVIEW_MIN_SCORE 覆盖
+
+
+def get_pass_score() -> int:
+    """读取 REVIEW_MIN_SCORE（任务 2026-12-16-workbuddy-v02-fixes-audit 第 1 项）。
+
+    旧版 PASS_SCORE 是死配置：.env.example 写了 REVIEW_MIN_SCORE 但代码从不读取，
+    改阈值不起作用。现在 review() 走本函数；非法值回落到默认 24 并夹在 0-40。
+    """
+    raw = os.environ.get("REVIEW_MIN_SCORE", "").strip()
+    if not raw:
+        return PASS_SCORE
+    try:
+        return max(0, min(40, int(float(raw))))
+    except (TypeError, ValueError):
+        return PASS_SCORE
+
+
+def normalize_scores(value) -> dict:
+    """把评审分数字段规整为 dict[str, int]（同上第 2 项）。
+
+    模型可能把 scores 返回成 list / str / None，旧版直接 .items() 会崩。
+    这里一律返回 dict：非 dict → 空 dict；非数字项丢弃（bool 不算分数）。
+    """
+    if not isinstance(value, dict):
+        return {}
+    out: dict[str, int] = {}
+    for key, v in value.items():
+        if isinstance(v, bool):
+            continue
+        try:
+            out[str(key)] = int(v)
+        except (TypeError, ValueError, OverflowError):
+            continue
+    return out
 
 # VERDICT 结论头（04 号设计：评审文件首行，人机皆可解析）
 VERDICT_RE = re.compile(r"\*\*VERDICT:\s*(PASS|REVIEW|FAIL)\*\*\s*·\s*总分\s*(\d+)\s*/\s*40")
@@ -70,9 +105,12 @@ def review(registry: AdapterRegistry, reviewer_name: str,
 
     parsed.setdefault("mode", resp.mode)
     parsed.setdefault("reviewer", adapter.name)
+    # 第 2 项修复：scores 非 dict 时不再让渲染/汇总崩溃
+    parsed["scores"] = normalize_scores(parsed.get("scores"))
     try:
         total = int(parsed.get("total", 0))
-        parsed["verdict"] = "PASS" if total >= PASS_SCORE else "REVIEW"
+        # 第 1 项修复：阈值走配置，不再写死 PASS_SCORE
+        parsed["verdict"] = "PASS" if total >= get_pass_score() else "REVIEW"
     except (TypeError, ValueError):
         parsed["verdict"] = "REVIEW"
     return parsed
@@ -109,7 +147,7 @@ def _default_review(reason: str) -> dict:
 
 def render_review_md(review_data: dict, task_name: str) -> str:
     """把评审字典渲染成 Markdown 文件正文。首行为 VERDICT 结论头（04 号方案 B）。"""
-    scores = review_data.get("scores", {})
+    scores = normalize_scores(review_data.get("scores"))  # 第 2 项：防御性再护一层
     verdict = review_data.get("verdict", "REVIEW")
     total = review_data.get("total", 0)
     lines = [

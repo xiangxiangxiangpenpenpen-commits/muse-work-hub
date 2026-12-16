@@ -221,7 +221,20 @@ class Hub:
     def scan_tasks(self) -> list[ParsedTask]:
         if not self.tasks_dir.exists():
             return []
-        return [parse_task(p) for p in sorted(self.tasks_dir.glob("*.md"))]
+        # v0.2 遗留修复第 3 项：坏任务文件（编码错误/读取失败/解析异常）只跳过自己，
+        # 不再因为一个文件让整轮 poll 退出；留审计 task_skipped 便于排查。
+        tasks: list[ParsedTask] = []
+        for path in sorted(self.tasks_dir.glob("*.md")):
+            try:
+                tasks.append(parse_task(path))
+            except Exception as exc:  # noqa: BLE001 - 单文件坏掉不能拖垮整轮
+                detail = f"任务文件解析失败（已跳过）：{exc}"
+                print(f"[hub] ERROR {path.name}：{detail}")
+                try:
+                    self.audit.log("task_skipped", task_id=path.stem, detail=detail)
+                except Exception:  # noqa: BLE001 - 审计失败也不能影响主流程
+                    pass
+        return tasks
 
     def run_once(self, max_concurrent: int = 3) -> list[dict]:
         """执行一次完整轮询。返回每个任务的处理结果摘要。
