@@ -1,6 +1,6 @@
 # 任务结果索引（评审闸门口径）
 
-生成于 2026-12-17 00:51:12 +0800；由 `python3 tools/status_board.py` 刷新。
+生成于 2026-12-17 01:25:58 +0800；由 `python3 tools/status_board.py` 刷新。
 
 完成需结果正文非空、VERDICT 存在、任务名匹配，并由 Muse / 第三方独立评审 PASS 且 ≥24；纯自评与 fallback 不计完成。
 
@@ -28,12 +28,19 @@
 | 2026-12-16-workbuddy-v02-enhance | 待独立评审 | self · PASS · 35/40 | — | `2026-12-16-workbuddy-v02-enhance.result.md` |
 | 2026-12-16-workbuddy-v02-fixes-audit | 待独立评审 | self · PASS · 36/40 | — | `2026-12-16-workbuddy-v02-fixes-audit.result.md` |
 | 2026-12-17-doubao-claim-lock | 已完成 | self · PASS · 36/40 | 第三方 · PASS · 37/40 | `2026-12-17-doubao-claim-lock.result.md` |
+| 2026-12-17-doubao-dispatch-client | 已派发 | — | — | （缺失） |
+| 2026-12-17-doubao-dispatch-e2e | 已派发 | — | — | （缺失） |
+| 2026-12-17-doubao-dispatch-server | 待独立评审 | self · PASS · 38/40 | — | `2026-12-17-doubao-dispatch-server.result.md` |
+| 2026-12-17-doubao-dispatch-windows-setup | 已派发 | — | — | （缺失） |
 | 2026-12-17-doubao-offline-e2e | 待独立评审 | self · PASS · 38/40 | — | `2026-12-17-doubao-offline-e2e.result.md` |
 | 2026-12-17-doubao-repo-doctor | 待独立评审 | self · PASS · 37/40 | — | `2026-12-17-doubao-repo-doctor.result.md` |
 | 2026-12-17-doubao-review-gate | 待独立评审 | self · PASS · 37/40 | — | `2026-12-17-doubao-review-gate.result.md` |
+| 2026-12-17-doubao-usenv-apply | 已派发 | — | — | （缺失） |
+| 2026-12-17-doubao-usenv-engine | 已派发 | — | — | （缺失） |
 | 2026-12-17-workbuddy-loop-checker | 待独立评审 | self · PASS · 37/40 | — | `2026-12-17-workbuddy-loop-checker.result.md` |
 | 2026-12-17-workbuddy-proposals-tracker | 待独立评审 | self · PASS · 38/40 | — | `2026-12-17-workbuddy-proposals-tracker.result.md` |
 | 2026-12-17-workbuddy-smoke-checks | 待独立评审 | self · PASS · 38/40 | — | `2026-12-17-workbuddy-smoke-checks.result.md` |
+| 2026-12-17-workbuddy-usenv-gui | 已派发 | — | — | （缺失） |
 
 ## 作废占位（不计任务完成）
 
