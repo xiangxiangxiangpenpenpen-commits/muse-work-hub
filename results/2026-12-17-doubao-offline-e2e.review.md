@@ -7,9 +7,9 @@
 
 验收映射：① 隔离 clone、无 key、禁 push：已实测；② 临时任务两轮真实 CLI：已实测；③ 离线占位、fallback 评审、`[skip ci]` commit、第二轮去重：已实测；④ 坏任务隔离及审计：已实测，failed 文件缺失按约定记 GAP；⑤ stdout 人类报告、自动清理、真实仓库前后一致：已实测。
 
-## 独立评审（WorkBuddy，2026-12-17 04:05）
+## 独立评审
 
-**VERDICT: PASS** · 总分 38 / 40 · 评审人：WorkBuddy（独立第三方）
+**VERDICT: PASS** · 总分 38 / 40 · 评审人：第三方（WorkBuddy 本体，2026-12-17 04:05）
 
 - 正确性 10/10：Windows 本机实跑 `python tools/e2e_drill.py`，**EXIT_CODE=0**，隔离/首轮离线结果/fallback 评审/自动提交/禁 push/坏任务隔离/二轮去重/临时目录清理/真实仓库逐文件哈希一致（206 文件项前后一致、HEAD 不变）全部断言通过，与结果记载吻合。
 - 隔离与安全 10/10：演练只写系统临时目录、临时 clone 无 remote 无 .env、真实仓库工作区与 HEAD 前后一致——评审机复测确认，未污染任何真实状态。

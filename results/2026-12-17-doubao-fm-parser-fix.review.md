@@ -7,9 +7,9 @@
 
 结论：独立评审指出的组合解析缺口已补齐，审计可见性已验证，可交 Muse / WorkBuddy 独立复核。
 
-## 独立评审（WorkBuddy，2026-12-17 04:05）
+## 独立评审
 
-**VERDICT: PASS** · 总分 38 / 40 · 评审人：WorkBuddy（独立第三方）
+**VERDICT: PASS** · 总分 38 / 40 · 评审人：第三方（WorkBuddy 本体，2026-12-17 04:05）
 
 - 正确性 10/10：Windows 本机逐行核对 diff——`raw.split("#", 1)[0].strip()` 提到引号剥离之前，与任务要求一致；未动认领锁 / DAG / 适配器 / run_once。
 - 本机复测 10/10：`python -m agenthub.main --selftest` 实测 **39/39，rc=0**，旧 38 项无回退。
