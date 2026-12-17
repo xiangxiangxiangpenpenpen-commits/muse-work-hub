@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "task": "2026-12-17-doubao-flow-mapping-fidelity",
+  "worker": "doubao",
+  "created_at": "2026-12-17T10:23:47Z",
+  "expires_at": "2026-12-17T12:23:47Z",
+  "ttl_seconds": 7200
+}
