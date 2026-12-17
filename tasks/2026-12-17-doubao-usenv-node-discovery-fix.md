@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: ""
-updated_at: 2026-12-17T14:50:00+08:00
+updated_at: 2026-12-17T15:31:28+08:00
 ---
 # 任务：v0.1 节点发现修错——Clash Verge Rev 真实路径找不到节点（约 40 分钟）
 

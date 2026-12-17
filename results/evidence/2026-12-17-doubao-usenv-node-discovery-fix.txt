@@ -1,0 +1,45 @@
+PYTHON: 3.12.11
+
+COMMAND: /opt/python3.12/bin/python3 results/evidence/2026-12-17-doubao-usenv-node-discovery-fix.py (cwd=.)
+FOUND clash-verge io.github.clash-verge-rev.clash-verge-rev/profiles/test.yaml
+FOUND clash-verge io.github.clash-verge-rev.clash-verge-rev/clash-verge.yaml
+FOUND clash-meta clash.meta/profiles/meta.yaml
+FILTER US=1 NON_US=0 REGION=US-CA; ROOT_WITHOUT_PROXIES=0
+PASS [1/4] test_1_real_roaming_layout_discovery_and_filter
+PATTERNS old_verge=3/3 new_verge=2/2 clash_meta_space=0
+PASS [2/4] test_2_old_patterns_retained_and_meta_spelling_fixed
+SAMPLE_US_NODES=3 ALL_US=True
+PASS [3/4] test_3_sample_config_regression
+GUI_ZERO_NODE_MESSAGE=True APPLY_STARTED=False
+PASS [4/4] test_4_zero_node_apply_logs_clear_message
+SUMMARY total=4 passed=4 failed=0
+ALL PASS
+EXIT_CODE: 0
+
+COMMAND: /opt/python3.12/bin/python3 -m us_env.nodes (cwd=us-env)
+== nodes 自测 ==
+PyYAML: 可用
+[1] discover_configs() -> 0 个配置源（本机实测；找不到属正常）
+[2] load_nodes(假配置) -> 3 个美国节点，全部 region=US-*、有 timezone
+[3] 内置子集解析器 -> 2 条 proxy，字段解析正确
+[4] 凭据只在内存：自测输出不含 password/secret
+nodes 自测通过：4/4
+EXIT_CODE: 0
+
+COMMAND: /opt/python3.12/bin/python3 tools/verify_v01.py (cwd=us-env)
+============================================================
+一键美国环境 v0.1 验收自检（对齐 REQUIREMENTS_V01.md §9）
+============================================================
+
+[PASS] 密钥扫描  —  未发现 ss/vmess/trojan/vless/订阅链接签名
+[PASS] 接口契约  —  3/3 模块齐全，§3.1 函数全部可调用
+[PASS] 假配置  —  sample-config/ 存在，含 1 个文件
+[PASS] main --status  —  运行成功且输出含 IP/时区/归属地字段
+[PASS] apply 自测  —  双入口均强制 dry-run，5/5 通过
+[PASS] gui 自检  —  DEMO 流程 6/6 通过
+[PASS] tkinter 可用  —  模块可导入，可在本机做界面冒烟
+[PASS] 交付文档  —  设计/需求/一页纸上手/用户说明齐全
+------------------------------------------------------------
+汇总：PASS 8 / SKIP 0 / FAIL 0（共 8 项）
+无 FAIL。SKIP 项为引擎未落地/环境限制，落地后重跑即可全绿。
+EXIT_CODE: 0

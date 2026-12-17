@@ -497,6 +497,9 @@ class App(_TkBase):
     def on_apply(self) -> None:
         if self._busy or not self._confirm_admin("一键美国"):
             return
+        if not self.tree.get_children():
+            self._log(f"[{_stamp()}] 没有可用节点：未发现美国节点，请确认 Clash Verge 已安装且订阅里有美国节点")
+            return
         self._busy_ui(True)
         self._log(f"[{_stamp()}] 用户点击：一键美国（已确认）")
 

@@ -48,12 +48,14 @@ class ConfigSource:
 # 只列"配置/订阅缓存"路径，不碰系统敏感目录；找不到就是找不到。
 _SEARCH_PATTERNS: list[tuple[str, list[str]]] = [
     ("clash-verge", [
+        r"%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\profiles\*.yaml",
+        r"%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\clash-verge.yaml",
         r"%APPDATA%\io.github.clash-verge-rev.clash-verge\verge.yaml",
         r"%APPDATA%\Clash Verge\verge.yaml",
         r"%LOCALAPPDATA%\io.github.clash-verge-rev.clash-verge\profiles\*.yaml",
     ]),
     ("clash-meta", [
-        r"%APPDATA%\ clash.meta\profiles\*.yaml",
+        r"%APPDATA%\clash.meta\profiles\*.yaml",
         r"%USERPROFILE%\.config\clash\profiles\*.yaml",
     ]),
     ("clash", [
@@ -68,7 +70,9 @@ _SEARCH_PATTERNS: list[tuple[str, list[str]]] = [
 
 
 def _expand(p: str) -> str:
-    return os.path.expandvars(p).replace("%APPDATA%", os.environ.get("APPDATA", ""))
+    expanded = os.path.expandvars(p).replace("%APPDATA%", os.environ.get("APPDATA", ""))
+    # Windows 原生行为不变；POSIX 上统一分隔符以便用真实目录夹具复验。
+    return expanded.replace("\\", os.sep) if os.sep != "\\" else expanded
 
 
 def discover_configs() -> list[ConfigSource]:
