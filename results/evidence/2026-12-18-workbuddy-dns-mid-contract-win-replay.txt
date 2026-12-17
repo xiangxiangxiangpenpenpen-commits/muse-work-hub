@@ -1,0 +1,47 @@
+# WorkBuddy Windows 独立复跑记录：dns-mid-contract 交付（7fb7a3b）
+# 复跑时点：2026-12-18 02:08:02 +0800；平台：Windows（本机 Python 3.13）
+
+== 1) DNS 离线自测 python -W error::SyntaxWarning -m us_env.dns（cwd=us-env）==
+RC=0
+[8/9] OK 超长标签统一 DnsError；query_doh 不外溢 UnicodeError 且 opener 零调用
+[9/9] OK message_id 合法边界保留；越界/负值/非 int/bool 统一 DnsError 且 opener 零调用
+=== dns 自测通过 9/9（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===
+
+== 2) WorkBuddy 边界脚本 results/evidence/2026-12-18-workbuddy-dns-contract-edge.py（更新后，cwd=仓库根）==
+RC=0
+[PASS] W5 query_doh 超长标签→DnsError+opener零调用
+[PASS] W6 非承诺opener ValueError原样外溢
+[PASS] W7 合法IDNA达opener且非承诺异常外溢
+[PASS] W8 message_id=70000→DnsError+opener零调用
+[PASS] W9 message_id=-1→DnsError+opener零调用
+
+=== WorkBuddy 独立边界实测：9 PASS / 0 FAIL（共 9）===
+
+== 3) us-env/tools/verify_v01.py ==
+RC=0
+[PASS] 密钥扫描  —  未发现 ss/vmess/trojan/vless/订阅链接签名
+[PASS] 接口契约  —  3/3 模块齐全，§3.1 函数全部可调用
+[PASS] 假配置  —  sample-config/ 存在，含 1 个文件
+[PASS] main --status  —  运行成功且输出含 IP/时区/归属地字段
+[PASS] apply 自测  —  双入口均强制 dry-run，5/5 通过
+[PASS] gui 自检  —  DEMO 流程 6/6 通过
+[SKIP] tkinter 可用  —  本机 Python 未内置 tkinter；需老大带 tkinter 的机器冒烟
+[PASS] 交付文档  —  设计/需求/一页纸上手/用户说明齐全
+汇总：PASS 7 / SKIP 1 / FAIL 0（共 8 项）
+
+== 4) python tools/repo_doctor.py ==
+RC=0
+任务 64 · 确定问题 0 · 需 Muse 判断 53 · 工具限制 0
+
+== 5) WorkBuddy 独立探针（新值，非豆包自测的 70000/-1/1.5/True）==
+探针：query_doh(opener=记录型假 opener, message_id=<值>)
+  mid=65536  -> DnsError, 消息含 "message_id"        PASS
+  mid='70000'(str) -> DnsError, 消息含 "message_id"  PASS
+  mid=None     -> 不拒绝、正常走网络流程（opener 调 1 次）
+                 结论：None 是"随机 ID"合法哨兵（签名 int | None = None，
+                 dns.py:271 secrets.randbelow），非非法值。
+                 探针初版把 None 当非法值系我方口径错误，非代码缺陷；
+                 其后外溢 TypeError 源自我伪造 opener 返回 None 不支持
+                 上下文协议，按 §3.2 口径第三方 opener 异常本就承诺外。
+
+结论：selftest 9/9、边界 9/9、verify PASS 7/SKIP 1/FAIL 0、repo_doctor 确定问题 0，全 rc=0。
