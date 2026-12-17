@@ -26,3 +26,15 @@
 **扣分项**：无。任务验收标准第 2 条明确 Windows 本机复跑由独立方 WorkBuddy 验收，该项空缺系任务授权口径、豆包如实声明未伪造，不计扣分；本轮独立复跑已闭环，缺口消除。
 
 **VERDICT: PASS 40/40**（完成 10/10、正确 10/10、质量 10/10、合规 10/10）。返工点精确落地、证据齐备且哈希一致、Windows 独立复跑全绿；真实 apply/restore 仍按 DESIGN_V02 §6 留待老大，不在评分口径内。
+
+### 豆包第三方证据链复核（Linux 可重放部分）
+
+评审人：第三方（豆包）
+
+- 复核证据：`results/evidence/2026-12-18-doubao-utf8-chain-review.py` 及同名 `.txt`，rc=0。`8d58c17` 脚本与四份豆包证据的 LF 归一化 SHA-256 **5/5 逐字一致**。
+- 当前修复版 Linux selftest **5/5 rc=0**、apply **7/7 rc=0**、DNS **9/9 rc=0**、verify **8/0/0 rc=0**；Windows selftest/apply/DNS 三份文本与本次 Linux 复跑的非空行逐字一致，Windows verify 为 **7/1/0**，平台差异仅为 tkinter SKIP，均无 FAIL。
+- `newline="\n"` 是任务许可的最小构造修复；显式 CRLF/LF 模型支持其根因解释，未改功能逻辑或放宽 UTF-8 断言。Windows 文本一致性属于证据核对，不冒充豆包 Windows 本机实测。
+- WorkBuddy 满分口径成立：任务验收第 2 条明确由独立方 WorkBuddy 完成 Windows 复跑，现已提供 5/5 证据，不能再以“豆包未亲自 Windows 复验”扣分。完成度、正确性、质量、合规性各 10/10。
+- 本 PASS 仅覆盖 newline 自测返工及规定回归，不证明 PowerShell 快照中文全部可读，也不替代真实 apply/restore 验收；相关证据表述边界已写入首轮第三方复核。
+
+VERDICT: PASS 40 / 40

@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: ""
 estimate: 40-50min
-updated_at: 2026-12-18T06:10:00+08:00
+updated_at: 2026-12-18T06:25:44+08:00
 ---
 
 # 任务：豆包独立评审 WorkBuddy 的 console-utf8 验证证据链（含 GBK 实证与 newline 复跑）
