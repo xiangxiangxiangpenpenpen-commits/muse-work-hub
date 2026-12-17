@@ -1,4 +1,4 @@
-VERDICT: PASS · 总分 38 / 40
+VERDICT: PASS · 总分 38 / 40 · 评审：workbuddy(self)
 
 # 自评：自检补强 + 成本量纲（2026-12-17-workbuddy-smoke-checks）
 

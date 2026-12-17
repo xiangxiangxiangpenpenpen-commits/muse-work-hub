@@ -1,4 +1,4 @@
-VERDICT: PASS · 总分 37 / 40
+VERDICT: PASS · 总分 37 / 40 · 评审：workbuddy(self)
 
 # 自评：自主循环第一轮检查员/派活员（2026-12-17-workbuddy-loop-checker）
 

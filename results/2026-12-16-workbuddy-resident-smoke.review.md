@@ -1,4 +1,4 @@
-VERDICT: PASS · 总分 38 / 40
+VERDICT: PASS · 总分 38 / 40 · 评审：workbuddy(self)
 
 # 自评：云电脑上实测常驻运行器
 
