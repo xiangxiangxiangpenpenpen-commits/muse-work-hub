@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: workbuddy
 claimed_by: ""
-updated_at: 2026-12-17T18:25:00+08:00
+updated_at: 2026-12-17T20:25:00+08:00
 ---
 # 任务：独立复核仓库体检 7 项整改 + 38 项处置意见（轻活，约 40 分钟）
 
