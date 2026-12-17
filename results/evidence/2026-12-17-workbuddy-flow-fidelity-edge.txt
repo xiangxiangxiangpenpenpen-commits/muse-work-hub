@@ -1,0 +1,15 @@
+PASS P1 单引号双写收尾还原 
+PASS P2 悬空反斜杠未闭合返回 None 
+PASS P2b 转义引号后仍未闭合返回 None 
+PASS P3 其它转义原样保留 
+PASS P4 未引号行内注释剥离 
+PASS P5 注释后字段按行尾口径吞掉 
+PASS P6 引号内 # 保留 
+PASS P7 闭引号后注释不报错 
+PASS P8 转义引号后多字段完整 
+PASS P9 双反斜杠还原 
+PASS P10 单引号内反斜杠字面保留 
+PASS P11 制表符后 # 起注释 
+PASS P12 注释态不跨行泄漏 
+PASS P13 无 PyYAML 集成：注释行 port 可转 int 
+SUMMARY 14/14 FAILS: []
