@@ -1440,17 +1440,10 @@ def cmd_selftest() -> None:
                                     monthly_limit=10, action="block", audit=audit46)
             _cost_mod._tracker = tracker46
             adapter46 = _RaceAdapter()
-            # 旧 check/record 实现会在这里让 20 线程全部完成判定后继续，
-            # 确定性复现超限；新 block 路径走 reserve_api，不经过此屏障。
-            original_check46 = tracker46.check_limit
-            checked46 = _threading.Barrier(20)
-
-            def synchronized_check46(month=None):
-                result = original_check46(month)
-                checked46.wait(timeout=10)
-                return result
-
-            tracker46.check_limit = synchronized_check46
+            # block 的真实并发点是 reserve_api / commit_api；同锁预占与提交
+            # 保证本用例的并发正确性，无需向已不再经过的 check_limit 注入屏障。
+            # 旧实现竞态的确定性复现证据见
+            # results/evidence/2026-12-17-cost-block-race-repro.py。
             start46 = _threading.Barrier(20)
 
             def invoke46(_):

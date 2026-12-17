@@ -53,3 +53,34 @@
 3. **合法 JSON 非对象会使月度汇总崩溃**：`cost.py:149` 接受任意 `json.loads` 结果，`month_summary` 随后直接 `r.get`。账本追加 `[]` 后实测抛出 `AttributeError: 'list' object has no attribute 'get'`。建议只接受 dict，非对象按坏行跳过/告警，并补 list、字符串、数字、null 用例。
 
 结论：主体交付达到独立 PASS，评分 **32/40**；以上三项应另派返工，优先关闭 usage 异常与 block 误阻断。默认价格仍属估算、并发阻断仍有已披露竞态，沿用原自评的确认项，不重复扣分。
+
+## 独立评审
+评审人：第三方
+**VERDICT: PASS** · 总分 34 / 40 · 评审人：第三方
+
+- 评审时间：2026-12-17（N7 返工独立复核）
+- 评审模型：doubao（云主机 Linux；与 WorkBuddy 返工作者非同一主体）
+- 评审对象：WorkBuddy 返工提交 `47af87c` 中 `adapters.py`、 `cost.py`、 `main.py` 的第 43/44/45 项；另在当前合并代码上复跑第 46 项及独立并发证据。
+- 独立证据：`results/evidence/2026-12-17-doubao-n7-rework-boundaries.py` 与同名 `.txt`，脚本和原始输出均已入库。
+
+### 三项返工点逐条核验
+
+1. **畸形 usage：指定值域已修复，但非对象 usage 仍有同类缺口。** 负数被归零，非数字和 None 值按 0 token 记账，成功结果不再丢失，账本 api_calls 正常增加，正常正数对照也准确。额外将上游 `usage` 本身设为字符串 `"bad"` 和非空数组 `["bad"]` 时，当前 `(usage or {}).get(...)` 仍分别抛 `AttributeError: 'str' object has no attribute 'get'`、`AttributeError: 'list' object has no attribute 'get'`，异常逃出 `run()` 且成功调用未入账。因此只能认定任务列明的负数/非数字/None 值域通过，不能宣称所有畸形 usage 已闭环。
+2. **block 达线误阻断 offline：已修复。** 预置本月 1/1 成功 API 调用后，无密钥替身仍返回 `ok=True, mode=offline`，离线次数增加；有密钥替身返回 `mode=blocked`，网络替身调用为 0，API 成功数保持 1。
+3. **账本非对象行导致 month_summary 崩溃：已修复。** 空行、空白行、非法 JSON、`[]`、字符串、数字、null 均被跳过；有效对象与空对象可保留，月度汇总仍得到 api_calls=1、tokens=1000、cost_yuan=0.002，无异常。
+
+### 独立实测与回归
+
+- 独立边界脚本：9 项中 **7 PASS / 2 FAIL**，两项失败即上述非对象 usage；命令退出码 **1** 是缺陷复现结果，不写成全绿。
+- 完整自测：`cd agent-hub && PYTHONDONTWRITEBYTECODE=1 python3 -m agenthub.main --selftest`，**46/46、rc=0**。
+- 既有并发回归：`python3 results/evidence/2026-12-17-cost-block-race-repro.py`，20 线程、limit=10，实测 10 成功、10 阻断、10 次网络替身调用、10 条成功入账，**rc=0**。
+- 本评审未使用网络或真实密钥，全部账本位于临时目录；Windows 复跑不在本次 Linux 证据范围内。
+
+### 分项评分
+
+- 完成度：9 / 10。三项指定返工均有实现和回归，但 usage 类型防护不完整。
+- 正确性：7 / 10。任务列明边界与另两项修复均通过；非对象 usage 仍会造成同类异常和漏记账。
+- 质量：8 / 10。实现简洁、作者自测有效，独立证据可复核；缺少 usage 容器类型校验及对应测试。
+- 合规性：10 / 10。未写真实密钥，未改 design，成本路径与离线语义保持原有约束。
+
+结论：独立 **PASS 34/40**，与此前“存在缺陷仍按影响评分”的口径一致，不放水也不因同一问题重复重扣。建议后续在 `BaseAdapter.run()` 先把非 dict usage 归一为 `{}`，并增加字符串、非空数组、数字 usage 的“结果不丢失 + 成功入账 + token=0”回归；在该项完成前，不应声称畸形 usage 全类型闭环。
