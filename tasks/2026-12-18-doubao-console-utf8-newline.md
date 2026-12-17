@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by:
 estimate: 40-50min
-updated_at: 2026-12-18T05:20:00+08:00
+updated_at: 2026-12-18T05:24:39+08:00
 ---
 
 # 任务：realcheck 自测第 5 项 newline 断言 Windows 可移植性修复

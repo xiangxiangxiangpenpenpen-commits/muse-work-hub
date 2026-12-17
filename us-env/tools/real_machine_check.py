@@ -342,7 +342,9 @@ def selftest() -> int:
             print("[4/5] OK 七类填写区、UNKNOWN 初始值、LF 哈希口径及只读边界齐全")
 
             output_buffer = io.BytesIO()
-            console = io.TextIOWrapper(output_buffer, encoding="gbk", errors="strict")
+            # Windows 默认 newline=None 会把写入的 \n 翻译为 \r\n；固定模拟 console 为 LF，
+            # 让本断言只验证 UTF-8 重配，避免把平台换行差异误判为编码失败。
+            console = io.TextIOWrapper(output_buffer, encoding="gbk", errors="strict", newline="\n")
             _configure_windows_console(windows=True, streams=(console,))
             assert console.encoding.lower().replace("-", "") == "utf8"
             assert console.errors == "replace"
