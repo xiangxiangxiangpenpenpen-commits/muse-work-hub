@@ -2,7 +2,7 @@
 status: open
 assignee: doubao
 claimed_by: ""
-updated_at: 2026-12-18T04:25:00+08:00
+updated_at: 2026-12-18T04:26:01+08:00
 estimate: 40-50min
 ---
 # 任务：realcheck Windows 控制台输出编码健壮性修复
