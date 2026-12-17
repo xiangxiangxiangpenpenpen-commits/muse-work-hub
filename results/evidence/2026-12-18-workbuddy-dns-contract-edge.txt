@@ -1,0 +1,16 @@
+[PASS] W1 超长标签→DnsError(语义+__cause__)
+[PASS] W2 空名→DnsError 不外溢
+[PASS] W3 连续点→DnsError 不外溢
+[PASS] W4 正常名编码保真
+[PASS] W5 query_doh 超长标签→DnsError+opener零调用
+[FAIL] W6 传输失败仍返回失败 DohResult: 意外异常 ValueError: 模拟传输层崩溃（非 OSError 家族）
+[FAIL] W7 合法 IDNA 名不被误拒(达网络层): 意外异常 ValueError: down
+[FAIL] W8 message_id=70000 契约归属: message_id=70000 外溢 error（非 DnsError，违申报契约'构造错误抛 DnsError'）
+[FAIL] W9 message_id=-1 契约归属: message_id=-1 外溢 error
+
+=== WorkBuddy 独立边界实测：5 PASS / 4 FAIL（共 9）===
+FAILED_CASES:
+  - W6 传输失败仍返回失败 DohResult: 意外异常 ValueError: 模拟传输层崩溃（非 OSError 家族）
+  - W7 合法 IDNA 名不被误拒(达网络层): 意外异常 ValueError: down
+  - W8 message_id=70000 契约归属: message_id=70000 外溢 error（非 DnsError，违申报契约'构造错误抛 DnsError'）
+  - W9 message_id=-1 契约归属: message_id=-1 外溢 error
