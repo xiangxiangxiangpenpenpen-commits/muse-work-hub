@@ -6,7 +6,7 @@
 
 完成判定（2026-12-17-doubao-review-gate）：
 - 结果正文非空、VERDICT 行存在、任务名匹配；
-- fallback / none 与纯自评不算完成，低于 24 分强制 REVIEW；
+- fallback / none 与纯自评不算完成，低于 24 或高于 40 分强制 REVIEW；
 - 只有 Muse / 第三方的独立评审达到 PASS 且 >=24 才计“已完成”；
 - 显式标记 placeholder_invalid: true 的占位结果永远不算完成。
 
@@ -36,7 +36,7 @@ ASSIGNEE_ZH = {
     "unassigned": "未指派",
 }
 VERDICT_RE = re.compile(r"VERDICT[:：]\s*\**\s*(PASS|FAIL|REJECT|REVIEW)", re.I)
-SCORE_RE = re.compile(r"(\d+)\s*/\s*40")
+SCORE_RE = re.compile(r"(-?\d+)\s*/\s*40")
 EXPLICIT_RESULT_RE = re.compile(r"results/[^\s`]+?\.result\.md")
 
 
@@ -187,6 +187,41 @@ def reviewer_kind(block: str) -> str:
     return ""
 
 
+def reviewer_declarations(text: str) -> list[str]:
+    """按出现顺序列出显式评审署名，供无分节混排检测使用。"""
+    found: list[tuple[int, str]] = []
+    for m in re.finditer(r"评审人[：:]\s*(self|Muse|第三方)", text, re.I):
+        value = m.group(1)
+        kind = "self" if value.lower() == "self" else ("Muse" if value.lower() == "muse" else "第三方")
+        found.append((m.start(), kind))
+    for m in re.finditer(r"评审[：:]\s*([^\s·]+)", text, re.I):
+        value = m.group(1)
+        if re.search(r"self|自评", value, re.I):
+            kind = "self"
+        elif value.lower().startswith("muse"):
+            kind = "Muse"
+        elif value.lower().startswith("none"):
+            kind = "none"
+        else:
+            kind = "第三方"
+        found.append((m.start(), kind))
+    return [kind for _, kind in sorted(found)]
+
+
+def verdict_contexts(text: str) -> list[str]:
+    """返回各 VERDICT 的邻近文本，不跨相邻 VERDICT 借用署名。"""
+    lines = text.splitlines()
+    verdict_lines = [i for i, line in enumerate(lines) if VERDICT_RE.search(line)]
+    contexts = []
+    for position, line_no in enumerate(verdict_lines):
+        previous = verdict_lines[position - 1] if position else -1
+        following = verdict_lines[position + 1] if position + 1 < len(verdict_lines) else len(lines)
+        start = max(0, previous + 1, line_no - 3)
+        end = min(len(lines), following, line_no + 4)
+        contexts.append("\n".join(lines[start:end]))
+    return contexts
+
+
 def parse_verdict(block: str, prefer_last: bool = False) -> dict:
     matches = []
     lines = block.splitlines()
@@ -198,7 +233,9 @@ def parse_verdict(block: str, prefer_last: bool = False) -> dict:
         score = SCORE_RE.search(line) or SCORE_RE.search(nearby)
         value = int(score.group(1)) if score else None
         verdict = m.group(1).upper()
-        if value is not None and value < PASS_SCORE and verdict == "PASS":
+        if value is not None and not 0 <= value <= 40:
+            verdict = "REVIEW"  # 分数超出 0–40，即使文本写 PASS 也不能放行。
+        elif value is not None and value < PASS_SCORE and verdict == "PASS":
             verdict = "REVIEW"  # 低于 24 分，即使文本写 PASS 也不能放行。
         matches.append({
             "verdict": verdict, "score": value,
@@ -214,6 +251,7 @@ def parse_review(path: Path | None) -> dict:
     empty = {"verdict": "", "score": None, "score_text": "—", "reviewer": "", "file": rel(path) if path else ""}
     result = {
         "self": dict(empty), "independent": dict(empty), "fallback": False,
+        "mixed_unsectioned": False,
         "file": rel(path) if path else "", "task_refs": re.findall(r"tasks/([^\s`]+?)\.md", text),
         "text": text,
     }
@@ -224,11 +262,10 @@ def parse_review(path: Path | None) -> dict:
         return result
     result["fallback"] = bool(re.search(
         r"none\s*\(?fallback|模式[：:]\s*fallback|评审模型[：:]\s*none", text[:1600], re.I))
-    # 兼容 "## 独立评审" 与 "## 独立评审（Muse）" 等带括号后缀的标题（2026-12-17：5 份 Muse 评审用后缀标题，
-    # 精确匹配导致分节失败、自评列显示为 "—"；独立评审虽经 fallback 兜住，自评信息仍丢失）。
-    sections = re.split(r"(?im)^##\s*独立评审(?:[（(][^）)]*[）)])?\s*$", text, maxsplit=1)
-    if len(sections) == 2:
-        self_block, independent_block = sections
+    # 兼容精确标题及中/英文括号后缀；每个独立标题都分段，最新一段的分数与署名必须同源。
+    sections = re.split(r"(?im)^##\s*独立评审(?:[（(][^）)]*[）)])?\s*$", text)
+    if len(sections) > 1:
+        self_block, independent_block = sections[0], sections[-1]
         self_review = parse_verdict(self_block)
         self_review.update(reviewer=reviewer_kind(self_block) or "self", file=result["file"])
         independent = parse_verdict(independent_block, prefer_last=True)
@@ -236,7 +273,15 @@ def parse_review(path: Path | None) -> dict:
         result["self"], result["independent"] = self_review, independent
         return result
     review = parse_verdict(text)
-    kind = reviewer_kind(text)
+    contexts = verdict_contexts(text)
+    kind = reviewer_kind(contexts[0]) if contexts else reviewer_kind(text)
+    declarations = reviewer_declarations(text)
+    if not kind and declarations and len(set(declarations)) == 1:
+        kind = declarations[0]
+    if not kind and len(contexts) <= 1:
+        kind = reviewer_kind(text)
+    mixed = "self" in declarations and any(value in ("Muse", "第三方") for value in declarations)
+    result["mixed_unsectioned"] = mixed
     review.update(reviewer=kind, file=result["file"])
     if kind in ("Muse", "第三方"):
         result["independent"] = review
@@ -290,6 +335,9 @@ def evaluate_task(task: dict, result: Path | None, review_path: Path | None) -> 
     if task["fallback"]:
         task.update(status="待独立评审", status_key="pending_review", reason="fallback / none 不计完成")
         return task
+    if review["mixed_unsectioned"] and independent["verdict"]:
+        task.update(status="待独立评审", status_key="pending_review", reason="无分节混合评审须先整理，不得直接判完成")
+        return task
     if independent["verdict"]:
         if independent["reviewer"] not in ("Muse", "第三方"):
             task.update(status="待独立评审", status_key="pending_review", reason="独立评审须署名 Muse / 第三方")
@@ -298,11 +346,11 @@ def evaluate_task(task: dict, result: Path | None, review_path: Path | None) -> 
         elif independent["verdict"] == "PASS" and independent["score"] >= PASS_SCORE:
             task.update(status="已完成", status_key="done", reason="")
         else:
-            task.update(status="REVIEW 回炉", status_key="review", reason="独立评审未通过或低于 24 分")
+            task.update(status="REVIEW 回炉", status_key="review", reason="独立评审未通过或分数不在 24–40")
         return task
     if self_review["verdict"] in ("FAIL", "REJECT", "REVIEW") or (
             self_review["score"] is not None and self_review["score"] < PASS_SCORE):
-        task.update(status="REVIEW 回炉", status_key="review", reason="自评未通过或低于 24 分")
+        task.update(status="REVIEW 回炉", status_key="review", reason="自评未通过或分数不在 24–40")
     else:
         task.update(status="待独立评审", status_key="pending_review", reason="纯自评不计完成")
     return task
@@ -356,7 +404,7 @@ def render_index(tasks: list[dict], generated_at: datetime) -> str:
     lines = [
         "# 任务结果索引（评审闸门口径）", "",
         f"生成于 {generated_at.strftime('%Y-%m-%d %H:%M:%S %z')}；由 `python3 tools/status_board.py` 刷新。", "",
-        "完成需结果正文非空、VERDICT 存在、任务名匹配，并由 Muse / 第三方独立评审 PASS 且 ≥24；纯自评与 fallback 不计完成。", "",
+        "完成需结果正文非空、VERDICT 存在、任务名匹配，并由 Muse / 第三方独立评审 PASS 且总分为 24–40；纯自评与 fallback 不计完成。", "",
         "| 任务 | 完成判定 | 自评 | 独立评审 | 结果文件 |", "|---|---|---|---|---|",
     ]
     for task in sorted(tasks + orphan_rows(tasks), key=lambda item: item["stem"]):
@@ -516,7 +564,7 @@ def render(tasks: list[dict], commits: list[dict], checks: int | None,
 <section><h2>任务状态</h2><table><thead><tr><th>任务</th><th>指派</th><th>状态</th><th>自评</th><th>独立评审</th><th>文件</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table></section><section><h2>待办队列</h2><ul class="queue">{queue_html}</ul></section>
 <section><h2>最近提交</h2><ul class="list">{commit_html}</ul></section>
-<footer>完成需正文非空 + VERDICT + 任务名匹配 + Muse / 第三方独立评审 PASS 且 ≥24；纯自评与 fallback 不计完成，低于 24 强制 REVIEW。重新生成：<code>python3 tools/status_board.py</code>（同时刷新 INDEX）。</footer>
+<footer>完成需正文非空 + VERDICT + 任务名匹配 + Muse / 第三方独立评审 PASS 且总分为 24–40；纯自评与 fallback 不计完成，低于 24 或高于 40 强制 REVIEW。重新生成：<code>python3 tools/status_board.py</code>（同时刷新 INDEX）。</footer>
 </div><script>
 (function(){{const timeEl=document.getElementById('generated-at'),ageEl=document.getElementById('snapshot-age'),warning=document.getElementById('stale-warning');
 function refreshAge(){{const generated=new Date(timeEl.dateTime).getTime();if(!Number.isFinite(generated))return;

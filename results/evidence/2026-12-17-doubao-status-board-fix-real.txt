@@ -1,0 +1,15 @@
+COMMAND: /opt/python3.12/bin/python3 tools/status_board.py
+[status] 任务 50（独立评审完成 24，待独立评审 23）→ status.html、results/INDEX.md
+EXIT_CODE: 0
+
+REAL_ROWS:
+2026-12-17-doubao-usenv-apply | 已完成 | self=self PASS 36/40 | independent=Muse PASS 37/40
+2026-12-17-doubao-usenv-v01-hardening | 已完成 | self=self PASS 38/40 | independent=Muse PASS 39/40
+2026-12-17-doubao-status-board-review | 已完成 | self=self PASS 39/40 | independent=第三方 PASS 39/40
+2026-12-17-doubao-status-board-fix | 待独立评审 | self=self PASS 39/40 | independent=  —
+
+INDEX_ROWS:
+| 2026-12-17-doubao-status-board-fix | 待独立评审 | self · PASS · 39/40 | — | `2026-12-17-doubao-status-board-fix.result.md` |
+| 2026-12-17-doubao-status-board-review | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-17-doubao-status-board-review.result.md` |
+| 2026-12-17-doubao-usenv-apply | 已完成 | self · PASS · 36/40 | Muse · PASS · 37/40 | `2026-12-17-doubao-usenv-apply.result.md` |
+| 2026-12-17-doubao-usenv-v01-hardening | 已完成 | self · PASS · 38/40 | Muse · PASS · 39/40 | `2026-12-17-doubao-usenv-v01-hardening.result.md` |

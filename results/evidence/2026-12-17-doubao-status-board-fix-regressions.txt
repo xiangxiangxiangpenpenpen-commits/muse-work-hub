@@ -1,0 +1,8 @@
+COMMAND: /opt/python3.12/bin/python3 results/evidence/2026-12-17-doubao-status-board-fix-regressions.py
+PYTHON: 3.12.11
+PASS [1/3] test_1_all_sections_use_latest_fields
+PASS [2/3] test_2_score_bounds_are_enforced
+PASS [3/3] test_3_unsectioned_mixed_never_completes
+SUMMARY total=3 passed=3 failed=0
+ALL PASS
+EXIT_CODE: 0

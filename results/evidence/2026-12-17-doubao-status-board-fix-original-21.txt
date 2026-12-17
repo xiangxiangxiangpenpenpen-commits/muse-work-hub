@@ -1,0 +1,26 @@
+COMMAND: /opt/python3.12/bin/python3 results/evidence/2026-12-17-doubao-status-board-boundaries.py
+PYTHON: 3.12.11
+PASS test_exact_heading
+PASS test_suffix_cn_heading
+PASS test_suffix_ascii_heading
+PASS test_fallback_independent_only
+PASS test_empty_review
+PASS test_placeholder_review
+PASS test_prefer_last_verdict_same_reviewer
+PASS test_low_score_pass_coerced
+PASS test_eval_self_pending
+PASS test_eval_independent_done
+PASS test_eval_low_score_review
+PASS test_eval_missing_score_structure
+PASS test_eval_invalid_reviewer_pending
+PASS test_eval_empty_result_structure
+PASS test_eval_missing_result_dispatched
+PASS test_eval_placeholder_void
+PASS test_eval_missing_independent_verdict_pending
+PASS test_real_five_suffix_self_scores
+PASS test_multi_sections_reviewer_matches_latest
+PASS test_score_above_40_not_done
+PASS test_no_heading_mixed_not_done
+SUMMARY total=21 passed=21 failed=0
+ALL PASS
+EXIT_CODE: 0
