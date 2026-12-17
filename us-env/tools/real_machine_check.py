@@ -44,6 +44,10 @@ CHECK_ITEMS = (
 # 只读查询：不取进程路径、命令行、MAC、订阅、节点或 secret。
 POWERSHELL_SNAPSHOT = r"""
 $ErrorActionPreference = 'Stop'
+# 仅设置本次子进程的输出编码，避免 Python 按 GBK 等区域代码页猜测并产生 U+FFFD。
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[Console]::OutputEncoding = $utf8NoBom
+$OutputEncoding = $utf8NoBom
 $os = Get-CimInstance Win32_OperatingSystem
 $adapters = @(Get-NetAdapter -IncludeHidden | ForEach-Object {
   @{ name=$_.Name; description=$_.InterfaceDescription; status=[string]$_.Status }
@@ -84,16 +88,20 @@ def is_admin() -> bool | None:
         return None
 
 
-def load_windows_snapshot() -> dict[str, Any]:
-    """运行一次只读 PowerShell，保留原始 stdout/stderr；失败不伪造空快照。"""
-    proc = subprocess.run(
+def load_windows_snapshot(*, runner: Callable[..., Any] | None = None) -> dict[str, Any]:
+    """运行一次只读 PowerShell；子进程与 Python 均显式使用 UTF-8，禁止替换式误解码。"""
+    run = subprocess.run if runner is None else runner
+    proc = run(
         ["powershell", "-NoProfile", "-NonInteractive", "-Command", POWERSHELL_SNAPSHOT],
-        capture_output=True, text=True, errors="replace", timeout=30, check=False,
+        capture_output=True, text=True, encoding="utf-8", errors="strict",
+        timeout=30, check=False,
     )
     result: dict[str, Any] = {
         "returncode": proc.returncode,
         "raw_stdout": proc.stdout,
         "raw_stderr": proc.stderr,
+        "text_encoding": "utf-8",
+        "decode_errors": "strict",
         "data": None,
     }
     if proc.returncode != 0:
@@ -245,7 +253,7 @@ def _record_markdown(report: dict[str, Any]) -> str:
         "",
         "## 只读预检原始记录",
         "",
-        "以下 JSON 包含 PowerShell 原始 stdout/stderr；未知字段保持 null/UNKNOWN。",
+        "以下 JSON 包含按显式 UTF-8 strict 解码的 PowerShell stdout/stderr 文本；未知字段保持 null/UNKNOWN。",
         "",
         "```json",
         json.dumps(report, ensure_ascii=False, indent=2),
@@ -298,11 +306,27 @@ def create_record(report: dict[str, Any], output_dir: Path = DEFAULT_OUTPUT) -> 
 
 def selftest() -> int:
     try:
-        sample_snapshot = {
-            "returncode": 0, "raw_stdout": '{"selftest":true}', "raw_stderr": "",
-            "data": {"windows": {"caption": "SELFTEST", "version": "0"},
-                     "adapters": [], "dns": [], "clash_processes": [], "tun_adapters": []},
+        observed: dict[str, Any] = {}
+        fake_payload = {
+            "windows": {"caption": "中文系统SELFTEST", "version": "0"},
+            "adapters": [{"name": "中文网卡SELFTEST", "description": "仅模拟", "status": "Up"}],
+            "dns": [], "clash_processes": [], "tun_adapters": [],
         }
+
+        def fake_run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            observed["command"] = command
+            observed["kwargs"] = kwargs
+            stdout = json.dumps(fake_payload, ensure_ascii=False).encode("utf-8").decode("utf-8", errors="strict")
+            return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr="")
+
+        sample_snapshot = load_windows_snapshot(runner=fake_run)
+        assert observed["kwargs"]["text"] is True
+        assert observed["kwargs"]["encoding"] == "utf-8" and observed["kwargs"]["errors"] == "strict"
+        assert "[Console]::OutputEncoding" in observed["command"][-1]
+        assert "$OutputEncoding" in observed["command"][-1]
+        assert sample_snapshot["data"]["windows"]["caption"] == "中文系统SELFTEST"
+        assert sample_snapshot["text_encoding"] == "utf-8" and sample_snapshot["decode_errors"] == "strict"
+        assert "\ufffd" not in sample_snapshot["raw_stdout"]
         non_windows = collect_precheck(windows=False, environ={}, platform_text="Linux-selftest",
                                        generated_utc="2026-01-01T00:00:00Z")
         assert non_windows["precheck"]["status"] == "NOT_WINDOWS"
@@ -365,7 +389,10 @@ def selftest() -> int:
 
             record_bytes = path.read_bytes()
             assert not record_bytes.startswith(b"\xef\xbb\xbf")
-            assert "管理员 apply/restore" in record_bytes.decode("utf-8")
+            record_text = record_bytes.decode("utf-8")
+            assert "管理员 apply/restore" in record_text
+            assert "中文系统SELFTEST" in record_text and "中文网卡SELFTEST" in record_text
+            assert "\ufffd" not in record_text
             assert "手工填写不得覆盖".encode("utf-8") in record_bytes
             print("[5/5] OK Windows 流重配 UTF-8/replace，异常静默降级；记录仍按 UTF-8 写盘")
     except (AssertionError, OSError) as exc:

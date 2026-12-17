@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: ""
 estimate: 40-50min
-updated_at: 2026-12-18T07:10:00+08:00
+updated_at: 2026-12-18T07:26:22+08:00
 ---
 
 # 任务：豆包修复复核脚本平台守卫 + realcheck 快照采集 U+FFFD 缺口

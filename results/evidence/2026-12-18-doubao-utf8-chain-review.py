@@ -169,8 +169,16 @@ for name in ("selftest", "apply", "dns"):
     assert same
 windows_verify = (ROOT / "results/evidence/2026-12-18-workbuddy-console-utf8-newline-windows-verify-v01.txt").read_text(encoding="utf-8")
 assert "汇总：PASS 7 / SKIP 1 / FAIL 0（共 8 项）" in windows_verify
-assert "汇总：PASS 8 / SKIP 0 / FAIL 0（共 8 项）" in outputs["verify-v01"]
-print("WINDOWS_TEXT verify-v01: PASS 7 / SKIP 1 / FAIL 0；Linux: PASS 8 / SKIP 0 / FAIL 0；均无 FAIL")
+# verify_v01.check_tkinter 只按当前解释器能否 import tkinter 决定 PASS/SKIP；
+# 用同一可用性条件构造精确期望，既接受 Windows 的已知 SKIP，也不放行其它缺失项。
+try:
+    import tkinter  # noqa: F401
+except ImportError:
+    expected_verify = "汇总：PASS 7 / SKIP 1 / FAIL 0（共 8 项）"
+else:
+    expected_verify = "汇总：PASS 8 / SKIP 0 / FAIL 0（共 8 项）"
+assert expected_verify in outputs["verify-v01"]
+print(f"WINDOWS_TEXT verify-v01: PASS 7 / SKIP 1 / FAIL 0；当前平台期望: {expected_verify}；均无 FAIL")
 
 print("\n## 6. 引用路径核验")
 alias = ROOT / "results/evidence/2026-12-18-workbuddy-console-utf8-gbk-stdout-bytes.txt"
