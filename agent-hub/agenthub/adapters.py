@@ -9,9 +9,9 @@
 - 无密钥时适配器会降级为"离线回显"模式，保证流程可无网跑通（便于验证与开源演示）。
 
 成本记账（design/05，统一记账点）：所有真实 API 调用（执行与评审共用 run() 路径）
-都经 BaseAdapter.run 过一遍 CostTracker——真实 API 调用先查月度阈值（block 模式
-超额直接拒绝、不发网络请求），成功返回后记一笔（adapter / model / tokens / 费用
-估算 / 时间），落盘 agent-hub/data/cost.jsonl。离线降级不计费、只记次数，且属
+都经 BaseAdapter.run 过一遍 CostTracker。warn 模式保留先检查、调用后记账的只告警
+语义；block 模式先原子预占额度，超额直接拒绝、不发网络请求，网络结束后提交成功或
+失败记录并释放预占，避免并发 check/record 同时越线。离线降级不计费、只记次数，且属
 免费路径，不受阈值阻断（先放行 offline 再查阈值）。
 """
 
@@ -73,7 +73,7 @@ class BaseAdapter(ABC):
         return bool(self.api_key)
 
     def run(self, prompt: str) -> AdapterResult:
-        from .cost import get_tracker
+        from .cost import ACTION_BLOCK, get_tracker
 
         tracker = get_tracker()
         # design/05 §5：离线/无密钥执行不计费，属免费路径，不受阈值阻断——
@@ -87,22 +87,36 @@ class BaseAdapter(ABC):
                 mode="offline",
                 error="未配置密钥，使用离线回显（非真实 AI 输出）",
             )
-        # 成本阈值检查（design/05）：block 模式下超额即拒，不发起网络请求
-        blocked, block_msg = tracker.check_limit()
-        if blocked:
-            return AdapterResult(text="", ok=False, mode="blocked", error=block_msg)
+        # warn 保持原检查路径；block 使用预占/提交，判定与未结算调用一起
+        # 在同一把锁内计入额度，防止并发线程同时通过 check 后超限调用。
+        reservation = None
+        if tracker.action == ACTION_BLOCK:
+            reservation, block_msg = tracker.reserve_api()
+            if reservation is None:
+                return AdapterResult(text="", ok=False, mode="blocked", error=block_msg)
+        else:
+            blocked, block_msg = tracker.check_limit()
+            if blocked:  # 防御性保留；action=warn 时 check_limit 永不阻断
+                return AdapterResult(text="", ok=False, mode="blocked", error=block_msg)
         try:
             text, usage = self._call_api(prompt)
         except Exception as exc:  # noqa: BLE001 - 网关需要兜住一切上游错误
-            tracker.record(self.name, self.model, "api", ok=False)
+            if reservation is not None:
+                tracker.commit_api(reservation, self.name, self.model, ok=False)
+            else:
+                tracker.record(self.name, self.model, "api", ok=False)
             return AdapterResult(text="", ok=False, mode="api", error=str(exc))
         # 统一记账点（design/05）：每次成功 API 调用记一笔（含评审调用）。
         # usage 畸形（非数字/负数）不让调用成果丢失：token 容错解析按 0 记账，
         # 调用仍按成功入账（返工修正：此前 int() 在异常保护范围外会逃出 run() 且漏记账）。
         tokens_in = _safe_token_count((usage or {}).get("prompt_tokens"))
         tokens_out = _safe_token_count((usage or {}).get("completion_tokens"))
-        tracker.record(self.name, self.model, "api",
-                       tokens_in=tokens_in, tokens_out=tokens_out, ok=True)
+        if reservation is not None:
+            tracker.commit_api(reservation, self.name, self.model,
+                               tokens_in=tokens_in, tokens_out=tokens_out, ok=True)
+        else:
+            tracker.record(self.name, self.model, "api",
+                           tokens_in=tokens_in, tokens_out=tokens_out, ok=True)
         return AdapterResult(text=text, ok=True, mode="api",
                              tokens_in=tokens_in, tokens_out=tokens_out)
 

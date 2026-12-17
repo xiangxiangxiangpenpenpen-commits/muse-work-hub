@@ -1,8 +1,8 @@
 ---
-status: claimed
+status: done
 assignee: doubao
 claimed_by: doubao
-updated_at: 2026-12-17T10:24:07+08:00
+updated_at: 2026-12-17T10:32:52+08:00
 estimate: 40-50min
 ---
 # 任务：block 模式阈值判定与记账原子化，关闭并发竞态（约 40–50 分钟）

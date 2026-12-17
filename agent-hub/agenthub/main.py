@@ -1409,7 +1409,83 @@ def cmd_selftest() -> None:
             f"非对象行应被跳过、有效记录照常汇总: {s45}"
     print("  [45/45] 账本非对象行容错 OK")
 
-    print("=== 自检通过 45/45 ===")
+    # 46) block 模式并发预占/提交：20 线程、limit=10，真实 BaseAdapter.run()
+    #     路径只允许 10 次进入 API 替身；warn 模式仍允许多次超额调用。
+    import threading as _threading
+    from concurrent.futures import ThreadPoolExecutor as _ThreadPoolExecutor
+
+    class _RaceAdapter(_BaseAdapter):
+        name = "race46"
+
+        def __init__(self):
+            super().__init__("COST_RACE46_UNSET_KEY", "COST_RACE46_UNSET_URL",
+                             "COST_RACE46_UNSET_MODEL", "http://localhost:1", "race46")
+            self._network_lock = _threading.Lock()
+            self.network_calls = 0
+
+        @property
+        def available(self):
+            return True  # 只选择 API 路径；_call_api 是无网络测试替身
+
+        def _call_api(self, prompt):
+            with self._network_lock:
+                self.network_calls += 1
+            return "ok", {"prompt_tokens": 1, "completion_tokens": 1}
+
+    reset_tracker()
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            audit46 = AuditLogger(_Path(td) / "audit46.jsonl")
+            tracker46 = CostTracker(_Path(td) / "block.jsonl", prices={"*": 0.0},
+                                    monthly_limit=10, action="block", audit=audit46)
+            _cost_mod._tracker = tracker46
+            adapter46 = _RaceAdapter()
+            # 旧 check/record 实现会在这里让 20 线程全部完成判定后继续，
+            # 确定性复现超限；新 block 路径走 reserve_api，不经过此屏障。
+            original_check46 = tracker46.check_limit
+            checked46 = _threading.Barrier(20)
+
+            def synchronized_check46(month=None):
+                result = original_check46(month)
+                checked46.wait(timeout=10)
+                return result
+
+            tracker46.check_limit = synchronized_check46
+            start46 = _threading.Barrier(20)
+
+            def invoke46(_):
+                start46.wait(timeout=10)
+                return adapter46.run("race")
+
+            with _ThreadPoolExecutor(max_workers=20) as pool46:
+                futures46 = [pool46.submit(invoke46, i) for i in range(20)]
+                results46 = [f.result(timeout=15) for f in futures46]
+            succeeded46 = sum(r.ok and r.mode == "api" for r in results46)
+            blocked46 = sum((not r.ok) and r.mode == "blocked" for r in results46)
+            summary46 = tracker46.month_summary()
+            assert succeeded46 == 10 and blocked46 == 10, \
+                f"block 应仅放行限额内调用: success={succeeded46}, blocked={blocked46}"
+            assert adapter46.network_calls == 10, \
+                f"网络调用不得超过限额: {adapter46.network_calls}"
+            assert summary46["api_calls"] == 10, f"成功入账不得超过限额: {summary46}"
+            assert tracker46._reserved_by_month == {}, "完成后不得残留预占"
+            alerts46 = [r for r in audit46.read_all() if r.get("event") == "cost_alert"]
+            assert alerts46, "并发预占/阻断应在锁外写入 cost_alert，且不得死锁"
+
+            tracker_warn46 = CostTracker(_Path(td) / "warn.jsonl", prices={"*": 0.0},
+                                         monthly_limit=1, action="warn")
+            _cost_mod._tracker = tracker_warn46
+            adapter_warn46 = _RaceAdapter()
+            warn_results46 = [adapter_warn46.run("warn") for _ in range(3)]
+            assert all(r.ok and r.mode == "api" for r in warn_results46), \
+                "warn 模式必须保持只告警、不阻断"
+            assert tracker_warn46.month_summary()["api_calls"] == 3, \
+                "warn 模式超额成功调用仍应全部入账"
+    finally:
+        reset_tracker()
+    print("  [46/46] block 并发预占与 warn 语义回归 OK")
+
+    print("=== 自检通过 46/46 ===")
 
 
 def main() -> None:

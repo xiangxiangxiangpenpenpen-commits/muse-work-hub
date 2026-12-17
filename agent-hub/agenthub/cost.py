@@ -26,8 +26,9 @@
 审计（design/06 §4）：06 号事件枚举里没有成本事件，按任务约定扩枚举 cost_alert。
 审计记录只写摘要 detail（含月份/用量/告警线），不写 prompt/密钥。
 
-本模块线程安全：追加写与额度判定共用一把锁；判定与记账之间的竞态窗口
-（并发下可能略超告警线才拦截）在"告警为主"的语义下可接受，不做事务级强一致。
+本模块线程安全：追加写、block 模式额度判定与预占共用一把锁。block 模式通过
+reserve_api / commit_api 在网络调用前预占名额，成功或失败记账后释放预占，关闭
+check 与 record 之间的并发超限窗口；warn 模式仍只告警、不预占，保持原语义。
 """
 
 from __future__ import annotations
@@ -62,6 +63,16 @@ def month_key(ts: datetime) -> str:
     return ts.strftime("%Y-%m")
 
 
+class _Reservation:
+    """一次 API 调用的进程内额度预占；只能由所属线程提交或释放一次。"""
+
+    __slots__ = ("month", "active")
+
+    def __init__(self, month: str):
+        self.month = month
+        self.active = True
+
+
 class CostTracker:
     """API 调用用量记账与月度汇总（JSONL 追加写，线程安全）。"""
 
@@ -76,6 +87,9 @@ class CostTracker:
         self.action = action if action in {ACTION_WARN, ACTION_BLOCK} else ACTION_WARN
         self._audit = audit
         self._lock = threading.Lock()
+        # block 模式下已放行但尚未完成记账的 API 调用。预占数与账本成功数
+        # 一起参与阈值判定，防止并发线程同时越过 check/record 窗口。
+        self._reserved_by_month: dict[str, int] = {}
 
     # ---- 配置构造 ----
 
@@ -113,11 +127,21 @@ class CostTracker:
         - mode="api" 且 ok：记次数 + token + 费用估算（单价 × 千 token）；
         - 其余（offline / 调用失败）：只记次数，token/费用记 0。
         """
+        rec = self._build_record(adapter, model, mode, tokens_in=tokens_in,
+                                 tokens_out=tokens_out, ts=ts, ok=ok)
+        with self._lock:
+            self._append_record_locked(rec)
+        return rec
+
+    def _build_record(self, adapter: str, model: str, mode: str,
+                      tokens_in: int = 0, tokens_out: int = 0,
+                      ts: datetime | None = None, ok: bool = True) -> dict:
+        """构造记录但不取锁；供普通记账与同锁提交预占共用。"""
         ts = ts or datetime.now()
         billed = mode == "api" and ok
         tokens = (tokens_in + tokens_out) if billed else 0
         cost = round(tokens / 1000 * self.price_for(adapter), 6) if billed else 0.0
-        rec = {
+        return {
             "ts": ts.isoformat(timespec="seconds"),
             "month": month_key(ts),
             "adapter": adapter,
@@ -129,11 +153,90 @@ class CostTracker:
             "tokens": tokens,
             "cost_yuan": cost,
         }
+
+    def _append_record_locked(self, rec: dict) -> None:
+        """调用方必须已持有 _lock；内部绝不重复取锁。"""
         line = json.dumps(rec, ensure_ascii=False, sort_keys=True)
+        with self.path.open("a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+
+    # ---- block 模式额度预占 / 提交 ----
+
+    def reserve_api(self, month: str | None = None) -> tuple[_Reservation | None, str]:
+        """为一次 API 调用原子判定并预占额度；返回 (预占句柄, 阈值消息)。
+
+        返回句柄为 None 表示 block 达线、调用必须拒绝且不得发起网络请求。
+        非 None 时调用方必须在本线程用 commit_api 提交成功/失败记录；若不再
+        调用 commit_api，则用 release_api 释放。判定、已入账数量和预占数在
+        同一把锁内读取/更新；审计在锁外写入，避免与 CostTracker 锁重入。
+        """
+        month = month or month_key(datetime.now())
+        reservation: _Reservation | None = None
         with self._lock:
-            with self.path.open("a", encoding="utf-8") as fh:
-                fh.write(line + "\n")
+            summary = self.month_summary(month)
+            reserved = self._reserved_by_month.get(month, 0)
+            used = summary["api_calls"] + reserved
+            over_limit = used >= self.monthly_limit
+            warn_zone = used >= self.monthly_limit * WARN_RATIO
+            blocked = bool(over_limit and self.action == ACTION_BLOCK)
+            msg = ""
+            if over_limit or warn_zone:
+                remaining = max(0, self.monthly_limit - used)
+                msg = (
+                    f"成本阈值：本月 API 调用 {used}/{self.monthly_limit}"
+                    f"（剩余 {remaining}）"
+                    + ("已超额" if over_limit else "已进入告警区(>=80%)")
+                )
+                if blocked:
+                    msg += "，COST_LIMIT_ACTION=block，已阻断新调用"
+            if not blocked:
+                reservation = _Reservation(month)
+                self._reserved_by_month[month] = reserved + 1
+        try:
+            if msg:
+                print(f"[cost] {msg}")
+                if self._audit is not None:
+                    self._audit.log("cost_alert", detail=msg)
+        except Exception:
+            if reservation is not None:
+                self.release_api(reservation)
+            raise
+        return reservation, msg
+
+    def commit_api(self, reservation: _Reservation, adapter: str, model: str,
+                   tokens_in: int = 0, tokens_out: int = 0,
+                   ts: datetime | None = None, ok: bool = True) -> dict:
+        """在同一锁内提交 API 成功/失败记录并释放预占。
+
+        内部调用 _append_record_locked 而非 record，避免非可重入锁死锁；
+        记录与预占同时结算，不会出现同一调用被账本和预占重复计数。
+        """
+        rec = self._build_record(adapter, model, "api", tokens_in=tokens_in,
+                                 tokens_out=tokens_out, ts=ts, ok=ok)
+        with self._lock:
+            if not reservation.active:
+                raise RuntimeError("成本额度预占已释放，不能重复提交或释放")
+            try:
+                self._append_record_locked(rec)
+            finally:
+                self._release_api_locked(reservation)
         return rec
+
+    def release_api(self, reservation: _Reservation) -> None:
+        """释放未提交的预占；重复释放/提交会 fail-loud，避免掩盖用量错误。"""
+        with self._lock:
+            self._release_api_locked(reservation)
+
+    def _release_api_locked(self, reservation: _Reservation) -> None:
+        """调用方必须已持有 _lock。"""
+        if not reservation.active:
+            raise RuntimeError("成本额度预占已释放，不能重复提交或释放")
+        reservation.active = False
+        remaining = self._reserved_by_month.get(reservation.month, 0) - 1
+        if remaining > 0:
+            self._reserved_by_month[reservation.month] = remaining
+        else:
+            self._reserved_by_month.pop(reservation.month, None)
 
     # ---- 汇总 ----
 

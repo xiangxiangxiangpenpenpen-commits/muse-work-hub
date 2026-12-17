@@ -1,0 +1,62 @@
+# block 模式并发竞态验证证据
+
+- 验证时间：2026-12-17T10:30:46+08:00
+- 环境：云主机 Linux，Python 3.12.11
+- 复现脚本：`results/evidence/2026-12-17-cost-block-race-repro.py`
+- 脚本 SHA-256：`2317911ac8243af62ba3f9070ed0cd212c32950ca634c7baa383a1d757d87961`
+- 所有账本均位于临时目录；API 为无网络替身，未读取或填写真实密钥。
+
+## 1. 改造前：同一用例确定性复现超限
+
+代码基线：47af87c。
+
+命令：
+`PYTHONDONTWRITEBYTECODE=1 python3 results/evidence/2026-12-17-cost-block-race-repro.py`
+
+实际 rc=1（预期复现失败），关键原始输出：
+
+```
+RACE_RESULT threads=20 limit=10 succeeded=20 blocked=0 network_calls=20 ledger_api_calls=20
+AssertionError: block 模式放行数应等于限额: 20
+```
+
+测试专用屏障让旧实现的 20 个线程都完成 `check_limit` 后才继续，因此这不是依赖时序运气的偶发失败。
+
+## 2. 改造后：同一脚本通过
+
+代码状态：96772a5 + 本任务待提交补丁。
+
+同一命令实际 rc=0，关键原始输出：
+
+```
+RACE_RESULT threads=20 limit=10 succeeded=10 blocked=10 network_calls=10 ledger_api_calls=10
+PASS: block 判定、网络调用与成功记账均未超限，线程全部结束
+```
+
+## 3. 连续压力复跑
+
+- 同一脚本连续运行 20 轮，20/20 rc=0。
+- 每轮均为 `succeeded=10 blocked=10 network_calls=10 ledger_api_calls=10`。
+- 400 个线程调用均正常结束，无死锁、无预占残留、无超限入账。
+
+## 4. 完整网关自测
+
+改造前基线：
+
+```
+cd agent-hub && PYTHONDONTWRITEBYTECODE=1 python -m agenthub.main --selftest
+rc=0
+=== 自检通过 45/45 ===
+```
+
+改造后同一命令：
+
+```
+rc=0
+[46/46] block 并发预占与 warn 语义回归 OK
+=== 自检通过 46/46 ===
+```
+
+第 46 项还断言：`block` 仅 10 次成功、10 次在网络前阻断、网络替身恰好调用 10 次、成功账本恰好 10 条、预占表最终为空、并发告警/阻断能在锁外写入 `cost_alert` 且无死锁；`warn` 在 limit=1 时 3 次超额调用仍全部放行并记账。
+
+Windows 本机复跑不在云主机能力范围内，需由独立评审在 Windows 执行同一 `--selftest` 命令确认总数 >=46 且 rc=0。
