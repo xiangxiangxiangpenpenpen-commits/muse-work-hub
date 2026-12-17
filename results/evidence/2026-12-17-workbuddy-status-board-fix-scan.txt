@@ -1,0 +1,22 @@
+== 1) 全库 *.review.md 混排扫描 ==
+mixed_unsectioned=True 文件数: 15
+  ('results\\2026-12-16-codex-design.review.md', 'PASS', 36, '')
+  ('results\\2026-12-16-doubao-guide-freshness.review.md', 'PASS', 35, '')
+  ('results\\2026-12-16-doubao-platform-guide.review.md', 'PASS', 35, '')
+  ('results\\2026-12-16-doubao-platform-quickref.review.md', 'PASS', 35, '')
+  ('results\\2026-12-16-doubao-status-auto-refresh.review.md', 'PASS', 31, '')
+  ('results\\2026-12-16-workbuddy-dag.review.md', 'PASS', 35, '')
+  ('results\\2026-12-16-workbuddy-failure-handling.review.md', 'PASS', 35, '')
+  ('results\\2026-12-16-workbuddy-file-queue.review.md', 'PASS', 35, '')
+  ('results\\2026-12-16-workbuddy-fix-design-docs.review.md', 'PASS', 34, '')
+  ('results\\2026-12-16-workbuddy-idempotency.review.md', 'PASS', 34, '')
+  ('results\\2026-12-16-workbuddy-resident-runner.review.md', 'PASS', 35, '')
+  ('results\\2026-12-16-workbuddy-security-audit.review.md', 'PASS', 36, '')
+  ('results\\2026-12-16-workbuddy-v02-enhance.review.md', 'PASS', 35, '')
+  ('results\\2026-12-16-workbuddy-v02-fixes-audit.review.md', 'PASS', 36, '')
+  ('results\\2026-12-17-doubao-usenv-engine.review.md', 'PASS', 37, '')
+
+== 2) 标题行误报最小复现 ==
+declarations: ['self', '第三方']
+mixed: True | self: PASS 35 | ind: ''
+结论：标题行 '# 评审：实现…' 被误判为第三方署名 -> mixed 误标 True（该文件实际为纯自评）。

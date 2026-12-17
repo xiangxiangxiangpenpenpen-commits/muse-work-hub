@@ -1,6 +1,6 @@
 # 任务结果索引（评审闸门口径）
 
-生成于 2026-12-17 14:29:27 +0800；由 `python3 tools/status_board.py` 刷新。
+生成于 2026-12-17 15:09:10 +0800；由 `python3 tools/status_board.py` 刷新。
 
 完成需结果正文非空、VERDICT 存在、任务名匹配，并由 Muse / 第三方独立评审 PASS 且总分为 24–40；纯自评与 fallback 不计完成。
 
@@ -44,8 +44,9 @@
 | 2026-12-17-doubao-offline-e2e | 已完成 | self · PASS · 38/40 | 第三方 · PASS · 38/40 | `2026-12-17-doubao-offline-e2e.result.md` |
 | 2026-12-17-doubao-repo-doctor | 待独立评审 | self · PASS · 37/40 | — | `2026-12-17-doubao-repo-doctor.result.md` |
 | 2026-12-17-doubao-review-gate | 待独立评审 | self · PASS · 37/40 | — | `2026-12-17-doubao-review-gate.result.md` |
+| 2026-12-17-doubao-reviewer-decl-fix | 已派发 | — | — | （缺失） |
 | 2026-12-17-doubao-status-aware-scan | 已完成 | self · PASS · 37/40 | 第三方 · PASS · 36/40 | `2026-12-17-doubao-status-aware-scan.result.md` |
-| 2026-12-17-doubao-status-board-fix | 待独立评审 | self · PASS · 39/40 | — | `2026-12-17-doubao-status-board-fix.result.md` |
+| 2026-12-17-doubao-status-board-fix | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 38/40 | `2026-12-17-doubao-status-board-fix.result.md` |
 | 2026-12-17-doubao-status-board-review | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-17-doubao-status-board-review.result.md` |
 | 2026-12-17-doubao-usage-container-review | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-17-doubao-usage-container-review.result.md` |
 | 2026-12-17-doubao-usenv-apply | 已完成 | self · PASS · 36/40 | Muse · PASS · 37/40 | `2026-12-17-doubao-usenv-apply.result.md` |
