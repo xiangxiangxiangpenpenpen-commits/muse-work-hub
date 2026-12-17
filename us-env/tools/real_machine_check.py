@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 import hashlib
+import io
 import json
 import os
 import platform
@@ -190,6 +191,24 @@ def _value(value: Any) -> str:
     return str(value)
 
 
+def _configure_windows_console(
+    *, windows: bool | None = None, streams: tuple[Any, ...] | None = None
+) -> None:
+    """Windows 控制台改用 UTF-8；旧流或重配失败均静默降级，不阻断预检。"""
+    is_windows = os.name == "nt" if windows is None else windows
+    if not is_windows:
+        return
+    targets = (sys.stdout, sys.stderr) if streams is None else streams
+    for stream in targets:
+        try:
+            reconfigure = getattr(stream, "reconfigure", None)
+            if reconfigure is not None:
+                reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            # 编码修复不能成为预检失败原因；保留原输出流继续执行。
+            continue
+
+
 def print_summary(report: dict[str, Any]) -> None:
     snapshot = report.get("snapshot") or {}
     data = snapshot.get("data") or {}
@@ -289,7 +308,7 @@ def selftest() -> int:
         assert non_windows["precheck"]["status"] == "NOT_WINDOWS"
         assert non_windows["admin"] is None and non_windows["snapshot"] is None
         assert non_windows["precheck"]["acceptance_passed"] is False
-        print("[1/4] OK 非 Windows 明确 NOT_WINDOWS，不伪造管理员、快照或验收通过")
+        print("[1/5] OK 非 Windows 明确 NOT_WINDOWS，不伪造管理员、快照或验收通过")
 
         non_admin = collect_precheck(
             windows=True, admin=False, environ={}, platform_text="Windows-selftest",
@@ -299,7 +318,7 @@ def selftest() -> int:
         assert non_admin["precheck"]["status"] == "NOT_ADMIN"
         assert non_admin["admin"] is False and non_admin["tun_detected_by_apply"] is False
         assert non_admin["precheck"]["ready_for_manual_acceptance"] is False
-        print("[2/4] OK Windows 非管理员明确 NOT_ADMIN；TUN 未探测到不等于通过")
+        print("[2/5] OK Windows 非管理员明确 NOT_ADMIN；TUN 未探测到不等于通过")
 
         with tempfile.TemporaryDirectory(prefix="us-env-realcheck-") as temp:
             output = Path(temp) / "nested" / "real-machine"
@@ -313,22 +332,49 @@ def selftest() -> int:
             assert path2 == path and sidecar2 == sidecar and not created2
             assert path.read_bytes() != original and path.read_text(encoding="utf-8").endswith("手工填写不得覆盖\n")
             assert len(list(output.glob("*.md"))) == 1 and len(list(output.glob("*.sha256"))) == 1
-            print("[3/4] OK 目录与 UTC 记录创建幂等；同名记录和哈希不覆盖手工内容")
+            print("[3/5] OK 目录与 UTC 记录创建幂等；同名记录和哈希不覆盖手工内容")
 
             text = path.read_text(encoding="utf-8")
             assert all(f"### {number}. {title}" in text for number, title in CHECK_ITEMS)
             assert text.count("- 结果：UNKNOWN") == 7
             assert "CRLF/CR 统一为 LF" in text and "不得用 dry-run 输出替代" in text
             assert non_admin["real_apply_or_restore_executed"] is False
-            print("[4/4] OK 七类填写区、UNKNOWN 初始值、LF 哈希口径及只读边界齐全")
+            print("[4/5] OK 七类填写区、UNKNOWN 初始值、LF 哈希口径及只读边界齐全")
+
+            output_buffer = io.BytesIO()
+            console = io.TextIOWrapper(output_buffer, encoding="gbk", errors="strict")
+            _configure_windows_console(windows=True, streams=(console,))
+            assert console.encoding.lower().replace("-", "") == "utf8"
+            assert console.errors == "replace"
+            console.write("[环境] 系统=中文输出\n")
+            console.flush()
+            assert "[环境] 系统=中文输出\n" in output_buffer.getvalue().decode("utf-8")
+
+            class LegacyStream:
+                pass
+
+            class FailingStream:
+                def reconfigure(self, **kwargs: Any) -> None:
+                    raise OSError("simulated unsupported reconfigure")
+
+            _configure_windows_console(windows=True, streams=(LegacyStream(), FailingStream()))
+            untouched = FailingStream()
+            _configure_windows_console(windows=False, streams=(untouched,))
+
+            record_bytes = path.read_bytes()
+            assert not record_bytes.startswith(b"\xef\xbb\xbf")
+            assert "管理员 apply/restore" in record_bytes.decode("utf-8")
+            assert "手工填写不得覆盖".encode("utf-8") in record_bytes
+            print("[5/5] OK Windows 流重配 UTF-8/replace，异常静默降级；记录仍按 UTF-8 写盘")
     except (AssertionError, OSError) as exc:
         print(f"[FAIL] {type(exc).__name__}: {exc}")
         return 1
-    print("=== real_machine_check dry-run 自测通过 4/4（未执行真实 apply/restore）===")
+    print("=== real_machine_check dry-run 自测通过 5/5（未执行真实 apply/restore）===")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
+    _configure_windows_console()
     parser = argparse.ArgumentParser(description="us-env v0.2 只读真机预检与 UTC 验收记录框架")
     parser.add_argument("--selftest", action="store_true", help="运行临时目录 dry-run 自测")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT, help="记录目录；默认仓库证据目录")

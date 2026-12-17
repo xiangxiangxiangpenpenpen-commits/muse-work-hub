@@ -1,0 +1,8 @@
+[1/5] OK 非 Windows 明确 NOT_WINDOWS，不伪造管理员、快照或验收通过
+[2/5] OK Windows 非管理员明确 NOT_ADMIN；TUN 未探测到不等于通过
+[3/5] OK 目录与 UTC 记录创建幂等；同名记录和哈希不覆盖手工内容
+[4/5] OK 七类填写区、UNKNOWN 初始值、LF 哈希口径及只读边界齐全
+[5/5] OK Windows 流重配 UTF-8/replace，异常静默降级；记录仍按 UTF-8 写盘
+=== real_machine_check dry-run 自测通过 5/5（未执行真实 apply/restore）===
+
+SELFTEST_RC=0
