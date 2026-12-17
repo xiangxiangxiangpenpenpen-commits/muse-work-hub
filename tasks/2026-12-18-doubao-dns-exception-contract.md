@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: ""
-updated_at: 2026-12-18T00:25:00+08:00
+updated_at: 2026-12-18T00:25:23+08:00
 estimate: 40-50min
 ---
 # 任务：us-env DNS 异常契约统一（v0.2 小返工）

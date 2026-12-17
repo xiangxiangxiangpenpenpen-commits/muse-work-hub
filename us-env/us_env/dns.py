@@ -154,9 +154,12 @@ def _encode_qname(name: str) -> bytes:
     labels = name.split(".")
     encoded = bytearray()
     for label in labels:
-        raw = label.encode("idna")
+        try:
+            raw = label.encode("idna")
+        except UnicodeError as exc:
+            raise DnsError(f"DNS 标签非法或为超长标签（IDNA 编码失败）：{exc}") from exc
         if not raw or len(raw) > 63:
-            raise DnsError("DNS 标签为空或过长")
+            raise DnsError("DNS 标签为空或为超长标签")
         encoded.append(len(raw))
         encoded.extend(raw)
     return bytes(encoded) + b"\0"
@@ -256,7 +259,10 @@ def query_doh(
     opener: Callable[..., Any] | None = None,
     message_id: int | None = None,
 ) -> DohResult:
-    """通过 IP URL + 系统 CA 验证执行一次 DoH POST；opener 仅供离线自测注入。"""
+    """DoH POST；查询输入/报文构造错误抛 DnsError，传输与响应失败返回 DohResult。
+
+    通过 IP URL + 系统 CA 验证；opener 仅供离线自测注入。
+    """
     if ipaddress.ip_address(server.address).version != 4:
         raise DnsError("当前 DoH 引导地址必须是 IPv4")
     mid = secrets.randbelow(65536) if message_id is None else message_id
@@ -657,7 +663,7 @@ def _selftest() -> int:
         # 1) DoH POST、压缩名称、A 记录解析；opener 是本地假响应，不访问网络。
         result = query_doh(opener=_fake_doh_exchange, message_id=0x2345)
         assert result.ok and result.addresses == ["127.0.0.1"] and result.rcode == 0
-        print("[1/7] OK DoH POST + DNS 压缩响应解析；伪造响应仅在本进程，未访问网络")
+        print("[1/8] OK DoH POST + DNS 压缩响应解析；伪造响应仅在本进程，未访问网络")
 
         # query_doh 将解析错误作为 DohResult 返回；直接验证底层严格拒绝错 ID。
         request = type("R", (), {"data": _build_query("example.com", "A", 7),
@@ -681,7 +687,7 @@ def _selftest() -> int:
             pass
         else:
             raise AssertionError("不完整状态必须拒绝恢复")
-        print("[2/7] OK 错 ID / 非法名称 / 损坏快照严格失败，不伪造成功")
+        print("[2/8] OK 错 ID / 非法名称 / 损坏快照严格失败，不伪造成功")
 
         backend = DryRunBackend()
         _validate_snapshot(backend.snapshot())
@@ -693,7 +699,7 @@ def _selftest() -> int:
         _DRY_BACKEND = backend
         restored = restore()
         assert restored.ok and restored.dry_run and backend.current == original
-        print("[3/7] OK apply/restore dry-run：DoH、双栈 TCP/UDP 53 阻断及原值恢复")
+        print("[3/8] OK apply/restore dry-run：DoH、双栈 TCP/UDP 53 阻断及原值恢复")
 
         failing = DryRunBackend()
         failing.fail_on = "install_firewall"
@@ -705,7 +711,7 @@ def _selftest() -> int:
         else:
             raise AssertionError("防火墙失败必须触发回滚")
         assert failing.current == before and not failing.snapshot_data
-        print("[4/7] OK 防火墙安装失败：DNS/DoH/规则全部回滚，无半成品")
+        print("[4/8] OK 防火墙安装失败：DNS/DoH/规则全部回滚，无半成品")
 
         failing = DryRunBackend()
         failing.fail_on = "verify"
@@ -716,7 +722,7 @@ def _selftest() -> int:
         else:
             raise AssertionError("验证失败必须回滚")
         assert failing.current == before
-        print("[5/7] OK 验证失败也回滚；未知结果不标成功")
+        print("[5/8] OK 验证失败也回滚；未知结果不标成功")
 
         for value in ('192.0.2.1', '1.1.1.1', '1.0.0.1'):
             ipaddress.ip_address(value)
@@ -749,14 +755,35 @@ def _selftest() -> int:
             "dns": copy.deepcopy(automatic_snapshot["dns"]), "existing_doh": [], "rule_count": 0}
         assert probe.restore(automatic_snapshot) == []
         assert any("ResetServerAddresses" in x for x in scripts)
-        print("[6/7] OK DoH/防火墙命令构造、DHCP 自动恢复、回读与参数转义；无真实系统调用")
+        print("[6/8] OK DoH/防火墙命令构造、DHCP 自动恢复、回读与参数转义；无真实系统调用")
 
         # 显式 dry-run 即使在本模块运行的 Linux 之外也只走内存后端。
         dry_report = apply()
         assert dry_report.dry_run and dry_report.ok
         assert restore().ok
-        print("[7/7] OK USENV_DRY_RUN=1 强制内存后端；自测没有真实网络或系统调用")
-        print("=== dns 自测通过 7/7（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===")
+        print("[7/8] OK USENV_DRY_RUN=1 强制内存后端；自测没有真实网络或系统调用")
+
+        # 8) IDNA 的 UnicodeError 家族统一转为 DnsError；query_doh 构造失败也不访问 opener。
+        opened: list[object] = []
+
+        def forbidden_opener(*args: Any, **kwargs: Any) -> Any:
+            opened.append((args, kwargs))
+            raise AssertionError("非法查询名不应触发网络打开")
+
+        for invoke in (
+                lambda: _encode_qname("a" * 64),
+                lambda: query_doh(name="a" * 64, opener=forbidden_opener, message_id=1)):
+            try:
+                invoke()
+            except DnsError as exc:
+                assert "超长标签" in str(exc), str(exc)
+            except UnicodeError as exc:
+                raise AssertionError("UnicodeError 家族不得越过 DNS 异常契约") from exc
+            else:
+                raise AssertionError("超长标签必须以 DnsError 拒绝")
+        assert opened == []
+        print("[8/8] OK 超长标签统一 DnsError；query_doh 不外溢 UnicodeError 且 opener 零调用")
+        print("=== dns 自测通过 8/8（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===")
         return 0
     finally:
         if previous is None:

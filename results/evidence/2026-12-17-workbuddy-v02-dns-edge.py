@@ -79,15 +79,14 @@ case("A3 qname 超 253 拒绝", a3)
 
 
 def a4():
-    # 标签 >63 必须被拒绝；实现经 idna 编码先抛 UnicodeEncodeError（非 DnsError），
-    # 上游 query_doh 有 UnicodeError 兜底——记为异常类型口径不一致（非阻塞观察）。
+    # 2026-12-18 按 tasks/2026-12-18-doubao-dns-exception-contract.md 统一为 DnsError。
+    # 旧实现下 Windows 的 UnicodeEncodeError 与 17/17 历史输出不改；新契约不再接受该异常。
     try:
         dns._encode_qname("a" * 64)
-    except dns.DnsError:
+    except dns.DnsError as exc:
+        assert "超长标签" in str(exc), str(exc)
         return
-    except UnicodeEncodeError:
-        return
-    raise AssertionError("64 字符标签未拒绝")
+    raise AssertionError("64 字符标签未按新契约以 DnsError 拒绝")
 
 
 case("A4 标签超 63 拒绝", a4)

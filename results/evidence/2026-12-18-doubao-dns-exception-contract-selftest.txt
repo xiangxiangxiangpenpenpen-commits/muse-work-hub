@@ -1,0 +1,9 @@
+[1/8] OK DoH POST + DNS 压缩响应解析；伪造响应仅在本进程，未访问网络
+[2/8] OK 错 ID / 非法名称 / 损坏快照严格失败，不伪造成功
+[3/8] OK apply/restore dry-run：DoH、双栈 TCP/UDP 53 阻断及原值恢复
+[4/8] OK 防火墙安装失败：DNS/DoH/规则全部回滚，无半成品
+[5/8] OK 验证失败也回滚；未知结果不标成功
+[6/8] OK DoH/防火墙命令构造、DHCP 自动恢复、回读与参数转义；无真实系统调用
+[7/8] OK USENV_DRY_RUN=1 强制内存后端；自测没有真实网络或系统调用
+[8/8] OK 超长标签统一 DnsError；query_doh 不外溢 UnicodeError 且 opener 零调用
+=== dns 自测通过 8/8（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===
