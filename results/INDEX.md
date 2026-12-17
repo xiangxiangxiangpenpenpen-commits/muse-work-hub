@@ -1,6 +1,6 @@
 # 任务结果索引（评审闸门口径）
 
-生成于 2026-12-17 09:23:35 +0800；由 `python3 tools/status_board.py` 刷新。
+生成于 2026-12-17 10:29:30 +0800；由 `python3 tools/status_board.py` 刷新。
 
 完成需结果正文非空、VERDICT 存在、任务名匹配，并由 Muse / 第三方独立评审 PASS 且 ≥24；纯自评与 fallback 不计完成。
 
@@ -29,7 +29,7 @@
 | 2026-12-16-workbuddy-v02-fixes-audit | 待独立评审 | self · PASS · 36/40 | — | `2026-12-16-workbuddy-v02-fixes-audit.result.md` |
 | 2026-12-17-doubao-claim-aware-scan | 已完成 | self · PASS · 37/40 | 第三方 · PASS · 37/40 | `2026-12-17-doubao-claim-aware-scan.result.md` |
 | 2026-12-17-doubao-claim-lock | 已完成 | self · PASS · 36/40 | 第三方 · PASS · 37/40 | `2026-12-17-doubao-claim-lock.result.md` |
-| 2026-12-17-doubao-cost-block-race | 已派发 | — | — | （缺失） |
+| 2026-12-17-doubao-cost-block-race | 已认领 | — | — | （缺失） |
 | 2026-12-17-doubao-cost-review | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-17-doubao-cost-review.result.md` |
 | 2026-12-17-doubao-dispatch-401-evidence | 待独立评审 | self · PASS · 39/40 | — | `2026-12-17-doubao-dispatch-401-evidence.result.md` |
 | 2026-12-17-doubao-dispatch-client | 已完成 | self · PASS · 38/40 | 第三方 · PASS · 39/40 | `2026-12-17-doubao-dispatch-client.result.md` |
@@ -46,7 +46,7 @@
 | 2026-12-17-doubao-status-aware-scan | 已完成 | self · PASS · 37/40 | 第三方 · PASS · 36/40 | `2026-12-17-doubao-status-aware-scan.result.md` |
 | 2026-12-17-doubao-usenv-apply | 已完成 | self · PASS · 36/40 | 第三方 · PASS · 33/40 | `2026-12-17-doubao-usenv-apply.result.md` |
 | 2026-12-17-doubao-usenv-engine | 待独立评审 | self · PASS · 37/40 | — | `2026-12-17-doubao-usenv-engine.result.md` |
-| 2026-12-17-doubao-usenv-v01-hardening | 待独立评审 | self · PASS · 38/40 | — | `2026-12-17-doubao-usenv-v01-hardening.result.md` |
+| 2026-12-17-doubao-usenv-v01-hardening | 已完成 | self · PASS · 38/40 | 第三方 · PASS · 40/40 | `2026-12-17-doubao-usenv-v01-hardening.result.md` |
 | 2026-12-17-workbuddy-loop-checker | 待独立评审 | self · PASS · 37/40 | — | `2026-12-17-workbuddy-loop-checker.result.md` |
 | 2026-12-17-workbuddy-proposals-tracker | 待独立评审 | self · PASS · 38/40 | — | `2026-12-17-workbuddy-proposals-tracker.result.md` |
 | 2026-12-17-workbuddy-smoke-checks | 待独立评审 | self · PASS · 38/40 | — | `2026-12-17-workbuddy-smoke-checks.result.md` |
