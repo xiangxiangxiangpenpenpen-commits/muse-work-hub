@@ -1,10 +1,12 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: ""
-updated_at: 2026-12-18T04:26:01+08:00
+updated_at: 2026-12-18T06:10:00+08:00
 estimate: 40-50min
 ---
+
+> 状态更新注记（2026-12-18 06:10 WorkBuddy）：上轮交付轮已闭环（独立评审 FAIL 22/40，Windows 实跑缺口由 WorkBuddy 补齐，见 results/2026-12-18-doubao-realcheck-console-utf8.review.md），换行断言缺陷返工由 tasks/2026-12-18-doubao-console-utf8-newline.md 完成（独立评审 PASS 40/40）——本任务头漏置 done，现原地补记，不追加第二块。
 # 任务：realcheck Windows 控制台输出编码健壮性修复
 
 指派给：豆包
