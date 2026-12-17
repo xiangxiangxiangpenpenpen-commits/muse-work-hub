@@ -1345,7 +1345,7 @@ def cmd_selftest() -> None:
                        ("COST_MONTHLY_LIMIT", saved_limit43b)):
             if _v is not None:
                 os.environ[_k] = _v
-    print("  [43/45] 畸形 usage 容错记账 OK")
+    print("  [43/47] 畸形 usage 容错记账 OK")
 
     # 44) block 达线不阻断免费 offline（返工点 2）：无密钥路径先放行，
     #     真实 API 调用仍被拦截
@@ -1390,7 +1390,7 @@ def cmd_selftest() -> None:
             os.environ["WB_NK2_KEY"] = saved_key44
         else:
             os.environ.pop("WB_NK2_KEY", None)
-    print("  [44/45] block 不阻断 offline OK")
+    print("  [44/47] block 不阻断 offline OK")
 
     # 45) 账本合法 JSON 但非对象（[]/"x"/5/null）按坏行跳过（返工点 3），
     #     month_summary 不崩、有效记录照常汇总
@@ -1407,7 +1407,7 @@ def cmd_selftest() -> None:
         s45 = tracker45.month_summary("2026-12")
         assert s45["api_calls"] == 1 and s45["tokens"] == 1000, \
             f"非对象行应被跳过、有效记录照常汇总: {s45}"
-    print("  [45/45] 账本非对象行容错 OK")
+    print("  [45/47] 账本非对象行容错 OK")
 
     # 46) block 模式并发预占/提交：20 线程、limit=10，真实 BaseAdapter.run()
     #     路径只允许 10 次进入 API 替身；warn 模式仍允许多次超额调用。
@@ -1476,9 +1476,50 @@ def cmd_selftest() -> None:
                 "warn 模式超额成功调用仍应全部入账"
     finally:
         reset_tracker()
-    print("  [46/46] block 并发预占与 warn 语义回归 OK")
+    print("  [46/47] block 并发预占与 warn 语义回归 OK")
 
-    print("=== 自检通过 46/46 ===")
+    # 47) 非 dict usage 容错（返工点 1 补闭环，豆包 N7 独立评审发现）：
+    #     usage 为字符串/非空数组/数字时成功调用不逃出 run()、按 0 token 入账
+    class _NonDictUsageAdapter(_BaseAdapter):
+        name = "nondict-usage"
+        model = "nondict-usage-model"
+
+        def __init__(self, usage):
+            super().__init__("WB_ST47_KEY", "WB_ST47_URL", "WB_ST47_MODEL",
+                             "http://localhost:1", "nondict-usage-model")
+            self._usage = usage
+
+        def _call_api(self, prompt):
+            return "ok", self._usage
+
+    saved_key47 = os.environ.pop("WB_ST47_KEY", None)
+    try:
+        os.environ["WB_ST47_KEY"] = "test-key"
+        reset_tracker()
+        with tempfile.TemporaryDirectory() as td:
+            tracker47 = CostTracker(_Path(td) / "data" / "cost.jsonl",
+                                    prices={"*": 0.0}, monthly_limit=1000)
+            _cost_mod._tracker = tracker47
+            for bad_usage47 in ("bad", ["bad"], 42):
+                r47 = _NonDictUsageAdapter(bad_usage47).run("hi")
+                assert r47.ok and r47.mode == "api", \
+                    f"非 dict usage {bad_usage47!r} 不应让成功调用失败: {r47.mode}"
+                assert r47.tokens_in == 0 and r47.tokens_out == 0, \
+                    f"非 dict usage {bad_usage47!r} 应按 0 token: {r47.tokens_in}/{r47.tokens_out}"
+            rows47 = tracker47.month_summary("2026-12")
+            assert rows47["api_calls"] == 3, \
+                f"三次非 dict usage 成功调用必须全部入账: {rows47}"
+            assert rows47["tokens"] == 0, \
+                f"非 dict usage 应按 0 token 汇总: {rows47}"
+    finally:
+        reset_tracker()
+        if saved_key47 is not None:
+            os.environ["WB_ST47_KEY"] = saved_key47
+        else:
+            os.environ.pop("WB_ST47_KEY", None)
+    print("  [47/47] 非 dict usage 容错记账 OK")
+
+    print("=== 自检通过 47/47 ===")
 
 
 def main() -> None:

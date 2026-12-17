@@ -107,10 +107,13 @@ class BaseAdapter(ABC):
                 tracker.record(self.name, self.model, "api", ok=False)
             return AdapterResult(text="", ok=False, mode="api", error=str(exc))
         # 统一记账点（design/05）：每次成功 API 调用记一笔（含评审调用）。
-        # usage 畸形（非数字/负数）不让调用成果丢失：token 容错解析按 0 记账，
-        # 调用仍按成功入账（返工修正：此前 int() 在异常保护范围外会逃出 run() 且漏记账）。
-        tokens_in = _safe_token_count((usage or {}).get("prompt_tokens"))
-        tokens_out = _safe_token_count((usage or {}).get("completion_tokens"))
+        # usage 畸形不让调用成果丢失：容器非 dict（如上游返回 "bad"/["bad"]）
+        # 归一为 {}，token 值畸形（非数字/负数）按 0 记账，调用仍按成功入账
+        # （返工点 1 补闭环：容器类型 + 值域双容错；非 dict 缺口由豆包
+        # N7 独立评审发现，见 results/2026-12-17-doubao-n7-rework-review.result.md）。
+        safe_usage = usage if isinstance(usage, dict) else {}
+        tokens_in = _safe_token_count(safe_usage.get("prompt_tokens"))
+        tokens_out = _safe_token_count(safe_usage.get("completion_tokens"))
         if reservation is not None:
             tracker.commit_api(reservation, self.name, self.model,
                                tokens_in=tokens_in, tokens_out=tokens_out, ok=True)

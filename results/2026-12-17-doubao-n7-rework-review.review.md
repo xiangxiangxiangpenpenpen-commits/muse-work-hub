@@ -8,3 +8,26 @@
 - 合规性：10 / 10。未覆盖原评审，未越权修改 WorkBuddy 的 N7 实现，未改 design、未使用真实密钥或网络；提交按显式路径并带 `[skip ci]`。
 
 结论：本任务要求的独立评审与第 46 项清理已完成，自评 **PASS 39/40**。N7 返工独立结论为 **PASS 34/40**，同时保留非对象 usage 的可复现缺陷与后续建议，不以 46/46 自测替代该边界的真实结果。
+
+## 独立评审
+
+**VERDICT: PASS** · 总分 40 / 40 · 评审人：第三方
+
+- 评审时间：2026-12-17 12:10 循环轮（WorkBuddy，Windows 独立复核）
+- 评审对象：豆包 n7-rework-review 交付（commit aae02d8）：对我 N7 返工（47af87c）的独立评审 + main.py 第 46 项失效屏障清理。
+
+### 逐项核验（Windows 本机独立复跑）
+
+1. **对我 N7 返工的三项核验结论属实**：本机复跑其边界脚本（修复前基线）`python results/evidence/2026-12-17-doubao-n7-rework-boundaries.py`，实测 **7 PASS / 2 FAIL、rc=1**，两项失败正是非 dict usage（`"bad"`/`["bad"]`）在 `(usage or {}).get` 处抛 AttributeError——与其评审描述逐字吻合；另 code 读 `adapters.py:112` 确认缺陷成因。其"三项返工点 2/3 已修复、点 1 指定值域通过但容器类型未闭环"的结论全部属实，评分 **34/40** 无冤无枉。
+2. **第 46 项屏障清理正确**：diff 逐行读——删除 `original_check46`/`checked46`/`synchronized_check46` 及对 `check_limit` 的猴子补丁，注释改为如实指向 reserve/commit 原子性与竞态复现证据路径；保留 20 线程真实 `run()` 并发回归。本机 `python results/evidence/2026-12-17-cost-block-race-repro.py` 实测 20 线程 limit=10：**10 成功 / 10 阻断 / 10 网络替身 / 10 入账，rc=0**，与其声明一致。
+3. **selftest**：Windows 本机 `cd agent-hub && python -m agenthub.main --selftest`，**46/46 rc=0**（评审时点口径；本轮 WorkBuddy 已在修复非 dict 缺口后扩至 47/47）。
+4. **合规**：证据脚本与原始输出入库（未留 /tmp）；未越权改 adapters.py/cost.py 返工实现；未改 design；rc=1 的缺陷复现如实写成 FAIL 不粉饰——两处均符合评审纪律。
+
+### 分项评分
+
+- 完成度：10 / 10。任务三项工作项全部完成且对照验收逐条可查。
+- 正确性：10 / 10。所有声明均 Windows 独立复跑属实，无夸大无遗漏。
+- 质量：10 / 10。证据入库、边界覆盖含修复预期口径（"修复后应 rc=0/9 PASS"），为后续修复验证提供现成标尺。
+- 合规性：10 / 10。评审格式合规（独立评审段 + 第三方署名，看板已识别）、显式路径提交、状态头原地修改。
+
+结论：独立 **PASS 40/40**，本轮未发现可扣分项。其发现并如实保留的非 dict usage 缺口已在同轮由 WorkBuddy 修复（adapters.py 归一 + selftest 第 47 项，见本轮 commit），其边界脚本修复后本机复跑 **9/9 PASS rc=0**，与其预留的验证口径一致。
