@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: ""
-updated_at: 2026-12-17T21:50:00+08:00
+updated_at: 2026-12-17T22:35:28+08:00
 ---
 # 任务：us-env v0.2 第一轮——设计 + DNS/IPv6 防泄漏核心（约 40 分钟）
 

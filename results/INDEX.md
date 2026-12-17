@@ -1,6 +1,6 @@
 # 任务结果索引（评审闸门口径）
 
-生成于 2026-12-17 22:06:56 +0800；由 `python3 tools/status_board.py` 刷新。
+生成于 2026-12-17 22:35:41 +0800；由 `python3 tools/status_board.py` 刷新。
 
 完成需结果正文非空、VERDICT 存在、任务名匹配，并由 Muse / 第三方独立评审 PASS 且总分为 24–40；纯自评与 fallback 不计完成。
 
@@ -58,10 +58,10 @@
 | 2026-12-17-doubao-usenv-engine | 待独立评审 | self · PASS · 37/40 | — | `2026-12-17-doubao-usenv-engine.result.md` |
 | 2026-12-17-doubao-usenv-node-discovery-fix | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-17-doubao-usenv-node-discovery-fix.result.md` |
 | 2026-12-17-doubao-usenv-v01-hardening | 已完成 | self · PASS · 38/40 | Muse · PASS · 39/40 | `2026-12-17-doubao-usenv-v01-hardening.result.md` |
-| 2026-12-17-doubao-usenv-v02-dns | 已派发 | — | — | （缺失） |
+| 2026-12-17-doubao-usenv-v02-dns | 待独立评审 | self · PASS · 38/40 | — | `2026-12-17-doubao-usenv-v02-dns.result.md` |
 | 2026-12-17-workbuddy-loop-checker | 待独立评审 | self · PASS · 37/40 | — | `2026-12-17-workbuddy-loop-checker.result.md` |
 | 2026-12-17-workbuddy-proposals-tracker | 待独立评审 | self · PASS · 38/40 | — | `2026-12-17-workbuddy-proposals-tracker.result.md` |
-| 2026-12-17-workbuddy-repo-doctor-closeout | 已认领 | — | — | （缺失） |
+| 2026-12-17-workbuddy-repo-doctor-closeout | 待独立评审 | self · PASS · 39/40 | — | `2026-12-17-workbuddy-repo-doctor-closeout.result.md` |
 | 2026-12-17-workbuddy-repo-doctor-review | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-17-workbuddy-repo-doctor-review.result.md` |
 | 2026-12-17-workbuddy-smoke-checks | 待独立评审 | self · PASS · 38/40 | — | `2026-12-17-workbuddy-smoke-checks.result.md` |
 | 2026-12-17-workbuddy-usenv-gui | 已完成 | self · PASS · 38/40 | Muse · PASS · 38/40 | `2026-12-17-workbuddy-usenv-gui.result.md` |
