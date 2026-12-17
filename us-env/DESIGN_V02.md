@@ -158,6 +158,7 @@ def status() -> TimeReport
 ### 3.2 DoH 报文与安全
 
 - 标准库构造 RFC 1035 DNS wire query，POST `application/dns-message`，仅接受 A/AAAA、匹配 ID、未截断且问题段匹配的响应。
+- `message_id` 取值 0–65535，非法值抛 `DnsError`（`bool` 也视为非法）；opener 仅自测注入，任意第三方 opener 异常不在传输层转换承诺内。
 - 解析压缩名称时检测越界、指针成环和长度上限；响应最大 64 KiB。
 - TLS 使用 `ssl.create_default_context()`，没有 `CERT_NONE`、关闭主机名检查或自定义明文 HTTP 回退。
 - 固定公共 DNS IP 不是代理节点凭据；日志不记录节点配置、secret 或订阅。

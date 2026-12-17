@@ -1,0 +1,14 @@
+$ PYTHONDONTWRITEBYTECODE=1 python3 results/evidence/2026-12-18-workbuddy-dns-contract-edge.py
+[PASS] W1 超长标签→DnsError(语义+__cause__)
+[PASS] W2 空名→DnsError 不外溢
+[PASS] W3 连续点→DnsError 不外溢
+[PASS] W4 正常名编码保真
+[PASS] W5 query_doh 超长标签→DnsError+opener零调用
+[PASS] W6 非承诺opener ValueError原样外溢
+[PASS] W7 合法IDNA达opener且非承诺异常外溢
+[PASS] W8 message_id=70000→DnsError+opener零调用
+[PASS] W9 message_id=-1→DnsError+opener零调用
+
+=== WorkBuddy 独立边界实测：9 PASS / 0 FAIL（共 9）===
+
+EXIT_CODE=0

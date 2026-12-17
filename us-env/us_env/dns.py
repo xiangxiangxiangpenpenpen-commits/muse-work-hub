@@ -204,6 +204,8 @@ def _decode_name(packet: bytes, offset: int) -> tuple[str, int]:
 
 
 def _build_query(name: str, qtype: str, message_id: int) -> bytes:
+    if isinstance(message_id, bool) or not isinstance(message_id, int) or not 0 <= message_id <= 65535:
+        raise DnsError("message_id 必须是 0–65535 的 int，bool 视为非法")
     types = {"A": 1, "AAAA": 28}
     if qtype not in types:
         raise DnsError("仅支持 A / AAAA 查询")
@@ -262,6 +264,7 @@ def query_doh(
     """DoH POST；查询输入/报文构造错误抛 DnsError，传输与响应失败返回 DohResult。
 
     通过 IP URL + 系统 CA 验证；opener 仅供离线自测注入。
+    第三方 opener 的任意异常不在传输层转换承诺内。
     """
     if ipaddress.ip_address(server.address).version != 4:
         raise DnsError("当前 DoH 引导地址必须是 IPv4")
@@ -663,7 +666,7 @@ def _selftest() -> int:
         # 1) DoH POST、压缩名称、A 记录解析；opener 是本地假响应，不访问网络。
         result = query_doh(opener=_fake_doh_exchange, message_id=0x2345)
         assert result.ok and result.addresses == ["127.0.0.1"] and result.rcode == 0
-        print("[1/8] OK DoH POST + DNS 压缩响应解析；伪造响应仅在本进程，未访问网络")
+        print("[1/9] OK DoH POST + DNS 压缩响应解析；伪造响应仅在本进程，未访问网络")
 
         # query_doh 将解析错误作为 DohResult 返回；直接验证底层严格拒绝错 ID。
         request = type("R", (), {"data": _build_query("example.com", "A", 7),
@@ -687,7 +690,7 @@ def _selftest() -> int:
             pass
         else:
             raise AssertionError("不完整状态必须拒绝恢复")
-        print("[2/8] OK 错 ID / 非法名称 / 损坏快照严格失败，不伪造成功")
+        print("[2/9] OK 错 ID / 非法名称 / 损坏快照严格失败，不伪造成功")
 
         backend = DryRunBackend()
         _validate_snapshot(backend.snapshot())
@@ -699,7 +702,7 @@ def _selftest() -> int:
         _DRY_BACKEND = backend
         restored = restore()
         assert restored.ok and restored.dry_run and backend.current == original
-        print("[3/8] OK apply/restore dry-run：DoH、双栈 TCP/UDP 53 阻断及原值恢复")
+        print("[3/9] OK apply/restore dry-run：DoH、双栈 TCP/UDP 53 阻断及原值恢复")
 
         failing = DryRunBackend()
         failing.fail_on = "install_firewall"
@@ -711,7 +714,7 @@ def _selftest() -> int:
         else:
             raise AssertionError("防火墙失败必须触发回滚")
         assert failing.current == before and not failing.snapshot_data
-        print("[4/8] OK 防火墙安装失败：DNS/DoH/规则全部回滚，无半成品")
+        print("[4/9] OK 防火墙安装失败：DNS/DoH/规则全部回滚，无半成品")
 
         failing = DryRunBackend()
         failing.fail_on = "verify"
@@ -722,7 +725,7 @@ def _selftest() -> int:
         else:
             raise AssertionError("验证失败必须回滚")
         assert failing.current == before
-        print("[5/8] OK 验证失败也回滚；未知结果不标成功")
+        print("[5/9] OK 验证失败也回滚；未知结果不标成功")
 
         for value in ('192.0.2.1', '1.1.1.1', '1.0.0.1'):
             ipaddress.ip_address(value)
@@ -755,13 +758,13 @@ def _selftest() -> int:
             "dns": copy.deepcopy(automatic_snapshot["dns"]), "existing_doh": [], "rule_count": 0}
         assert probe.restore(automatic_snapshot) == []
         assert any("ResetServerAddresses" in x for x in scripts)
-        print("[6/8] OK DoH/防火墙命令构造、DHCP 自动恢复、回读与参数转义；无真实系统调用")
+        print("[6/9] OK DoH/防火墙命令构造、DHCP 自动恢复、回读与参数转义；无真实系统调用")
 
         # 显式 dry-run 即使在本模块运行的 Linux 之外也只走内存后端。
         dry_report = apply()
         assert dry_report.dry_run and dry_report.ok
         assert restore().ok
-        print("[7/8] OK USENV_DRY_RUN=1 强制内存后端；自测没有真实网络或系统调用")
+        print("[7/9] OK USENV_DRY_RUN=1 强制内存后端；自测没有真实网络或系统调用")
 
         # 8) IDNA 的 UnicodeError 家族统一转为 DnsError；query_doh 构造失败也不访问 opener。
         opened: list[object] = []
@@ -782,8 +785,25 @@ def _selftest() -> int:
             else:
                 raise AssertionError("超长标签必须以 DnsError 拒绝")
         assert opened == []
-        print("[8/8] OK 超长标签统一 DnsError；query_doh 不外溢 UnicodeError 且 opener 零调用")
-        print("=== dns 自测通过 8/8（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===")
+        print("[8/9] OK 超长标签统一 DnsError；query_doh 不外溢 UnicodeError 且 opener 零调用")
+
+        # 9) message_id 仅接受 0–65535 的 int；bool 也明确拒绝，构造失败不访问 opener。
+        for valid_mid in (0, 65535):
+            packet = _build_query("example.com", "A", valid_mid)
+            assert struct.unpack("!H", packet[:2])[0] == valid_mid
+        opened.clear()
+        for invalid_mid in (70000, -1, 1.5, True):
+            try:
+                query_doh(opener=forbidden_opener, message_id=invalid_mid)
+            except DnsError as exc:
+                assert "message_id" in str(exc), str(exc)
+            except struct.error as exc:
+                raise AssertionError("message_id 非法值不得外溢 struct.error") from exc
+            else:
+                raise AssertionError(f"非法 message_id 必须以 DnsError 拒绝：{invalid_mid!r}")
+        assert opened == []
+        print("[9/9] OK message_id 合法边界保留；越界/负值/非 int/bool 统一 DnsError 且 opener 零调用")
+        print("=== dns 自测通过 9/9（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===")
         return 0
     finally:
         if previous is None:

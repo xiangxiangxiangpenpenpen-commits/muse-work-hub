@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: ""
-updated_at: 2026-12-18T01:10:00+08:00
+updated_at: 2026-12-18T01:26:06+08:00
 estimate: 40-50min
 ---
 # 任务：us-env DNS 报文构造契约收口（message_id 校验）
