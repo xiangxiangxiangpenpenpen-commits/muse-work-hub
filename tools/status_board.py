@@ -224,7 +224,9 @@ def parse_review(path: Path | None) -> dict:
         return result
     result["fallback"] = bool(re.search(
         r"none\s*\(?fallback|模式[：:]\s*fallback|评审模型[：:]\s*none", text[:1600], re.I))
-    sections = re.split(r"(?im)^##\s*独立评审\s*$", text, maxsplit=1)
+    # 兼容 "## 独立评审" 与 "## 独立评审（Muse）" 等带括号后缀的标题（2026-12-17：5 份 Muse 评审用后缀标题，
+    # 精确匹配导致分节失败、自评列显示为 "—"；独立评审虽经 fallback 兜住，自评信息仍丢失）。
+    sections = re.split(r"(?im)^##\s*独立评审(?:[（(][^）)]*[）)])?\s*$", text, maxsplit=1)
     if len(sections) == 2:
         self_block, independent_block = sections
         self_review = parse_verdict(self_block)

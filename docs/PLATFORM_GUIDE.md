@@ -156,6 +156,8 @@ python3 tools/claim.py release <任务名>
 
 评审打分：0–40 分，**≥24 才能 PASS**，分项为完成度 / 正确性 / 质量 / 合规性（各 10 分）。阈值由 `REVIEW_MIN_SCORE` 控制，默认 24；看板发现总分低于 24 即使文本写 PASS 也强制按 REVIEW 处理。
 
+**证据哈希口径（2026-12-17 起）：** 结果/证据文件如声明 SHA-256，一律按 **LF 归一化内容**（`\r\n`→`\n`）计算并在文中注明口径。仓库索引为 LF 而 Windows 工作树 checkout 为 CRLF（`git ls-files --eol` 可实证），直接对本地文件求哈希会与声明值不符，产生假差异（2026-12-17 usage-container-review 轮实际发生，核验多绕一步）。
+
 **工人自评格式（首行）：**
 
 ```markdown
