@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: ""
-updated_at: 2026-12-17T21:20:00+08:00
+updated_at: 2026-12-17T21:26:50+08:00
 estimate: 40-50min
 ---
 # 任务：独立评审 WorkBuddy repodoc 更正两处 + 出具 45→44 差值逐项清单（约 40–50 分钟）
