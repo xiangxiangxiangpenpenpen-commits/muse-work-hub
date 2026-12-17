@@ -1,0 +1,13 @@
+$ PYTHONDONTWRITEBYTECODE=1 python3 us-env/tools/real_machine_check.py --output-dir /tmp/realcheck-linux-precheck
+[环境] Windows=否；系统=Linux-6.6.95.bck.4-rc6-amd64-x86_64-with-glibc2.35；版本=UNKNOWN
+[权限] 管理员=UNKNOWN
+[模式] USENV_DRY_RUN 已设置=否；强制 dry-run=否
+[Clash] 进程数=UNKNOWN
+[TUN] apply._tun_status=UNKNOWN；匹配适配器数=UNKNOWN
+[快照] UNKNOWN（未采集或采集失败，不以空配置冒充）
+[预检] NOT_WINDOWS；READY 仅表示只读预检条件齐备；七类真机结果初始均为 UNKNOWN
+[记录] /tmp/realcheck-linux-precheck/precheck-20261217T192650Z.md（新建）
+[哈希] /tmp/realcheck-linux-precheck/precheck-20261217T192650Z.sha256（SHA-256，LF 归一化）
+[边界] 本次仅只读预检；七类真机验收仍为 UNKNOWN。
+
+EXIT_CODE=0

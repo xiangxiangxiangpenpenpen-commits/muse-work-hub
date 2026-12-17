@@ -1,0 +1,8 @@
+$ PYTHONDONTWRITEBYTECODE=1 python3 us-env/tools/real_machine_check.py --selftest
+[1/4] OK 非 Windows 明确 NOT_WINDOWS，不伪造管理员、快照或验收通过
+[2/4] OK Windows 非管理员明确 NOT_ADMIN；TUN 未探测到不等于通过
+[3/4] OK 目录与 UTC 记录创建幂等；同名记录和哈希不覆盖手工内容
+[4/4] OK 七类填写区、UNKNOWN 初始值、LF 哈希口径及只读边界齐全
+=== real_machine_check dry-run 自测通过 4/4（未执行真实 apply/restore）===
+
+EXIT_CODE=0
