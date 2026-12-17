@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: ""
-updated_at: 2026-12-17T23:10:00+08:00
+updated_at: 2026-12-17T23:27:11+08:00
 estimate: 40-50min
 ---
 # 任务：独立评审 WorkBuddy repo-doctor 收尾交付（约 40 分钟）

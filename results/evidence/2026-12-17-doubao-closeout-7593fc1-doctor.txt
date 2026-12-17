@@ -1,0 +1,65 @@
+REPO_DOCTOR root=/tmp/muse-closeout-7593fc1
+任务 61 · 确定问题 3 · 需 Muse 判断 51 · 工具限制 0
+
+## 确定问题 (3)
+[INDEX_STATUS] results/INDEX.md — 2026-12-17-workbuddy-repo-doctor-closeout：INDEX 为 '已认领'，评审文件判定为 '待独立评审'
+[INDEX_REVIEW] results/INDEX.md — 2026-12-17-workbuddy-repo-doctor-closeout 第 3 列与评审文件不一致：INDEX '—'，应为 'self · PASS · 39/40'
+[INDEX_RESULT] results/INDEX.md — 2026-12-17-workbuddy-repo-doctor-closeout：结果文件应为 2026-12-17-workbuddy-repo-doctor-closeout.result.md，INDEX 为 （缺失）
+
+## 需 Muse 判断 (51)
+[LEGACY_RESULT] results/2026-12-15-gushi.md — 使用旧命名回退，对应任务 2026-12-15-workbuddy-gushi
+[TASK_REVIEW_MISSING] tasks/2026-12-16-doubao-index-refresh.md — 结果已存在，等待评审回写
+[TASK_PENDING] tasks/2026-12-17-doubao-usenv-v02-dns.md — 任务尚无结果文件
+[PLACEHOLDER_TOMBSTONE] results/2026-12-16-doubao-workflow-retry.result.md — 作废占位被真实别名结果遮蔽，保留用于旧网关防重消费
+[PLACEHOLDER_TOMBSTONE] results/2026-12-16-doubao-workflow-retry.review.md — 作废占位评审，保留用于说明与防重消费
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-codex-design.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-doubao-guide-freshness.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-doubao-platform-guide.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-doubao-platform-quickref.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-doubao-status-auto-refresh-retry.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-doubao-status-auto-refresh.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-workbuddy-dag.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-workbuddy-failure-handling.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-workbuddy-file-queue.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-workbuddy-fix-design-docs.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-workbuddy-idempotency.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-workbuddy-resident-runner.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-workbuddy-resident-smoke.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-workbuddy-security-audit.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-workbuddy-v02-enhance.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-16-workbuddy-v02-fixes-audit.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-17-doubao-dispatch-401-evidence.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-17-doubao-repo-doctor.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-17-doubao-review-gate.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-17-doubao-usenv-engine.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-17-workbuddy-loop-checker.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-17-workbuddy-proposals-tracker.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-17-workbuddy-repo-doctor-closeout.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-17-workbuddy-smoke-checks.review.md — 目前只有自评或评审未署名，不能计完成
+[REVIEW_PENDING_INDEPENDENT] results/2026-12-17-workbuddy-usenv-requirements.review.md — 目前只有自评或评审未署名，不能计完成
+[INLINE_REFERENCE_MISSING] docs/PLATFORM_GUIDE.md:354 — 反引号路径不存在（可能是示例或运行时文件）：tasks/2026-12-16-doubao-demo.md
+[INLINE_REFERENCE_MISSING] docs/PLATFORM_GUIDE.md:357 — 反引号路径不存在（可能是示例或运行时文件）：results/2026-12-16-doubao-demo.result.md
+[INLINE_REFERENCE_MISSING] results/2026-12-16-doubao-next-step-suggestions.md:39 — 反引号路径不存在（可能是示例或运行时文件）：tasks/2026-12-16-doubao-repo-doctor.md
+[INLINE_REFERENCE_MISSING] results/2026-12-16-doubao-next-step-suggestions.md:77 — 反引号路径不存在（可能是示例或运行时文件）：tasks/2026-12-16-doubao-review-visibility.md
+[INLINE_REFERENCE_MISSING] results/2026-12-16-doubao-next-step-suggestions.md:104 — 反引号路径不存在（可能是示例或运行时文件）：tasks/2026-12-16-doubao-offline-e2e-drill.md
+[INLINE_REFERENCE_MISSING] results/2026-12-16-doubao-next-step-suggestions.md:133 — 反引号路径不存在（可能是示例或运行时文件）：tasks/2026-12-16-doubao-resident-acceptance.md
+[INLINE_REFERENCE_MISSING] results/2026-12-16-workbuddy-failure-handling.result.md:36 — 反引号路径不存在（可能是示例或运行时文件）：results/failures/flaky.failed.md
+[INLINE_REFERENCE_MISSING] results/2026-12-16-workbuddy-resident-runner.result.md:30 — 反引号路径不存在（可能是示例或运行时文件）：agent-hub/data/heartbeat.json
+[INLINE_REFERENCE_MISSING] results/2026-12-16-workbuddy-resident-smoke.result.md:92 — 反引号路径不存在（可能是示例或运行时文件）：scripts/_probe2.cmd
+[INLINE_REFERENCE_MISSING] results/2026-12-17-doubao-claim-aware-scan.result.md:5 — 反引号路径不存在（可能是示例或运行时文件）：tools/hub.py
+[INLINE_REFERENCE_MISSING] results/2026-12-17-doubao-cost-review.review.md:22 — 反引号路径不存在（可能是示例或运行时文件）：agent-hub/_wb_repro.py
+[INLINE_REFERENCE_MISSING] results/2026-12-17-doubao-dispatch-server.result.md:49 — 反引号路径不存在（可能是示例或运行时文件）：tasks/2026-12-17-doubao-curl-smoke.md
+[INLINE_REFERENCE_MISSING] results/2026-12-17-doubao-e2e-failure-archive.result.md:47 — 反引号路径不存在（可能是示例或运行时文件）：results/failures/aa-e2e-bad.2a351a94.failed.md
+[INLINE_REFERENCE_MISSING] results/2026-12-17-doubao-offline-e2e.result.md:41 — 反引号路径不存在（可能是示例或运行时文件）：results/failures/aa-e2e-bad.failed.md
+[INLINE_REFERENCE_MISSING] results/2026-12-17-doubao-repodoc-review.review.md:23 — 反引号路径不存在（可能是示例或运行时文件）：tasks/2026-12-17-doubao-repo-doctor-fixes.claim.json
+[INLINE_REFERENCE_MISSING] results/2026-12-17-workbuddy-proposals-tracker.result.md:6 — 反引号路径不存在（可能是示例或运行时文件）：tasks/2026-12-17-workbuddy-proposals-tracker.claim.json
+[INLINE_REFERENCE_MISSING] results/2026-12-17-workbuddy-repo-doctor-closeout.result.md:13 — 反引号路径不存在（可能是示例或运行时文件）：tasks/2026-12-16-doubao-demo.md
+[INLINE_REFERENCE_MISSING] results/2026-12-17-workbuddy-repo-doctor-closeout.result.md:13 — 反引号路径不存在（可能是示例或运行时文件）：results/2026-12-16-doubao-demo.result.md
+[INLINE_REFERENCE_MISSING] results/2026-12-17-workbuddy-repo-doctor-review.result.md:39 — 反引号路径不存在（可能是示例或运行时文件）：tasks/2026-12-17-doubao-repo-doctor-fixes.claim.json
+[INLINE_REFERENCE_MISSING] results/2026-12-17-workbuddy-usenv-gui.result.md:7 — 反引号路径不存在（可能是示例或运行时文件）：tasks/2026-12-17-workbuddy-usenv-gui.claim.json
+[INLINE_REFERENCE_MISSING] results/2026-12-17-workbuddy-usenv-integration.result.md:20 — 反引号路径不存在（可能是示例或运行时文件）：tools/verify_v01.py
+
+## 工具限制 (0)
+无
+
+EXIT_CODE=1

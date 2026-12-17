@@ -1,0 +1,18 @@
+[PASS] A1 压缩指针自环拒绝
+[PASS] A2 前向指针解析不死循环
+[PASS] A3 qname 超 253 拒绝
+[FAIL] A4 标签超 63 拒绝 — UnicodeError: label too long
+[PASS] A5 尾点与 IDN 编码
+[PASS] A6 仅 A/AAAA
+[PASS] B1 TC 位拒绝
+[PASS] B2 SERVFAIL 报错
+[PASS] B3 问题段 qtype 不匹配拒绝
+[PASS] B4 CNAME-only 不崩溃且不误判成功
+[PASS] B5 超限响应拒绝
+[PASS] B6 NXDOMAIN 明确失败
+[PASS] C1 七种篡改快照全部拒绝
+[PASS] C2 save_snapshot 校验与原子落盘
+[PASS] C3 dry-run apply/restore 往返 + 空状态拒绝
+[PASS] C4 二轮 apply/restore 无残留
+[PASS] C5 PowerShell 引号转义
+=== WorkBuddy 边界实测 16/17 ===

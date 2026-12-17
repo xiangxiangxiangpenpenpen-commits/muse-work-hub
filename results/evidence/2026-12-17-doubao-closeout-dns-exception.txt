@@ -1,0 +1,4 @@
+direct__encode_qname=UnicodeError: label too long
+query_doh=UnicodeError: label too long
+opener_calls=0（异常发生在 opener/try 之前）
+=== 复核 2/2：扣分成立；query_doh 也向外抛 UnicodeError 家族异常（非 DnsError） ===
