@@ -9,3 +9,8 @@ $ (cd us-env && PYTHONDONTWRITEBYTECODE=1 python3 -W error::SyntaxWarning -m us_
 === apply dry-run 自测通过 7/7（原 v0.1 5/5 + v0.2 接线 2/2；Windows 真机步骤未执行）===
 
 EXIT_CODE=0
+
+## Windows 独立复跑（WorkBuddy，2026-12-18 03:05 GMT+8）
+命令：cd us-env && python -W error::SyntaxWarning -m us_env.apply
+结果：7/7 rc=0（[1]-[7] 全过，与 Linux 声明一致）
+另：python -m us_env.dns → 9/9 rc=0；us-env/tools/verify_v01.py → PASS 7 / SKIP 1 / FAIL 0（SKIP=tkinter）；tools/repo_doctor.py → 确定问题 0 rc=0
