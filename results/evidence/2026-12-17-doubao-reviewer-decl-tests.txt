@@ -1,0 +1,71 @@
+PYTHON: 3.12.11
+
+COMMAND: /opt/python3.12/bin/python3 results/evidence/2026-12-17-doubao-status-board-boundaries.py
+PASS test_exact_heading
+PASS test_suffix_cn_heading
+PASS test_suffix_ascii_heading
+PASS test_fallback_independent_only
+PASS test_empty_review
+PASS test_placeholder_review
+PASS test_prefer_last_verdict_same_reviewer
+PASS test_low_score_pass_coerced
+PASS test_eval_self_pending
+PASS test_eval_independent_done
+PASS test_eval_low_score_review
+PASS test_eval_missing_score_structure
+PASS test_eval_invalid_reviewer_pending
+PASS test_eval_empty_result_structure
+PASS test_eval_missing_result_dispatched
+PASS test_eval_placeholder_void
+PASS test_eval_missing_independent_verdict_pending
+PASS test_real_five_suffix_self_scores
+PASS test_multi_sections_reviewer_matches_latest
+PASS test_score_above_40_not_done
+PASS test_no_heading_mixed_not_done
+SUMMARY total=21 passed=21 failed=0
+ALL PASS
+EXIT_CODE: 0
+
+COMMAND: /opt/python3.12/bin/python3 results/evidence/2026-12-17-doubao-status-board-fix-regressions.py
+PASS [1/3] test_1_all_sections_use_latest_fields
+PASS [2/3] test_2_score_bounds_are_enforced
+PASS [3/3] test_3_unsectioned_mixed_never_completes
+SUMMARY total=3 passed=3 failed=0
+ALL PASS
+EXIT_CODE: 0
+
+COMMAND: /opt/python3.12/bin/python3 results/evidence/2026-12-17-workbuddy-status-board-fix-edge.py
+PASS  混排 self+第三方不判完成
+PASS  末段缺 reviewer 不借用
+PASS  41 分强制 REVIEW
+PASS  -1 分强制 REVIEW
+PASS  24 分合法
+PASS  40 分合法
+PASS  单一第三方无标题可完成
+PASS  后缀标题分段
+SUMMARY total=8 passed=8 failed=0
+EXIT_CODE: 0
+
+COMMAND: /opt/python3.12/bin/python3 results/evidence/2026-12-17-doubao-reviewer-decl-regressions.py
+REAL_FALSE 2026-12-16-codex-design.review.md
+REAL_FALSE 2026-12-16-doubao-guide-freshness.review.md
+REAL_FALSE 2026-12-16-doubao-platform-guide.review.md
+REAL_FALSE 2026-12-16-doubao-platform-quickref.review.md
+REAL_FALSE 2026-12-16-doubao-status-auto-refresh.review.md
+REAL_FALSE 2026-12-16-workbuddy-dag.review.md
+REAL_FALSE 2026-12-16-workbuddy-failure-handling.review.md
+REAL_FALSE 2026-12-16-workbuddy-file-queue.review.md
+REAL_FALSE 2026-12-16-workbuddy-fix-design-docs.review.md
+REAL_FALSE 2026-12-16-workbuddy-idempotency.review.md
+REAL_FALSE 2026-12-16-workbuddy-resident-runner.review.md
+REAL_FALSE 2026-12-16-workbuddy-security-audit.review.md
+REAL_FALSE 2026-12-16-workbuddy-v02-enhance.review.md
+REAL_FALSE 2026-12-16-workbuddy-v02-fixes-audit.review.md
+REAL_FALSE 2026-12-17-doubao-usenv-engine.review.md
+REAL_FALSE_SUMMARY 15/15; ALL_REAL_MIXED=0
+PASS [4/6] test_4_heading_is_not_reviewer_and_real_15_clear
+PASS [5/6] test_5_muse_requires_token_boundary
+PASS [6/6] test_6_true_unsectioned_mixed_is_still_blocked
+SUMMARY total=3 passed=3 failed=0
+ALL PASS
+EXIT_CODE: 0

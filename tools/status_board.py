@@ -176,7 +176,7 @@ def reviewer_kind(block: str) -> str:
         if re.search(r"self|自评", value, re.I):
             return "self"
     for value in values:
-        if value.lower().startswith("muse"):
+        if re.match(r"^muse(?![a-z0-9_])", value, re.I):
             return "Muse"
         if value.lower().startswith("none"):
             return "none"
@@ -188,23 +188,29 @@ def reviewer_kind(block: str) -> str:
 
 
 def reviewer_declarations(text: str) -> list[str]:
-    """按出现顺序列出显式评审署名，供无分节混排检测使用。"""
+    """按出现顺序列出显式评审署名；标题行不是评审人字段。"""
     found: list[tuple[int, str]] = []
-    for m in re.finditer(r"评审人[：:]\s*(self|Muse|第三方)", text, re.I):
-        value = m.group(1)
-        kind = "self" if value.lower() == "self" else ("Muse" if value.lower() == "muse" else "第三方")
-        found.append((m.start(), kind))
-    for m in re.finditer(r"评审[：:]\s*([^\s·]+)", text, re.I):
-        value = m.group(1)
-        if re.search(r"self|自评", value, re.I):
-            kind = "self"
-        elif value.lower().startswith("muse"):
-            kind = "Muse"
-        elif value.lower().startswith("none"):
-            kind = "none"
-        else:
-            kind = "第三方"
-        found.append((m.start(), kind))
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        if line.lstrip().startswith("#"):
+            offset += len(line)
+            continue
+        for m in re.finditer(r"评审人[：:]\s*(self|Muse|第三方)", line, re.I):
+            value = m.group(1)
+            kind = "self" if value.lower() == "self" else ("Muse" if value.lower() == "muse" else "第三方")
+            found.append((offset + m.start(), kind))
+        for m in re.finditer(r"评审[：:]\s*([^\s·]+)", line, re.I):
+            value = m.group(1)
+            if re.search(r"self|自评", value, re.I):
+                kind = "self"
+            elif re.match(r"^muse(?![a-z0-9_])", value, re.I):
+                kind = "Muse"
+            elif value.lower().startswith("none"):
+                kind = "none"
+            else:
+                kind = "第三方"
+            found.append((offset + m.start(), kind))
+        offset += len(line)
     return [kind for _, kind in sorted(found)]
 
 

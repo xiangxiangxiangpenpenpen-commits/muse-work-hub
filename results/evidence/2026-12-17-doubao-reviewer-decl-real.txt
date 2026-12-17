@@ -1,0 +1,7 @@
+COMMAND: /opt/python3.12/bin/python3 tools/status_board.py
+[status] 任务 52（独立评审完成 25，待独立评审 23）→ status.html、results/INDEX.md
+EXIT_CODE: 0
+
+2026-12-17-doubao-status-board-fix | 已完成 | self=PASS 39/40 | independent=第三方 PASS 38/40 | mixed=False
+2026-12-17-doubao-reviewer-decl-fix | 待独立评审 | self=PASS 39/40 | independent=  — | mixed=False
+2026-12-17-doubao-usenv-node-discovery-fix | 已派发 | self= — | independent=  — | mixed=False
