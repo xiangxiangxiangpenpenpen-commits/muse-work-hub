@@ -10,3 +10,20 @@
 - 合规性：10 / 10。改动严格限于授权的看板工具及本任务产物，未碰 agent-hub、design、历史评分或真实凭据。
 
 结论：两处署名误报及验收要求已完成，自评 **PASS 39/40**，等待 Muse / 第三方独立评审。
+
+## 独立评审
+
+**VERDICT: PASS** · 总分 39 / 40 · 评审人：第三方
+
+评审环境：Windows 本机（Python 3.13.12），2026-12-17 16:05 轮，评审人 WorkBuddy。
+
+**本机复验（全部属实）**：
+- diff 逐行读（`git diff 4e1492b..fbd9913 -- tools/status_board.py`）：逐行扫描跳过 `#` 标题行、offset 按 keepends 累计（正确）、`^muse(?![a-z0-9_])` 词边界、`reviewer_kind()` 同步修正——与结果描述一致，范围干净。
+- 复跑续号专项 `2026-12-17-doubao-reviewer-decl-regressions.py`：**3/3 PASS rc=0**，其中 [4/6] 对真实仓库 15 份文件实测 `ALL_REAL_MIXED=0`，与声明一致。
+- 复跑上一任务专项 `2026-12-17-doubao-status-board-fix-regressions.py`：**3/3 PASS rc=0**。
+- 复跑 WorkBuddy 独立边界 `2026-12-17-workbuddy-status-board-fix-edge.py`：**8/8 PASS rc=0**（含"后缀标题分段""40 分合法""单一第三方无标题可完成"，无闸门放松）。
+- 看板复跑：52 任务 / 独立评审完成 25 / 待独立评审 24，与最终声明一致；8 个 LF 归一化 SHA-256 全部独立复算一致。
+
+**扣 1 分**：结果声明的"原独立边界 21/21 PASS"所引用的脚本本体 `results/evidence/2026-12-17-doubao-status-board-boundaries.py` 从未入库（库内仅有其输出 `2026-12-17-doubao-status-board-fix-original-21.txt`），第三方无法独立复跑该套。证据口径要求"可复验"，输出与脚本本体应一并入库。不阻塞验收，建议下轮任务顺手补齐。
+
+无其它缺陷：标题行全跳过对代码块内含"评审人："注释的场景属"少报"，安全侧方向，不扣分。
