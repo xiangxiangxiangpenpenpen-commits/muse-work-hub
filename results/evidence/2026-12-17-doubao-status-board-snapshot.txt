@@ -1,0 +1,14 @@
+[status] 任务 49（独立评审完成 22，待独立评审 23）→ status.html、results/INDEX.md
+SNAPSHOT tasks=49 done=22 pending=23
+PARSED 2026-12-17-workbuddy-usenv-gui | 已完成 | self=self PASS 38/40 | independent=Muse PASS 38/40
+INDEX  | 2026-12-17-workbuddy-usenv-gui | 已完成 | self · PASS · 38/40 | Muse · PASS · 38/40 | `2026-12-17-workbuddy-usenv-gui.result.md` |
+PARSED 2026-12-17-doubao-usenv-apply | 已完成 | self=self PASS 36/40 | independent=第三方 PASS 37/40
+INDEX  | 2026-12-17-doubao-usenv-apply | 已完成 | self · PASS · 36/40 | 第三方 · PASS · 37/40 | `2026-12-17-doubao-usenv-apply.result.md` |
+PARSED 2026-12-17-doubao-usage-container-review | 已完成 | self=self PASS 39/40 | independent=第三方 PASS 39/40
+INDEX  | 2026-12-17-doubao-usage-container-review | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-17-doubao-usage-container-review.result.md` |
+PARSED 2026-12-17-doubao-cost-block-race | 已完成 | self=self PASS 39/40 | independent=Muse PASS 38/40
+INDEX  | 2026-12-17-doubao-cost-block-race | 已完成 | self · PASS · 39/40 | Muse · PASS · 38/40 | `2026-12-17-doubao-cost-block-race.result.md` |
+PARSED 2026-12-17-workbuddy-usenv-integration | 已完成 | self=self PASS 37/40 | independent=Muse PASS 37/40
+INDEX  | 2026-12-17-workbuddy-usenv-integration | 已完成 | self · PASS · 37/40 | Muse · PASS · 37/40 | `2026-12-17-workbuddy-usenv-integration.result.md` |
+PARSED 2026-12-17-doubao-usenv-v01-hardening | 已完成 | self=self PASS 38/40 | independent=第三方 PASS 39/40
+INDEX  | 2026-12-17-doubao-usenv-v01-hardening | 已完成 | self · PASS · 38/40 | 第三方 · PASS · 39/40 | `2026-12-17-doubao-usenv-v01-hardening.result.md` |

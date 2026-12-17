@@ -51,7 +51,7 @@
 - 补充输出：`results/evidence/2026-12-17-doubao-usage-container-extra.txt`
 - 完整自测原始输出：`results/evidence/2026-12-17-doubao-usage-container-selftest.txt`
 
-脚本 SHA-256：
+脚本 SHA-256（按 **LF 归一化内容**计算，即先将 `\r\n` 转为 `\n`，避免 Windows CRLF 工作树产生假差异）：
 
 - 原边界脚本：`cf0b8be033478171787adbfbae62e2039c52c35bae4627b9258e62b3692e4e31`
 - 补充脚本：`84f2d762c1e02ceae3063a654e741e6df03eafd003a97681c1937c27c8a096a7`

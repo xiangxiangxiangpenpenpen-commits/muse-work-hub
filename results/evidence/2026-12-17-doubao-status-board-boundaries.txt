@@ -1,0 +1,37 @@
+PASS test_exact_heading
+PASS test_suffix_cn_heading
+PASS test_suffix_ascii_heading
+PASS test_fallback_independent_only
+PASS test_empty_review
+PASS test_placeholder_review
+PASS test_prefer_last_verdict_same_reviewer
+PASS test_low_score_pass_coerced
+PASS test_eval_self_pending
+PASS test_eval_independent_done
+PASS test_eval_low_score_review
+PASS test_eval_missing_score_structure
+PASS test_eval_invalid_reviewer_pending
+PASS test_eval_empty_result_structure
+PASS test_eval_missing_result_dispatched
+PASS test_eval_placeholder_void
+PASS test_eval_missing_independent_verdict_pending
+PASS test_real_five_suffix_self_scores
+FAIL test_multi_sections_reviewer_matches_latest: AssertionError: {'synthetic': {'verdict': 'PASS', 'score': 37, 'score_text': '37/40', 'reviewer': '第三方', 'file': '/tmp/tmp3k2211ca/synthetic.review.md'}, 'real_mismatches': [('2026-12-17-doubao-usenv-apply.review.md', '第三方', 37), ('2026-12-17-doubao-usenv-v01-hardening.review.md', '第三方', 39)]}
+Traceback (most recent call last):
+  File "/home/user/Doubao/chats/38460878128347650/muse-work-hub/results/evidence/2026-12-17-doubao-status-board-boundaries.py", line 210, in main
+    test()
+AssertionError: {'synthetic': {'verdict': 'PASS', 'score': 37, 'score_text': '37/40', 'reviewer': '第三方', 'file': '/tmp/tmp3k2211ca/synthetic.review.md'}, 'real_mismatches': [('2026-12-17-doubao-usenv-apply.review.md', '第三方', 37), ('2026-12-17-doubao-usenv-v01-hardening.review.md', '第三方', 39)]}
+FAIL test_score_above_40_not_done: AssertionError: {'stem': 'synthetic', 'title': 'synthetic', 'assignee': 'doubao', 'file': '', 'header_status': '', 'claimed_by': '', 'cancelled': False, 'explicit_results': [], 'result': '/tmp/tmp9wlcgl4x/synthetic.result.md', 'review_file': '/tmp/tmp9wlcgl4x/synthetic.review.md', 'self_review': {'verdict': 'PASS', 'score': 39, 'score_text': '39/40', 'reviewer': 'self', 'file': '/tmp/tmp9wlcgl4x/synthetic.review.md'}, 'independent_review': {'verdict': 'PASS', 'score': 41, 'score_text': '41/40', 'reviewer': '第三方', 'file': '/tmp/tmp9wlcgl4x/synthetic.review.md'}, 'fallback': False, 'placeholder': False, 'status': '已完成', 'status_key': 'done', 'reason': ''}
+Traceback (most recent call last):
+  File "/home/user/Doubao/chats/38460878128347650/muse-work-hub/results/evidence/2026-12-17-doubao-status-board-boundaries.py", line 210, in main
+    test()
+AssertionError: {'stem': 'synthetic', 'title': 'synthetic', 'assignee': 'doubao', 'file': '', 'header_status': '', 'claimed_by': '', 'cancelled': False, 'explicit_results': [], 'result': '/tmp/tmp9wlcgl4x/synthetic.result.md', 'review_file': '/tmp/tmp9wlcgl4x/synthetic.review.md', 'self_review': {'verdict': 'PASS', 'score': 39, 'score_text': '39/40', 'reviewer': 'self', 'file': '/tmp/tmp9wlcgl4x/synthetic.review.md'}, 'independent_review': {'verdict': 'PASS', 'score': 41, 'score_text': '41/40', 'reviewer': '第三方', 'file': '/tmp/tmp9wlcgl4x/synthetic.review.md'}, 'fallback': False, 'placeholder': False, 'status': '已完成', 'status_key': 'done', 'reason': ''}
+FAIL test_no_heading_mixed_not_done: AssertionError: {'self': {'verdict': '', 'score': None, 'score_text': '—', 'reviewer': '', 'file': '/tmp/tmpij7spr1f/synthetic.review.md'}, 'independent': {'verdict': 'PASS', 'score': 39, 'score_text': '39/40', 'reviewer': '第三方', 'file': '/tmp/tmpij7spr1f/synthetic.review.md'}, 'fallback': False, 'file': '/tmp/tmpij7spr1f/synthetic.review.md', 'task_refs': [], 'text': '**VERDICT: PASS** · 总分 39 / 40 · 评审：doubao(self)\n\n**VERDICT: PASS** · 总分 38 / 40 · 评审人：第三方\n'}
+Traceback (most recent call last):
+  File "/home/user/Doubao/chats/38460878128347650/muse-work-hub/results/evidence/2026-12-17-doubao-status-board-boundaries.py", line 210, in main
+    test()
+AssertionError: {'self': {'verdict': '', 'score': None, 'score_text': '—', 'reviewer': '', 'file': '/tmp/tmpij7spr1f/synthetic.review.md'}, 'independent': {'verdict': 'PASS', 'score': 39, 'score_text': '39/40', 'reviewer': '第三方', 'file': '/tmp/tmpij7spr1f/synthetic.review.md'}, 'fallback': False, 'file': '/tmp/tmpij7spr1f/synthetic.review.md', 'task_refs': [], 'text': '**VERDICT: PASS** · 总分 39 / 40 · 评审：doubao(self)\n\n**VERDICT: PASS** · 总分 38 / 40 · 评审人：第三方\n'}
+SUMMARY total=21 passed=18 failed=3
+FAILED_CASES test_multi_sections_reviewer_matches_latest, test_score_above_40_not_done, test_no_heading_mixed_not_done
+
+BOUNDARY_RC=1
