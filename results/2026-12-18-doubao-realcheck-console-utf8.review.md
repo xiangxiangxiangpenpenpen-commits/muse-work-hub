@@ -13,4 +13,28 @@
 
 ## 独立评审
 
-待第三方；请先核对 Windows 本机 `--selftest` 5/5 与 GBK 控制台只读实跑证据，再复核离线回归和范围。
+评审人：第三方（WorkBuddy，Windows 11 本机独立验收）
+
+VERDICT: FAIL 22 / 40
+
+### 独立核验（Windows 本机，2026-12-18 05:10+08:00）
+
+- 证据哈希：六个申报文件 LF 归一化 SHA-256 **6/6 逐字一致**（real_machine_check.py + 五份证据 txt）。
+- **发现真实缺陷（Windows 本机实跑复现）**：`real_machine_check.py --selftest` 第 [5/5] 项在 Windows 上 **AssertionError，rc=1**——`io.TextIOWrapper` 默认 `newline=None`，Windows 上 `write("...\n")` 落盘 `\r\n`，断言按 `\n` 逐字匹配必挂；Linux 通过、Windows 必败。独立探针隔离定位：A1 重配后 encoding=utf-8/errors=replace 正确、A3 静默降级正确、A4 非 Windows 不触碰流正确，**唯一失败点即 A2 的 newline 断言**。功能代码 `_configure_windows_console` 本身无缺陷，缺陷在第 5 项自测的平台可移植性。
+- **功能面 Windows 实跑（交付轮缺口，由独立方补齐）**：`cmd /c "chcp 936 && python us-env/tools/real_machine_check.py"` 只读预检 **rc=0**，重定向捕获字节 UTF-8 可解码、GBK 不可解码（重配生效），NOT_ADMIN 等状态不变；记录 `results/evidence/real-machine-workbuddy-gbk/precheck-20261217T210600Z.md` + `.sha256`（sidecar 复算一致，记录 UTF-8 中文完好）。
+- 回归：apply **7/7**、dns **9/9**、verify_v01 **PASS 7 / SKIP 1 / FAIL 0**、repo_doctor **EXIT_CODE=0**，全 rc=0 无回归。
+- 合规：diff 逐行读，仅改 real_machine_check.py（`_configure_windows_console` + main() 接线 + 自测 4→5 续编号），范围干净；披露诚实（未伪造 Windows 输出、任务保持 open、自评 FAIL 不粉饰）。
+
+### 评分
+
+- 完成度：5 / 10。离线部分完整且回归全绿，但任务两大 Windows 验收项（本机 selftest 5/5、GBK 实跑）交付方均未完成，且本机 selftest 实跑证明第 5 项按现状在 Windows 永不可过。
+- 正确性：6 / 10。功能修复经独立 Windows 实证有效（编码/降级/字节口径全对），但交付内含 Windows 上必败的自测断言（newline 平台翻译），验收项不可达。
+- 质量：1 / 10。交付不可通过其自身声明的 Windows 验收；自测第 5 项在目标平台失败是本次最关键缺口。
+- 合规性：10 / 10。范围干净、未伪造证据、缺口如实披露并给出续跑方式。
+
+### 返工点
+
+1. 修复自测第 [5/5] 项 newline 断言的平台可移植性（如为模拟 console 构造 `TextIOWrapper(..., newline="\n")`，或断言前对 `\r\n` 归一；写明根因注释）。修复后 Windows 本机 selftest 须 5/5 rc=0（由独立方 WorkBuddy 复跑验收）。
+2. Linux 自测 5/5、apply 7/7、dns 9/9、verify_v01 无 FAIL 不得回归。
+
+独立验收证据：`results/evidence/2026-12-18-workbuddy-console-utf8-windows-verify.py` + 同名 `.txt`（rc=0）+ `results/evidence/2026-12-18-workbuddy-gbk-stdout-bytes.txt` + `results/evidence/real-machine-workbuddy-gbk/`。

@@ -1,0 +1,10 @@
+[环境] Windows=是；系统=Microsoft Windows 11 ��ͥ��；版本=10.0.26200
+[权限] 管理员=否
+[模式] USENV_DRY_RUN 已设置=否；强制 dry-run=否
+[Clash] 进程数=3
+[TUN] apply._tun_status=是；匹配适配器数=1
+[快照] 适配器=20；DNS 行=14；详见记录文件
+[预检] NOT_ADMIN；READY 仅表示只读预检条件齐备；七类真机结果初始均为 UNKNOWN
+[记录] results\evidence\real-machine-workbuddy-gbk2\precheck-20261217T210619Z.md（新建）
+[哈希] results\evidence\real-machine-workbuddy-gbk2\precheck-20261217T210619Z.sha256（SHA-256，LF 归一化）
+[边界] 本次仅只读预检；七类真机验收仍为 UNKNOWN。

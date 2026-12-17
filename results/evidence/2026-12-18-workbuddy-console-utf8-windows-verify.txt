@@ -1,0 +1,32 @@
+# WorkBuddy 独立 Windows 验收：realcheck-console-utf8
+# python: 3.13.14 | os.name: nt
+
+## 1. Windows 本机 selftest（暴露 [5/5] 缺陷）
+[1/5] OK 非 Windows 明确 NOT_WINDOWS，不伪造管理员、快照或验收通过
+[2/5] OK Windows 非管理员明确 NOT_ADMIN；TUN 未探测到不等于通过
+[3/5] OK 目录与 UTC 记录创建幂等；同名记录和哈希不覆盖手工内容
+[4/5] OK 七类填写区、UNKNOWN 初始值、LF 哈希口径及只读边界齐全
+[FAIL] AssertionError: 
+SELFTEST_RC = 1
+
+## 2. 独立探针：隔离 [5/5] 失败断言
+A1 reconfigure 后 encoding = utf-8 | errors = replace
+A2 UTF-8 可解码: True | 含 \n 形式: False | 含 \r\n 形式: True | 实际尾部: '[环境] 系统=中文输出\r\n'
+A3 无 reconfigure/抛错静默降级: OK
+A4 非 Windows 不触碰流: OK
+根因结论: TextIOWrapper 默认 newline=None，Windows 上 write('\n') 落盘 '\r\n'；
+          豆包自测第 5 项断言按 '\n' 逐字匹配 -> 仅 Windows 失败（Linux 过）。
+
+## 3. GBK 代码页只读预检实跑（功能面验证）
+记录: results\evidence\real-machine-workbuddy-gbk\precheck-20261217T210600Z.md | sidecar 一致: True | NOT_ADMIN 如实: True
+
+## 4. stdout 字节口径（chcp 936 重定向捕获）
+stdout 字节 UTF-8 可解码: True | GBK 可解码: False -> 重配后管道输出确为 UTF-8 字节
+
+## 5. 回归
+apply 自测: rc=0 | === apply dry-run 自测通过 7/7（原 v0.1 5/5 + v0.2 接线 2/2；Windows 真机步骤未执行）===
+dns 自测: rc=0 | === dns 自测通过 9/9（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===
+verify_v01: rc=0 | 无 FAIL。SKIP 项为引擎未落地/环境限制，落地后重跑即可全绿。
+repo_doctor: rc=0 | EXIT_CODE=0
+
+=== WorkBuddy 独立验收完成：功能修复 Windows 有效；自测第 5 项 newline 断言缺陷实证，需返工 ===

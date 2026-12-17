@@ -158,6 +158,8 @@ python3 tools/claim.py release <任务名>
 
 **证据哈希口径（2026-12-17 起）：** 结果/证据文件如声明 SHA-256，一律按 **LF 归一化内容**（`\r\n`→`\n`）计算并在文中注明口径。仓库索引为 LF 而 Windows 工作树 checkout 为 CRLF（`git ls-files --eol` 可实证），直接对本地文件求哈希会与声明值不符，产生假差异（2026-12-17 usage-container-review 轮实际发生，核验多绕一步）。
 
+**测试断言禁止依赖平台隐式换行翻译（2026-12-18 起）：** 自测断言不得对含 `\n` 的文本做逐字节/逐字匹配，除非构造时显式固定 `newline` 参数——`io.TextIOWrapper` 默认 `newline=None` 会在 Windows 把写入的 `\n` 翻译为 `\r\n`，同类断言 Linux 过、Windows 必败（2026-12-18 realcheck-console-utf8 独立验收实际发生，selftest 第 5 项 Windows rc=1）。断言前归一或显式 `newline="\n"` 构造，二者选一并注明根因。
+
 **工人自评格式（首行）：**
 
 ```markdown
