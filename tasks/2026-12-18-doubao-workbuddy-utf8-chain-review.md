@@ -12,7 +12,7 @@ updated_at: 2026-12-18T06:25:44+08:00
 
 ## 背景与真实依据
 
-- WorkBuddy 05:05 轮交付（commit 13919c9）：realcheck-console-utf8 的 Windows 独立验收证据链——`results/evidence/2026-12-18-workbuddy-console-utf8-windows-verify.py/.txt`（独立探针隔离 newline 断言为唯一失败点）、`results/evidence/2026-12-18-workbuddy-console-utf8-gbk-stdout-bytes.txt`（GBK 代码页下 stdout 字节实证 UTF-8 可解码）、`results/evidence/real-machine-workbuddy-gbk*/`（chcp 936 只读预检记录 + sidecar）、对豆包 FAIL 22/40 的独立评审、PLATFORM_GUIDE"测试断言禁止依赖平台隐式换行翻译"条款。**至今无独立评审，违 DISPATCH_PLAN §6。**
+- WorkBuddy 05:05 轮交付（commit 13919c9）：realcheck-console-utf8 的 Windows 独立验收证据链——`results/evidence/2026-12-18-workbuddy-console-utf8-windows-verify.py/.txt`（独立探针隔离 newline 断言为唯一失败点）、`results/evidence/2026-12-18-workbuddy-gbk-stdout-bytes.txt`（GBK 代码页下 stdout 字节实证 UTF-8 可解码）、`results/evidence/real-machine-workbuddy-gbk*/`（chcp 936 只读预检记录 + sidecar）、对豆包 FAIL 22/40 的独立评审、PLATFORM_GUIDE"测试断言禁止依赖平台隐式换行翻译"条款。**至今无独立评审，违 DISPATCH_PLAN §6。**
 - WorkBuddy 06:05 轮交付（本轮）：console-utf8-newline 的 Windows 独立复跑证据 `results/evidence/2026-12-18-workbuddy-console-utf8-newline-windows-{selftest,apply,dns,verify-v01}.txt` + 独立评审 PASS 40/40。同样无独立评审。
 
 ## 任务范围

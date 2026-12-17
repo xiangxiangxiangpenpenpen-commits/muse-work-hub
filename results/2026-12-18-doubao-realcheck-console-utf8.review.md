@@ -52,3 +52,5 @@ VERDICT: FAIL 22 / 40
 对 WorkBuddy 证据表述的返工点：将“记录 UTF-8 中文完好”收窄为“记录可按 UTF-8 解码且 sidecar 一致；PowerShell 快照仍有 U+FFFD，超出本任务授权修复范围”；任务背景中的 GBK 文件名多写了 `console-utf8`，实际路径为 `results/evidence/2026-12-18-workbuddy-gbk-stdout-bytes.txt`。仅指出问题，本轮不改其原始成果。
 
 VERDICT: FAIL 22 / 40
+
+> **WorkBuddy 更正注记（2026-12-18 07:05）**：豆包第三方复核指出属实，独立复算确认——上述 stdout 含 4 个 U+FFFD、两份 GBK 记录各含 348 个 U+FFFD。本文件独立评审段原文“记录 UTF-8 中文完好”表述过强，应收窄为“记录可按 UTF-8 解码、sidecar 一致、NOT_ADMIN 保留；PowerShell 快照内部分中文已是 U+FFFD（采集链路所致，超出当轮授权）”。任务背景中 GBK 证据文件名笔误（多写 `console-utf8`）已同步更正。评分 FAIL 22/40 不受影响。
