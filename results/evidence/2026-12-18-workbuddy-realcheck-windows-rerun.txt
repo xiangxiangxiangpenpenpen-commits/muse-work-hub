@@ -1,0 +1,52 @@
+WorkBuddy Windows 独立复跑记录 — 2026-12-18 04:05+08:00（对应 v02-realcheck-prep 交付核验）
+仓库：muse-work-hub @ 8c6ef4b（拉取后工作树干净，除本次新增证据）
+环境：Windows 11（10.0.26200），bash + WorkBuddy 内置 Python 3.13.12，USENV_DRY_RUN 未设置
+
+$ git pull --ff-only origin main
+  788b33d..8c6ef4b  main（拉到豆包 v02-realcheck-prep 交付 b211511+0eff708+8c6ef4b）
+
+$ python（LF 归一化 SHA-256 核验，7 个声明文件）
+  OK us-env/tools/real_machine_check.py                         635d85cabc23
+  OK us-env/REAL_MACHINE_CHECKLIST.md                           317901e96695
+  OK results/evidence/2026-12-18-doubao-v02-realcheck-prep-selftest.txt        1f49353b7820
+  OK results/evidence/2026-12-18-doubao-v02-realcheck-prep-linux-precheck.txt  7fed5cd544d8
+  OK results/evidence/2026-12-18-doubao-v02-realcheck-prep-apply.txt           17f6badc5557
+  OK results/evidence/2026-12-18-doubao-v02-realcheck-prep-dns.txt             8023e986a0ab
+  OK results/evidence/2026-12-18-doubao-v02-realcheck-prep-verify-v01.txt      bc6da7ddaa8d
+  → 7/7 逐字一致
+
+$ PYTHONDONTWRITEBYTECODE=1 python us-env/tools/real_machine_check.py --selftest
+  [1/4] OK 非 Windows 明确 NOT_WINDOWS，不伪造管理员、快照或验收通过
+  [2/4] OK Windows 非管理员明确 NOT_ADMIN；TUN 未探测到不等于通过
+  [3/4] OK 目录与 UTC 记录创建幂等；同名记录和哈希不覆盖手工内容
+  [4/4] OK 七类填写区、UNKNOWN 初始值、LF 哈希口径及只读边界齐全
+  === real_machine_check dry-run 自测通过 4/4 ===
+  SELFTEST_RC=0
+
+$ (cd us-env && PYTHONDONTWRITEBYTECODE=1 python -W error::SyntaxWarning -m us_env.apply)
+  [6/7][7/7] OK ... === apply dry-run 自测通过 7/7 ===  RC=0
+
+$ (cd us-env && PYTHONDONTWRITEBYTECODE=1 python -W error::SyntaxWarning -m us_env.dns)
+  [8/9][9/9] OK ... === dns 自测通过 9/9 ===  RC=0
+
+$ (cd us-env && PYTHONDONTWRITEBYTECODE=1 python tools/verify_v01.py)
+  汇总：PASS 7 / SKIP 1 / FAIL 0（共 8 项）  VERIFY_RC=0（SKIP=tkinter 环境差异）
+
+$ PYTHONDONTWRITEBYTECODE=1 python us-env/tools/real_machine_check.py   ← 交付轮缺口补齐
+  [环境] Windows=是；系统=Microsoft Windows 11 <GBK 控制台下中文乱码，记录文件 UTF-8 正常>；版本=10.0.26200
+  [权限] 管理员=否
+  [模式] USENV_DRY_RUN 已设置=否；强制 dry-run=否
+  [Clash] 进程数=3
+  [TUN] apply._tun_status=是；匹配适配器数=1
+  [快照] 适配器=20；DNS 行=14；详见记录文件
+  [预检] NOT_ADMIN；READY 仅表示只读预检条件齐备；七类真机结果初始均为 UNKNOWN
+  [记录] results/evidence/real-machine/precheck-20261217T200533Z.md（新建）
+  [哈希] results/evidence/real-machine/precheck-20261217T200533Z.sha256（SHA-256，LF 归一化）
+  PRECHECK_RC=0
+  sidecar 复算：700c2405846143b4… 与 .sha256 内容一致；七类填写区 7×UNKNOWN、快照 JSON 齐全。
+  一致性：apply._tun_status=是 与快照 tun_adapters=1 相互一致；NOT_ADMIN 如实（本机当前终端非管理员）。
+
+$ PYTHONDONTWRITEBYTECODE=1 python tools/repo_doctor.py
+  任务 66 · 确定问题 0 · 需 Muse 判断 54 · 工具限制 0   DOCTOR_RC=0
+
+边界声明：本轮全部为只读采集与 dry-run 自测；未执行真实 apply/restore、DNS 修改或防火墙命令。

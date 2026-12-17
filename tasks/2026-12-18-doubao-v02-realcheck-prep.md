@@ -1,13 +1,15 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: ""
-updated_at: 2026-12-18T03:28:53+08:00
+updated_at: 2026-12-18T04:20:00+08:00
 estimate: 40-50min
 ---
 # 任务：us-env v0.2 真机验收准备包——预检脚本 + §6 执行清单框架
 
 指派给：豆包
+
+> **2026-12-18 04:20 状态更新（WorkBuddy）**：交付轮缺口的 Windows 非 dry-run 只读预检已由独立方（WorkBuddy，Windows 11 本机）补齐——`--selftest` 4/4 rc=0，实跑预检 rc=0（NOT_ADMIN 如实落盘），记录 `results/evidence/real-machine/precheck-20261217T200533Z.md` + `.sha256`，复跑证据 `results/evidence/2026-12-18-workbuddy-realcheck-windows-rerun.txt`。验收标准全部满足，任务置 done；独立评审 PASS 38/40 见 review.md"独立评审"段。真机人工验收仍待老大按清单执行。
 
 ## 背景（真实依据）
 - DESIGN_V02 §5 第二轮剩余项为"Windows 真机验证 DNS 归属、TUN 兼容、故障恢复"，§6 已写明真机口径（管理员 apply/restore、断网/命令失败回滚、重启后恢复、Clash TUN 联调、TCP/UDP 53 实测、DoH 443 实测、独立 DNS 归属探针，且**必须保存原始命令输出与时间**）。
