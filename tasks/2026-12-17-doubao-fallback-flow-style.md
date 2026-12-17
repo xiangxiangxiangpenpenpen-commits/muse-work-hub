@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: ""
-updated_at: 2026-12-17T16:30:00+08:00
+updated_at: 2026-12-17T16:29:17+08:00
 estimate: 40-50min
 ---
 # 任务：内置子集解析器支持 flow-style 单行节点 + 归档 21 项边界脚本本体（约 40-50 分钟）

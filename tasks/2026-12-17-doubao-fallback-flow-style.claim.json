@@ -1,8 +1,0 @@
-{
-  "version": 1,
-  "task": "2026-12-17-doubao-fallback-flow-style",
-  "worker": "doubao",
-  "created_at": "2026-12-17T08:23:52Z",
-  "expires_at": "2026-12-17T10:23:52Z",
-  "ttl_seconds": 7200
-}

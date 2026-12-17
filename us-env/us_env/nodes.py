@@ -161,11 +161,74 @@ def _to_int(value: Any) -> int:
         return 0
 
 
+def _parse_flow_mapping(rest: str) -> dict | None:
+    """解析 ``{k: v, ...}``；逗号分隔时忽略引号内逗号，坏行返回 None。"""
+    text = rest.strip()
+    if not text.startswith("{"):
+        return None
+    items: list[str] = []
+    buf: list[str] = []
+    quote = ""
+    escaped = False
+    closed = False
+    i = 1
+    while i < len(text):
+        ch = text[i]
+        if quote:
+            buf.append(ch)
+            if quote == '"' and escaped:
+                escaped = False
+            elif quote == '"' and ch == "\\":
+                escaped = True
+            elif ch == quote:
+                # YAML 单引号用两个连续单引号表示一个字面单引号。
+                if quote == "'" and i + 1 < len(text) and text[i + 1] == "'":
+                    buf.append("'")
+                    i += 1
+                else:
+                    quote = ""
+            i += 1
+            continue
+        if ch in ('"', "'"):
+            quote = ch
+            buf.append(ch)
+        elif ch == ",":
+            items.append("".join(buf).strip())
+            buf = []
+        elif ch == "}":
+            items.append("".join(buf).strip())
+            tail = text[i + 1:].strip()
+            if tail and not tail.startswith("#"):
+                return None
+            closed = True
+            break
+        else:
+            buf.append(ch)
+        i += 1
+    if not closed or quote:
+        return None
+
+    result: dict = {}
+    for index, item in enumerate(items):
+        if not item:                       # 允许空映射和末尾逗号，拒绝连续逗号。
+            if index == len(items) - 1:
+                continue
+            return None
+        if ":" not in item:
+            return None
+        key, value = item.split(":", 1)
+        key = key.strip().strip('"\'')
+        if not key:
+            return None
+        result[key] = value.strip().strip('"\'')
+    return result
+
+
 def _simple_clash_proxies(text: str) -> list[dict]:
-    """内置极简 Clash YAML 子集解析器：只解析 proxies/proxy-groups 的 key:value。
+    """内置极简 Clash YAML 子集解析器：解析 proxies 的 block / flow 节点。
 
     仅在 PyYAML 缺失时启用；足以读懂常见 Clash 订阅配置里的节点段落。
-    不处理复杂 YAML 特性（锚点、多行块），这些交给 PyYAML。
+    不处理复杂 YAML 特性（锚点、多行块、嵌套 flow 映射），这些交给 PyYAML。
     """
     proxies: list[dict] = []
     in_proxies = False
@@ -184,12 +247,16 @@ def _simple_clash_proxies(text: str) -> list[dict]:
         if not in_proxies:
             continue
         if stripped.startswith("- "):
-            if current is not None:
+            if current:
                 proxies.append(current)
             current = {}
             rest = stripped[2:].strip()
             if rest:
-                if ":" in rest:
+                if rest.startswith("{"):
+                    parsed = _parse_flow_mapping(rest)
+                    if parsed:
+                        current.update(parsed)
+                elif ":" in rest:
                     k, v = rest.split(":", 1)
                     current[k.strip()] = v.strip().strip('"\'')
                 else:
@@ -202,7 +269,7 @@ def _simple_clash_proxies(text: str) -> list[dict]:
             if " #" in v:
                 v = v.split(" #", 1)[0].strip()
             current[k.strip()] = v.strip('"\'')
-    if current is not None:
+    if current:
         proxies.append(current)
     return proxies
 
@@ -298,7 +365,52 @@ proxies:
     # 真实密码不应出现在仓库：raw 只在内存，检查序列化后不写盘（此处仅断言不在结果文件里）
     assert "password" not in str([n.name for n in nodes]), "不要打印凭据"
     print("[4] 凭据只在内存：自测输出不含 password/secret")
-    print("nodes 自测通过：4/4")
+
+    # flow-style 与 block 混合；字段均来自同一行花括号映射。
+    mixed = """
+proxies:
+  - name: "US-Block-CA"
+    type: ss
+    server: block.invalid
+    port: 8388
+  - {name: "US-Flow-NY", server: flow.invalid, type: ss, port: 443, region: US-NY}
+""".strip()
+    mixed_result = _simple_clash_proxies(mixed)
+    assert len(mixed_result) == 2, mixed_result
+    assert mixed_result[0]["server"] == "block.invalid"
+    assert mixed_result[1] == {
+        "name": "US-Flow-NY", "server": "flow.invalid", "type": "ss",
+        "port": "443", "region": "US-NY",
+    }, mixed_result[1]
+    print("[5] flow-style：block + flow 混合解析，name/server/type/port/region 完整")
+
+    # 双引号、单引号内的逗号都不能当成键值分隔符。
+    quoted = """
+proxies:
+  - {name: "US, San Jose, CA", server: "flow,ca.invalid", type: ss, port: 443, region: "US-CA"}
+  - {name: 'US, New York, NY', server: 'flow,ny.invalid', type: ss, port: 8443, region: 'US-NY'}
+""".strip()
+    quoted_result = _simple_clash_proxies(quoted)
+    assert len(quoted_result) == 2, quoted_result
+    assert quoted_result[0]["name"] == "US, San Jose, CA"
+    assert quoted_result[0]["server"] == "flow,ca.invalid"
+    assert quoted_result[1]["name"] == "US, New York, NY"
+    assert quoted_result[1]["server"] == "flow,ny.invalid"
+    print("[6] flow-style：双/单引号内逗号保留，未拆错字段")
+
+    # 缺右括号、缺冒号、引号未闭合均跳过；后续好行仍可解析。
+    bad_lines = """
+proxies:
+  - {name: US-Missing-Brace, server: bad1.invalid, port: 443
+  - {name US-No-Colon, server: bad2.invalid}
+  - {name: "US-Unterminated, server: bad3.invalid, port: 443}
+  - {name: US-Good-CA, server: good.invalid, type: ss, port: 443, region: US-CA}
+""".strip()
+    bad_result = _simple_clash_proxies(bad_lines)
+    assert len(bad_result) == 1, bad_result
+    assert bad_result[0]["name"] == "US-Good-CA" and bad_result[0]["server"] == "good.invalid"
+    print("[7] flow-style：3 条坏行跳过，后续 1 条好节点保留")
+    print("nodes 自测通过：7/7")
     return 0
 
 
