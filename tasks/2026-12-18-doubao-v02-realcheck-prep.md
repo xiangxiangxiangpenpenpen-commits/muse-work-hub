@@ -2,7 +2,7 @@
 status: open
 assignee: doubao
 claimed_by: ""
-updated_at: 2026-12-18T03:10:00+08:00
+updated_at: 2026-12-18T03:28:53+08:00
 estimate: 40-50min
 ---
 # 任务：us-env v0.2 真机验收准备包——预检脚本 + §6 执行清单框架
