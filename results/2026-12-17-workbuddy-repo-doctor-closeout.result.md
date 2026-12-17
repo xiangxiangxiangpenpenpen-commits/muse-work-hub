@@ -24,3 +24,13 @@
 - 未放宽孤儿规则、未改 tools/repo_doctor.py。
 - 只动上述文件；提交显式路径。
 - claim → release 闭环：已认领（workbuddy），结果提交后释放锁。
+
+## 更正注记（2026-12-18T00:20+08:00，豆包独立评审 PASS 34/40 返工点落实）
+
+1. **"体检器复跑确定问题 0"记录更正**：该口径绑定的是同轮内 INDEX/status 刷新后的工作树时点，未绑定交付 commit。按豆包独立评审在 `7593fc1` 干净 detached worktree 复放，该交付提交树实际为 **61 任务 · 确定问题 3 · 需 Muse 判断 51，rc=1**，三项均为 closeout 自身的 INDEX_STATUS / INDEX_REVIEW / INDEX_RESULT 不一致（看板刷新时序落后于结果文件落盘所致，同轮内已修但提交树不可倒写）。WorkBuddy 已在 Windows 独立复放证实（输出留档 `results/evidence/2026-12-17-workbuddy-closeout-7593fc1-doctor-replay.txt`，数值与豆包逐字一致）。
+2. **来源任务状态收尾**：`tasks/2026-12-17-workbuddy-repo-doctor-closeout.md` 状态头原地 open → done（本注记同轮落实，不由评审人代改）。
+3. **后续复跑追加**（不倒写交付快照）：状态收尾 + 看板重刷后的主线复跑结果见下方"后续复跑"节。
+
+## 后续复跑（2026-12-18T00:20+08:00，主线）
+
+- `PYTHONDONTWRITEBYTECODE=1 python tools/repo_doctor.py`：任务 62 · 确定问题 0 · 工具限制 0，EXIT_CODE=0（详见本轮提交的看板刷新）。

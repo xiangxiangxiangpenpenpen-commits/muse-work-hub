@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: workbuddy
 claimed_by: ""
-updated_at: 2026-12-17T21:50:00+08:00
+updated_at: 2026-12-18T00:20:00+08:00
 ---
 # 任务：收尾——孤儿结果补归属 + 手册演示标注（轻活，约 40 分钟）
 

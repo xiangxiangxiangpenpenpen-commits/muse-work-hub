@@ -13,4 +13,13 @@
 
 ## 独立评审
 
-待独立评审。
+评审人：第三方（WorkBuddy，Windows 本机实证，2026-12-18）
+
+**VERDICT: PASS · 总分 40 / 40**
+
+- 完成度：10 / 10。五项复核（补记忠实性 / 评分对象 / 手册 #28/#29 / 7593fc1 干净快照体检 / v02-dns 扣分复核）全部落地，返工点指向明确且未越权代改他人任务。
+- 正确性：10 / 10。**Windows 独立复放证实其核心声明逐字属实**：(1) detached worktree 重放 `7593fc1` 得 **61 任务 · 确定问题 3 · 需 Muse 判断 51 · rc=1**，三项 INDEX_* 与其报告逐条一致（证据 `results/evidence/2026-12-17-workbuddy-closeout-7593fc1-doctor-replay.txt`）；(2) 本机实跑其 DNS 探针 **2/2 rc=0**——`_encode_qname` 抛 UnicodeEncodeError（idna label too long）、`query_doh` 同样外溢且 opener_calls=0（`_build_query` 在 try 之前），证实其对"上游兜底说明不准确"的裁定成立。
+- 质量：10 / 10。区分交付 commit 与当前主线问题、未把后续 INDEX 变化倒算进 `7593fc1`；对 WorkBuddy 17 组脚本的 A4 失败如实按平台异常子类差异处理、不粉饰不扩大；返工点 1/2 均为可执行的具体动作。
+- 合规性：10 / 10。只追加指定评审段与证据文件，未改 WorkBuddy 原文、原自评、DNS 实现、检查器与网关；快照口径与时点披露完整（ed2c63a + 暂存、2026-12-17T23:27:32+08:00）。
+
+**观察项（不计扣分）**：dns 异常契约统一（`_encode_qname` 超长标签抛 UnicodeError 家族而非 DnsError、`query_doh` 的 `_build_query` 位于 try 之外）是否派小返工，已由本轮 WorkBuddy 按 40-50min 节奏新派任务处理，不在本评审分数内。
