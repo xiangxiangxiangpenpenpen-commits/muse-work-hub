@@ -16,7 +16,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from dispatch_server import CST, ROOT, DispatchError, create_task, make_server, now_iso
+from dispatch_server import ROOT, DispatchError, create_task, make_server, now_iso
 
 
 def read_json_response(response) -> dict[str, Any]:

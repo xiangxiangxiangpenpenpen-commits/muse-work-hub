@@ -19,7 +19,7 @@ import threading
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-from dispatch_server import CST, make_server, now_iso  # noqa: E402
+from dispatch_server import make_server, now_iso  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 STEM = "2026-12-17-doubao-dispatch-e2e-fixture"

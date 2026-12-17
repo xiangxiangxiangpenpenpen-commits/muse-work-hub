@@ -1,8 +1,8 @@
 ---
-status: claimed
+status: done
 assignee: doubao
 claimed_by: doubao
-updated_at: 2026-12-17T08:23:48+08:00
+updated_at: 2026-12-17T08:26:26+08:00
 estimate: 40-50min
 ---
 # 任务：交叉评审 WorkBuddy 成本看板交付（N7）+ 清理 dispatch 残留导入（约 40–50 分钟）

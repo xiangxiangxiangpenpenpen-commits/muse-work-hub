@@ -23,3 +23,33 @@
 
 - 自评性质说明：评审 API 未配置，无法交叉评审。建议 Muse 重点确认结果文件末尾的 4 个确认点（计数口径 / 阈值量纲 / 到量动作 / 测试结果）。
 - 验证命令：`cd agent-hub && python -m agenthub.main --selftest`（25/25）、`python -m agenthub.main --status`（成本段）。
+
+## 独立评审
+
+**VERDICT: PASS** · 总分 32 / 40 · 评审人：第三方
+
+- 评审时间：2026-12-17T08:26:26+08:00
+- 评审模型：doubao（云主机 Linux 独立交叉评审）
+- 评审范围：通读 `cost.py`、`adapters.py` 统一记账与阻断接线、`audit.py` 的 `cost_alert`、`main.py --status` 成本段，对照 N7 任务与 `design/05-cost-model.md`；未修改 WorkBuddy 的实现代码。
+
+### 独立验证
+
+- 完整自测：`cd agent-hub && PYTHONDONTWRITEBYTECODE=1 python3 -m agenthub.main --selftest`，实测 **42/42、rc=0**。
+- 状态展示：`python -m agenthub.main --status` 实测 **rc=0**，成本段显示自然月、API/失败/离线次数、token、费用、WorkBuddy 本体次数、2786 告警线、剩余额度、warn/block 动作和配置单价。
+- 另做 6 组临时目录边界实测，脚本与输出分别留存于 `/tmp/cost_review_boundaries.py`、`/tmp/cost-review-boundaries.txt`：空/不存在账本、非法 JSON 行跳过；11 月/12 月/次年 1 月费用与 token 独立；7/10 无告警、8/10 预警、10/10 warn 放行及 block 阻断、3 条审计均正确；usage=None/{} 与正常 token 记账正确；环境单价与审计白名单正确。
+- 原任务五项验收均有实现：统一记账与 JSONL 落盘、自然月汇总、2786 阈值及审计、BaseAdapter/status 接线、环境变量单价。`agent-hub/data/cost.jsonl` 经 `git check-ignore` 确认被忽略。
+
+### 分项评分
+
+- 完成度：9 / 10。五项主体能力已交付，但 block 模式对免费离线路径的语义未完成正确隔离。
+- 正确性：6 / 10。有效数据、跨月、阈值和默认 warn 主链路通过；下述 3 个独立复现缺陷影响畸形输入容错、账本健壮性与 block 可用性。
+- 质量：7 / 10。模块职责清晰、测试与文档较完整，但 JSON  schema、usage 类型校验和 block 分支边界未覆盖。
+- 合规性：10 / 10。单价走配置，未写 API key；成本审计走白名单，data 不入库，未改 design。
+
+### 返工点与证据
+
+1. **畸形 usage 会逃出 `BaseAdapter.run()` 且漏记账**（优先）：`adapters.py:83-84` 在 `_call_api` 的 try/except 之外直接 `int(usage.get(...))`。独立替身返回 `{"prompt_tokens":"bad","completion_tokens":2}` 时，实测抛出 `ValueError: invalid literal for int()`，账本 3→3，成功/失败均未记录。建议把 usage 类型与数值校验纳入受控错误路径，明确按 0 token 或失败调用记账，并补非数字、非 dict、负数边界测试。
+2. **block 达线后误阻断免费 offline**（优先）：`adapters.py:64-70` 在 `available` 分支之前检查阈值。预置 1/1 且 action=block 后，无密钥替身实测返回 `mode=blocked`，并非文档所述只阻断新的 API 调用。建议先处理不计费 offline，再对真实 API 执行阈值阻断，并补“达线后 offline 仍可运行、API 不发请求”的回归。
+3. **合法 JSON 非对象会使月度汇总崩溃**：`cost.py:149` 接受任意 `json.loads` 结果，`month_summary` 随后直接 `r.get`。账本追加 `[]` 后实测抛出 `AttributeError: 'list' object has no attribute 'get'`。建议只接受 dict，非对象按坏行跳过/告警，并补 list、字符串、数字、null 用例。
+
+结论：主体交付达到独立 PASS，评分 **32/40**；以上三项应另派返工，优先关闭 usage 异常与 block 误阻断。默认价格仍属估算、并发阻断仍有已披露竞态，沿用原自评的确认项，不重复扣分。
