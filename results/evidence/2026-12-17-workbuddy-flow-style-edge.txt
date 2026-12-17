@@ -1,0 +1,14 @@
+PASS E1 引号内}不提前闭合 
+PASS E2 双引号内反斜杠转义 
+PASS E3 值含冒号 
+PASS E4 尾逗号允许+空映射丢弃 
+PASS E5 连续逗号坏行跳过 
+PASS E6 }后注释OK/杂字符拒 
+PASS E7 单引号双写不提前闭合 
+PASS E8 引号未闭合跳过 
+PASS E9 block/flow交替衔接 
+PASS E10 flow坏行不影响相邻block 
+FAIL F1 行内#注释剥离(YAML语义 name=a) {'name': 'a # c'}
+FAIL F2 单引号双写还原(YAML语义 a' b) {'name': "a'' b", 'server': 's'}
+FAIL F3 双引号转义还原(YAML语义 a"b) {'name': 'a\\"b', 'server': 's'}
+SUMMARY 10 /13 FAILS: ['F1 行内#注释剥离(YAML语义 name=a)', "F2 单引号双写还原(YAML语义 a' b)", 'F3 双引号转义还原(YAML语义 a"b)']
