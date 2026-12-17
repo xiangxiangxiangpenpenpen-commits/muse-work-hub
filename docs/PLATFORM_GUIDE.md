@@ -351,10 +351,10 @@ cd agent-hub && python -m agenthub.main --selftest
 1. **克隆**：`git clone <仓库地址> muse-work-hub && cd muse-work-hub`（私有库需配好 Token）。
 2. **自检**：`cd agent-hub && python -m agenthub.main --selftest`，看到 `=== 自检通过 36/36 ===`；再 `python -m agenthub.main --status` 看适配器与配置。
 3. **想清楚派给谁**：重活、复杂代码和文档手册找主力豆包；轻活 / 例行小任务找 WorkBuddy（省积分）；要真实 API 调用才需要配 Secrets。
-4. **写任务**：回仓库根目录，按 3.1 的模板新建 `tasks/2026-12-16-doubao-demo.md`，写清指派、要做的事、约束、交付路径。
+4. **写任务**：回仓库根目录，按 3.1 的模板新建 `tasks/2026-12-16-doubao-demo.md`（演示路径，仅作示例，非真实存在的任务文件），写清指派、要做的事、约束、交付路径。
 5. **提交**：`git add tasks/2026-12-16-doubao-demo.md && git commit -m "新任务：豆包做演示 [skip ci]" && git push origin main`。
 6. **叫人**：WorkBuddy 要老大言语一声；豆包会按小时轮询自动认领，也可以直接吩咐。
-7. **看结果**：`git pull` 后看 `results/2026-12-16-doubao-demo.result.md` 和同名 `.review.md`，或直接开 `status.html` 看状态行与分数。
+7. **看结果**：`git pull` 后看 `results/2026-12-16-doubao-demo.result.md` 和同名 `.review.md`（演示路径，仅作示例，非真实存在的结果文件），或直接开 `status.html` 看状态行与分数。
 8. **不满意就返工**：把扣分点写进一个新任务（命名如 `...-fix-xxx.md`）派回给同一工人；满意就派下一个任务。
 
 ---
