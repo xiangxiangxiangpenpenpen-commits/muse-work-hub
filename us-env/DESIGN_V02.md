@@ -163,7 +163,7 @@ def status() -> TimeReport
 - TLS 使用 `ssl.create_default_context()`，没有 `CERT_NONE`、关闭主机名检查或自定义明文 HTTP 回退。
 - 固定公共 DNS IP 不是代理节点凭据；日志不记录节点配置、secret 或订阅。
 
-## 4. 下一轮接入 v0.1 apply 的方式（本轮不实施）
+## 4. v0.1 apply 接入（第一轮不实施，第二轮离线编排已接线，真机验收待老大）
 
 保持 `DESIGN_V01.md` §3.1 的 `apply(node) / restore() / status()` 签名与七步外部顺序：
 
@@ -171,7 +171,7 @@ def status() -> TimeReport
 - 第 4 步验证同时要求 TUN DNS、DoH、53 防火墙和独立 DNS 地理探针通过；任一失败沿用现有回滚。
 - 总恢复流程先撤掉 DNS 核心新增规则与配置，再恢复 v0.1 DNS/TUN/节点，避免顺序错误造成短时断网或残留。
 - 两个模块的状态文件分别保留，由总编排记录完成步骤；不能用“dns.apply 成功”替代出口国家、时区、TUN 和节点延迟验证。
-- 接入前必须在 Windows 真机单独验证 `dns.py` 的 apply/restore、重启后恢复和与 Clash TUN 的兼容性；本轮 Linux dry-run 不构成该项验收。
+- 真实启用前必须在 Windows 真机单独验证 `dns.py` 的 apply/restore、重启后恢复和与 Clash TUN 的兼容性；本轮 Linux dry-run 不构成该项验收。
 
 ## 5. 排期
 

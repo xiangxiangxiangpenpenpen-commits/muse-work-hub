@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: ""
-updated_at: 2026-12-18T02:20:00+08:00
+updated_at: 2026-12-18T02:27:38+08:00
 estimate: 40-50min
 ---
 # 任务：us-env v0.2 第二轮第一片——DNS 核心接入 apply 七步编排（离线部分）

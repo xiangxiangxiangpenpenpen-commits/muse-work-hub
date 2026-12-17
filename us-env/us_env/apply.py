@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from . import dns as dns_core
 from .nodes import ConfigSource, Node, discover_configs
 
 
@@ -66,6 +67,7 @@ class Status:
     dns: str = "未检测"
     latency_ms: float | None = None
     dry_run: bool = False
+    dns_core: dict[str, Any] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
     note: str = ""
 
@@ -94,6 +96,29 @@ def _utc_now() -> str:
 
 def _dry_forced() -> bool:
     return os.environ.get("USENV_DRY_RUN", "").lower() in {"1", "true", "yes"}
+
+
+def _dns_core_status() -> dict[str, Any]:
+    """只读汇总 DNS 核心是否有待恢复快照，不冒充真实配置回读。"""
+    if os.name == "nt" and not _dry_forced():
+        base = Path(os.environ.get("USENV_STATE_DIR") or
+                    (Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "UsEnv"))
+        snapshot_exists = (base / "dns-state.json").is_file()
+        backend_name = "windows"
+        note = "仅依据 DNS 核心状态文件判断是否仍有待恢复状态；不代表 Windows 配置已回读验证"
+    else:
+        backend = dns_core._DRY_BACKEND
+        snapshot_exists = bool(backend is not None and backend.snapshot_data)
+        backend_name = "dry-run"
+        note = "clean 仅表示内存中没有待恢复 DNS 核心快照，不是公网或 Windows 验收"
+    return {
+        "backend": backend_name,
+        "state": "applied" if snapshot_exists else "clean",
+        "apply_active": snapshot_exists,
+        "restore_clean": not snapshot_exists,
+        "snapshot_exists": snapshot_exists,
+        "note": note,
+    }
 
 
 # GUI 会先导入 health、再导入 apply；真实 Windows 模式必须打开真实探测，
@@ -568,10 +593,19 @@ def _apply_with_backend(node: Node, backend: Any) -> ApplyReport:
     backend.snapshot_data = snapshot
     backend.save_snapshot(snapshot)
     completed = ["snapshot"]
+    dns_core_applied = False
+
+    def set_dns_with_core() -> None:
+        """第 4 步内部组合：v0.1 TUN DNS 先执行，DNS 核心后执行。"""
+        nonlocal dns_core_applied
+        backend.set_dns()
+        dns_core.apply()
+        dns_core_applied = True
+
     try:
         steps = [("switch_node", lambda: backend.switch_node(node)),
                  ("set_tun", lambda: backend.set_tun(True)),
-                 ("set_dns", backend.set_dns),
+                 ("set_dns", set_dns_with_core),
                  ("set_region", lambda: backend.set_region(node)),
                  ("enable_kill_switch", backend.enable_kill_switch)]
         for name, action in steps:
@@ -585,7 +619,13 @@ def _apply_with_backend(node: Node, backend: Any) -> ApplyReport:
         report.dry_run = backend.dry_run
         return report
     except Exception as exc:
-        rollback_errors = backend.restore(snapshot)
+        rollback_errors: list[str] = []
+        if dns_core_applied:
+            try:
+                dns_core.restore()
+            except Exception as core_exc:
+                rollback_errors.append(f"DNS 核心恢复失败：{core_exc}")
+        rollback_errors.extend(backend.restore(snapshot))
         detail = str(exc)
         if rollback_errors:
             detail += "；回滚未完全成功：" + "；".join(rollback_errors)
@@ -626,13 +666,21 @@ def restore() -> RestoreReport:
             raise ApplyError("当前进程没有 dry-run 应用状态；真实跨进程恢复请在 Windows 上执行")
         backend = _DRY_BACKEND
         snapshot = backend.snapshot_data
-    errors = backend.restore(snapshot)
+    errors: list[str] = []
+    if _dns_core_status()["snapshot_exists"]:
+        try:
+            dns_core.restore()
+        except Exception as exc:
+            errors.append(f"DNS 核心恢复失败：{exc}")
+    # 核心已经干净时视为幂等完成；随后恢复 v0.1 DNS/TUN/节点。
+    errors.extend(backend.restore(snapshot))
     if errors:
         raise ApplyError("恢复未完全成功：" + "；".join(errors))
     backend.clear_state()
     return RestoreReport(ok=True, dry_run=backend.dry_run,
-                         steps=["disable_kill_switch", "restore_region", "restore_dns_tun_proxy"],
-                         note="已按记录原值恢复" if not backend.dry_run else "dry-run：已验证原值恢复，未修改系统")
+                         steps=["restore_dns_core", "disable_kill_switch", "restore_region", "restore_dns_tun_proxy"],
+                         note="已先恢复 DNS 核心，再按记录原值恢复 v0.1" if not backend.dry_run else
+                              "dry-run：DNS 核心先撤，随后验证 v0.1 原值恢复，未修改系统")
 
 
 # ---- 真实状态查询（失败为 None/未知，不编数字） ----------------------------
@@ -728,6 +776,7 @@ def collect_status(node: Node | None = None, force_live: bool = False) -> Status
     if _dry_forced() and not force_live:
         return Status(ip="DRY-RUN（未查询）", geo="DRY-RUN（未查询）", timezone=_system_timezone(),
                       dns_leak=None, tun=None, ok=False, dry_run=True,
+                      dns_core=_dns_core_status(),
                       note="dry-run：未进行公网 IP/DNS 查询")
     errors = []
     try:
@@ -750,7 +799,7 @@ def collect_status(node: Node | None = None, force_live: bool = False) -> Status
             errors.append(f"节点延迟检测失败：{exc}")
     return Status(ip=ip, geo=geo, timezone=_system_timezone(), dns_leak=dns_leak,
                   tun=_tun_status(), ok=bool(ip) and not errors, country_code=country,
-                  dns=dns_note, latency_ms=latency, errors=errors,
+                  dns=dns_note, latency_ms=latency, dns_core=_dns_core_status(), errors=errors,
                   note="真实只读查询；未知字段不以成功填充")
 
 
@@ -782,12 +831,40 @@ def _selftest_body() -> int:
     original = copy.deepcopy(backend.current)
     report = _apply_with_backend(node, backend)
     assert report.ok and report.dry_run and len(report.steps) == 7
+    assert report.steps == ["snapshot", "switch_node", "set_tun", "set_dns", "set_region",
+                            "enable_kill_switch", "verify"]
     assert backend.current["kill_switch"] and backend.current["tun"]
     assert report.ip.startswith("DRY-RUN") and report.latency_ms is None
-    print("[1/5] OK 七步 dry-run：切节点/TUN/DNS/地区/断网保护/验证，未编真实 IP")
-    restored = restore()
+    core_backend = dns_core._DRY_BACKEND
+    assert core_backend is not None and core_backend.snapshot_data
+    assert len(core_backend.current["firewall"]) == 4
+    print("[1/7] OK 七步 dry-run：DNS 核心并入第 4 步且未增加步数，未编真实 IP")
+
+    sequence: list[str] = []
+    real_core_restore = dns_core.restore
+    real_backend_restore = backend.restore
+
+    def tracked_core_restore():
+        sequence.append("dns_core")
+        return real_core_restore()
+
+    def tracked_backend_restore(snapshot):
+        sequence.append("v0.1")
+        return real_backend_restore(snapshot)
+
+    dns_core.restore = tracked_core_restore
+    backend.restore = tracked_backend_restore
+    try:
+        restored = restore()
+    finally:
+        dns_core.restore = real_core_restore
+        backend.restore = real_backend_restore
     assert restored.ok and restored.dry_run and backend.current == original
-    print("[2/5] OK dry-run restore：时区/地区/DNS/TUN/节点/防火墙全部回到原值")
+    assert sequence == ["dns_core", "v0.1"], sequence
+    assert restored.steps[0] == "restore_dns_core"
+    assert not core_backend.snapshot_data
+    print("[2/7] OK dry-run restore：DNS 核心先撤，v0.1 随后完整恢复原值")
+
     failing = DryRunBackend()
     failing.fail_on = "enable_kill_switch"
     before = copy.deepcopy(failing.current)
@@ -798,7 +875,9 @@ def _selftest_body() -> int:
     else:
         raise AssertionError("故障注入必须失败")
     assert failing.current == before, (failing.current, before)
-    print("[3/5] OK 中途失败：已改项完整回滚，原状态无残留")
+    assert dns_core._DRY_BACKEND is not None and not dns_core._DRY_BACKEND.snapshot_data
+    print("[3/7] OK 第 4 步之后失败：DNS 核心与 v0.1 已改项均完整回滚")
+
     bad = Node("bad-timezone", "dry-run.invalid", 443, "ss", "US", "Mars/Olympus")
     try:
         _apply_with_backend(bad, DryRunBackend())
@@ -806,11 +885,56 @@ def _selftest_body() -> int:
         pass
     else:
         raise AssertionError("未知时区必须失败")
-    print("[4/5] OK 未映射时区明确失败，不硬改系统")
+    print("[4/7] OK 未映射时区明确失败，不硬改系统")
     assert all(value not in json.dumps(report_to_dict(report), ensure_ascii=False)
                for value in (node.server, "password", "secret", "raw"))
-    print("[5/5] OK 报告序列化不含节点地址/raw/secret/password")
-    print("=== apply dry-run 自测通过 5/5（Windows 真机步骤未执行）===")
+    print("[5/7] OK 报告序列化不含节点地址/raw/secret/password")
+
+    # 6) DNS 核心自身失败：其核心事务先回滚，外层还必须回滚已执行的 v0.1 TUN DNS。
+    real_dns_apply = dns_core.apply
+
+    def failing_dns_apply():
+        injected = dns_core.DryRunBackend()
+        injected.fail_on = "install_firewall"
+        dns_core._DRY_BACKEND = injected
+        return dns_core._apply_with_backend(injected)
+
+    core_failing = DryRunBackend()
+    core_before = copy.deepcopy(core_failing.current)
+    dns_core.apply = failing_dns_apply
+    try:
+        try:
+            _apply_with_backend(node, core_failing)
+        except ApplyError as exc:
+            assert "已执行回滚" in str(exc)
+        else:
+            raise AssertionError("DNS 核心故障必须使第 4 步失败")
+    finally:
+        dns_core.apply = real_dns_apply
+    assert core_failing.current == core_before, (core_failing.current, core_before)
+    assert dns_core._DRY_BACKEND is not None and not dns_core._DRY_BACKEND.snapshot_data
+    print("[6/7] OK 第 4 步 DNS 核心失败：核心与 v0.1 TUN DNS 均回滚，无半成品")
+
+    # 7) status 只增加核心子状态，不替代原出口/TUN/时区/延迟字段。
+    status_backend = DryRunBackend()
+    _DRY_BACKEND = status_backend
+    status_report = _apply_with_backend(node, status_backend)
+    assert status_report.ok
+    active = status()
+    assert active.dns_core["backend"] == "dry-run"
+    assert active.dns_core["apply_active"] is True
+    assert active.dns_core["snapshot_exists"] is True
+    assert active.dns_core["restore_clean"] is False
+    assert active.dns_leak is None and active.tun is None and active.latency_ms is None
+    assert report_to_dict(active)["dns_core"]["state"] == "applied"
+    assert restore().ok
+    clean = status()
+    assert clean.dns_core["state"] == "clean"
+    assert clean.dns_core["apply_active"] is False
+    assert clean.dns_core["snapshot_exists"] is False
+    assert clean.dns_core["restore_clean"] is True
+    print("[7/7] OK status 含 DNS 核心快照/应用/恢复清洁段，原验证字段保持未知")
+    print("=== apply dry-run 自测通过 7/7（原 v0.1 5/5 + v0.2 接线 2/2；Windows 真机步骤未执行）===")
     return 0
 
 
