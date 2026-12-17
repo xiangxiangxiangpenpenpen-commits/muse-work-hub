@@ -1,0 +1,136 @@
+flow mapping fidelity 回归原始输出
+platform=Linux-6.6.95.bck.4-rc6-amd64-x86_64-with-glibc2.35
+python=3.12.11
+executable=/opt/python3.12/bin/python3
+cwd=/home/user/Doubao/chats/38460878128347650/muse-work-hub
+
+========================================================================
+TEST: nodes 10 项自测
+cwd=/home/user/Doubao/chats/38460878128347650/muse-work-hub
+command=python3 -m us_env.nodes
+== nodes 自测 ==
+PyYAML: 可用
+[1] discover_configs() -> 0 个配置源（本机实测；找不到属正常）
+[2] load_nodes(假配置) -> 3 个美国节点，全部 region=US-*、有 timezone
+[3] 内置子集解析器 -> 2 条 proxy，字段解析正确
+[4] 凭据只在内存：自测输出不含 password/secret
+[5] flow-style：block + flow 混合解析，name/server/type/port/region 完整
+[6] flow-style：双/单引号内逗号保留，未拆错字段
+[7] flow-style：3 条坏行跳过，后续 1 条好节点保留
+[8] flow-style：行内注释剥离，port 可转 int，引号内 # 保留
+[9] flow-style：单引号双写还原为一个字面单引号
+[10] flow-style：双引号转义与反斜杠转义均正确还原
+nodes 自测通过：10/10
+rc=0
+
+========================================================================
+TEST: WorkBuddy flow E/F 13 项边界
+cwd=/home/user/Doubao/chats/38460878128347650/muse-work-hub
+command=python3 results/evidence/2026-12-17-workbuddy-flow-style-edge.py
+PASS E1 引号内}不提前闭合 
+PASS E2 双引号内反斜杠转义 
+PASS E3 值含冒号 
+PASS E4 尾逗号允许+空映射丢弃 
+PASS E5 连续逗号坏行跳过 
+PASS E6 }后注释OK/杂字符拒 
+PASS E7 单引号双写不提前闭合 
+PASS E8 引号未闭合跳过 
+PASS E9 block/flow交替衔接 
+PASS E10 flow坏行不影响相邻block 
+PASS F1 行内#注释剥离(YAML语义 name=a) 
+PASS F2 单引号双写还原(YAML语义 a' b) 
+PASS F3 双引号转义还原(YAML语义 a"b) 
+SUMMARY 13 /13 FAILS: []
+rc=0
+
+========================================================================
+TEST: 豆包 fallback 强制无 PyYAML 集成 3 项
+cwd=/home/user/Doubao/chats/38460878128347650/muse-work-hub
+command=python3 results/evidence/2026-12-17-doubao-fallback-flow-style.py
+PASS [1/3] 强制无 PyYAML：load_nodes 读出 block + flow 两个美国节点，日本与坏行均剔除
+PASS [2/3] 双/单引号内逗号不拆分，字段值完整
+PASS [3/3] 缺括号/缺冒号/引号未闭合 3 条坏行跳过，后续好行保留
+SUMMARY total=3 passed=3 failed=0
+rc=0
+
+========================================================================
+TEST: 豆包节点发现夹具 4 项
+cwd=/home/user/Doubao/chats/38460878128347650/muse-work-hub
+command=python3 results/evidence/2026-12-17-doubao-usenv-node-discovery-fix.py
+FOUND clash-verge io.github.clash-verge-rev.clash-verge-rev/profiles/test.yaml
+FOUND clash-verge io.github.clash-verge-rev.clash-verge-rev/clash-verge.yaml
+FOUND clash-meta clash.meta/profiles/meta.yaml
+FILTER US=1 NON_US=0 REGION=US-CA; ROOT_WITHOUT_PROXIES=0
+PASS [1/4] test_1_real_roaming_layout_discovery_and_filter
+PATTERNS old_verge=3/3 new_verge=2/2 clash_meta_space=0
+PASS [2/4] test_2_old_patterns_retained_and_meta_spelling_fixed
+SAMPLE_US_NODES=3 ALL_US=True
+PASS [3/4] test_3_sample_config_regression
+GUI_ZERO_NODE_MESSAGE=True APPLY_STARTED=False
+PASS [4/4] test_4_zero_node_apply_logs_clear_message
+SUMMARY total=4 passed=4 failed=0
+ALL PASS
+rc=0
+
+========================================================================
+TEST: WorkBuddy 节点路径边界 4 项
+cwd=/home/user/Doubao/chats/38460878128347650/muse-work-hub
+command=python3 results/evidence/2026-12-17-workbuddy-usenv-node-edge.py
+PASS Roaming profiles 源被发现
+PASS load_nodes 只筛出美国节点（实际 1 个，全 US）
+PASS 主配置无 proxies 返回空且不报错
+PASS clash.meta 空格修复后可发现
+SUMMARY 4/4
+rc=0
+
+========================================================================
+TEST: 原看板边界 21 项
+cwd=/home/user/Doubao/chats/38460878128347650/muse-work-hub
+command=python3 results/evidence/2026-12-17-doubao-status-board-boundaries.py
+PASS test_exact_heading
+PASS test_suffix_cn_heading
+PASS test_suffix_ascii_heading
+PASS test_fallback_independent_only
+PASS test_empty_review
+PASS test_placeholder_review
+PASS test_prefer_last_verdict_same_reviewer
+PASS test_low_score_pass_coerced
+PASS test_eval_self_pending
+PASS test_eval_independent_done
+PASS test_eval_low_score_review
+PASS test_eval_missing_score_structure
+PASS test_eval_invalid_reviewer_pending
+PASS test_eval_empty_result_structure
+PASS test_eval_missing_result_dispatched
+PASS test_eval_placeholder_void
+PASS test_eval_missing_independent_verdict_pending
+PASS test_real_five_suffix_self_scores
+PASS test_multi_sections_reviewer_matches_latest
+PASS test_score_above_40_not_done
+PASS test_no_heading_mixed_not_done
+SUMMARY total=21 passed=21 failed=0
+ALL PASS
+rc=0
+
+========================================================================
+TEST: v0.1 验收
+cwd=/home/user/Doubao/chats/38460878128347650/muse-work-hub/us-env
+command=python3 tools/verify_v01.py
+============================================================
+一键美国环境 v0.1 验收自检（对齐 REQUIREMENTS_V01.md §9）
+============================================================
+
+[PASS] 密钥扫描  —  未发现 ss/vmess/trojan/vless/订阅链接签名
+[PASS] 接口契约  —  3/3 模块齐全，§3.1 函数全部可调用
+[PASS] 假配置  —  sample-config/ 存在，含 1 个文件
+[PASS] main --status  —  运行成功且输出含 IP/时区/归属地字段
+[PASS] apply 自测  —  双入口均强制 dry-run，5/5 通过
+[PASS] gui 自检  —  DEMO 流程 6/6 通过
+[PASS] tkinter 可用  —  模块可导入，可在本机做界面冒烟
+[PASS] 交付文档  —  设计/需求/一页纸上手/用户说明齐全
+------------------------------------------------------------
+汇总：PASS 8 / SKIP 0 / FAIL 0（共 8 项）
+无 FAIL。SKIP 项为引擎未落地/环境限制，落地后重跑即可全绿。
+rc=0
+
+FAILED=[]

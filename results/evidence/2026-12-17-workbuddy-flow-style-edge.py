@@ -23,9 +23,9 @@ def check(name, cond, detail=""):
 r = _simple_clash_proxies('proxies:\n  - {name: "US}x", server: s.invalid, type: ss, port: 1}\n')
 check("E1 引号内}不提前闭合", len(r) == 1 and r[0]["name"] == "US}x", r)
 
-# E2: 双引号内反斜杠转义引号
+# E2: 双引号内反斜杠转义引号（本轮 F3 统一语义：还原文本中的字面双引号）
 r = _simple_clash_proxies('proxies:\n  - {name: "US\\"q", server: s.invalid, type: ss, port: 1}\n')
-check("E2 双引号内反斜杠转义", len(r) == 1 and r[0]["name"] == 'US\\"q', r)
+check("E2 双引号内反斜杠转义", len(r) == 1 and r[0]["name"] == 'US"q', r)
 
 # E3: 值含冒号（ws:// 形态）
 r = _simple_clash_proxies('proxies:\n  - {name: ws-node, server: ws://1.2.3.4, type: ss, port: 1}\n')

@@ -161,8 +161,44 @@ def _to_int(value: Any) -> int:
         return 0
 
 
+def _parse_flow_scalar(raw: str) -> str | None:
+    """还原 flow 标量的引号；仅展开本解析器承诺的 YAML 转义子集。"""
+    text = raw.strip()
+    if not text or text[0] not in ('"', "'"):
+        # 与 block 分支口径一致：空白后的 # 开始行内注释。
+        return text.split(" #", 1)[0].strip()
+    quote = text[0]
+    value: list[str] = []
+    i = 1
+    while i < len(text):
+        ch = text[i]
+        if quote == "'" and ch == "'":
+            if i + 1 < len(text) and text[i + 1] == "'":
+                value.append("'")
+                i += 2
+                continue
+            if text[i + 1:].strip():
+                return None
+            return "".join(value)
+        if quote == '"' and ch == "\\":
+            if i + 1 >= len(text):
+                return None
+            escaped = text[i + 1]
+            # 本任务只承诺 \" 与 \\；其它转义原样保留，不猜测语义。
+            value.append(escaped if escaped in ('"', "\\") else "\\" + escaped)
+            i += 2
+            continue
+        if quote == '"' and ch == '"':
+            if text[i + 1:].strip():
+                return None
+            return "".join(value)
+        value.append(ch)
+        i += 1
+    return None
+
+
 def _parse_flow_mapping(rest: str) -> dict | None:
-    """解析 ``{k: v, ...}``；逗号分隔时忽略引号内逗号，坏行返回 None。"""
+    """解析 ``{k: v, ...}``；忽略引号内逗号，坏行返回 None。"""
     text = rest.strip()
     if not text.startswith("{"):
         return None
@@ -170,6 +206,7 @@ def _parse_flow_mapping(rest: str) -> dict | None:
     buf: list[str] = []
     quote = ""
     escaped = False
+    comment = False
     closed = False
     i = 1
     while i < len(text):
@@ -189,7 +226,17 @@ def _parse_flow_mapping(rest: str) -> dict | None:
                     quote = ""
             i += 1
             continue
-        if ch in ('"', "'"):
+        if comment:
+            if ch == "}":
+                items.append("".join(buf).strip())
+                closed = True
+                break
+            i += 1
+            continue
+        if ch == "#" and buf and buf[-1].isspace():
+            # 子集语义：未引号值中空白后的 # 起注释，右花括号仍结束本行。
+            comment = True
+        elif ch in ('"', "'"):
             quote = ch
             buf.append(ch)
         elif ch == ",":
@@ -220,7 +267,10 @@ def _parse_flow_mapping(rest: str) -> dict | None:
         key = key.strip().strip('"\'')
         if not key:
             return None
-        result[key] = value.strip().strip('"\'')
+        parsed = _parse_flow_scalar(value)
+        if parsed is None:
+            return None
+        result[key] = parsed
     return result
 
 
@@ -410,7 +460,36 @@ proxies:
     assert len(bad_result) == 1, bad_result
     assert bad_result[0]["name"] == "US-Good-CA" and bad_result[0]["server"] == "good.invalid"
     print("[7] flow-style：3 条坏行跳过，后续 1 条好节点保留")
-    print("nodes 自测通过：7/7")
+
+    # 未引号值的行内注释被剥离；引号内 # 始终属于字段值。
+    commented = """
+proxies:
+  - {name: US-Comment-CA, server: comment.invalid, type: ss, port: 443 # aws}
+  - {name: "US-#-NY", server: "hash#ny.invalid", type: ss, port: 8443}
+""".strip()
+    commented_result = _simple_clash_proxies(commented)
+    assert len(commented_result) == 2, commented_result
+    assert commented_result[0]["name"] == "US-Comment-CA"
+    assert commented_result[0]["port"] == "443", commented_result[0]
+    assert _to_int(commented_result[0]["port"]) == 443
+    assert commented_result[1]["name"] == "US-#-NY"
+    assert commented_result[1]["server"] == "hash#ny.invalid"
+    print("[8] flow-style：行内注释剥离，port 可转 int，引号内 # 保留")
+
+    # YAML 单引号通过双写表示一个字面单引号。
+    single_quoted = _parse_flow_mapping("{name: 'US'' New York', server: single.invalid}")
+    assert single_quoted == {"name": "US' New York", "server": "single.invalid"}, single_quoted
+    print("[9] flow-style：单引号双写还原为一个字面单引号")
+
+    # 双引号中的 \" 与 \\ 分别还原为字面双引号和反斜杠。
+    double_quoted = _parse_flow_mapping(
+        '{name: "US \\"East\\"", server: "escape\\\\ca.invalid", port: 443}'
+    )
+    assert double_quoted == {
+        "name": 'US "East"', "server": "escape\\ca.invalid", "port": "443",
+    }, double_quoted
+    print("[10] flow-style：双引号转义与反斜杠转义均正确还原")
+    print("nodes 自测通过：10/10")
     return 0
 
 
