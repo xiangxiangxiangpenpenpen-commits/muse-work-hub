@@ -1297,7 +1297,119 @@ def cmd_selftest() -> None:
             f"UTC 与本地时间不是同一时刻: {local42} / {utc42}"
     print("  [42/42] 留档 UTC 时间对照 OK")
 
-    print("=== 自检通过 42/42 ===")
+    # ===== 以下为成本看板返工回归用例（豆包交叉评审返工点 1/2/3）=====
+
+    # 43) 畸形 usage 容错（返工点 1）：token 解析失败/负数按 0 记账，
+    #     成功调用不逃出 run()、不漏记账
+    from .cost import reset_tracker
+    from . import cost as _cost_mod
+    from .adapters import BaseAdapter as _BaseAdapter
+
+    class _FakeUsageAdapter(_BaseAdapter):
+        name = "fake-usage"
+        model = "fake-usage-model"
+
+        def __init__(self):
+            super().__init__("WB_ST_KEY", "WB_ST_URL", "WB_ST_MODEL",
+                             "http://localhost:1", "fake-usage-model")
+
+        def _call_api(self, prompt):
+            return "ok", {"prompt_tokens": "bad", "completion_tokens": -3}
+
+    saved_key43 = os.environ.pop("WB_ST_KEY", None)
+    saved_limit43 = os.environ.pop("AGENTHUB_COST_LIMIT", None)
+    saved_limit43b = os.environ.pop("COST_MONTHLY_LIMIT", None)
+    try:
+        os.environ["WB_ST_KEY"] = "test-key"
+        reset_tracker()
+        with tempfile.TemporaryDirectory() as td:
+            tracker43 = CostTracker(_Path(td) / "data" / "cost.jsonl",
+                                    prices={"*": 0.0}, monthly_limit=1000)
+            _cost_mod._tracker = tracker43
+            adapter43 = _FakeUsageAdapter()
+            r43 = adapter43.run("hi")
+            assert r43.ok and r43.mode == "api", \
+                f"畸形 usage 不应让成功调用失败: ok={r43.ok}, mode={r43.mode}"
+            assert r43.tokens_in == 0 and r43.tokens_out == 0, \
+                f"畸形/负数 token 应按 0 记账: {r43.tokens_in}, {r43.tokens_out}"
+            rows43 = tracker43.month_summary("2026-12")
+            assert rows43["api_calls"] == 1, f"成功调用必须入账: {rows43}"
+            assert rows43["tokens"] == 0, f"畸形 usage 应按 0 token: {rows43}"
+    finally:
+        reset_tracker()
+        if saved_key43 is not None:
+            os.environ["WB_ST_KEY"] = saved_key43
+        else:
+            os.environ.pop("WB_ST_KEY", None)
+        for _k, _v in (("AGENTHUB_COST_LIMIT", saved_limit43),
+                       ("COST_MONTHLY_LIMIT", saved_limit43b)):
+            if _v is not None:
+                os.environ[_k] = _v
+    print("  [43/45] 畸形 usage 容错记账 OK")
+
+    # 44) block 达线不阻断免费 offline（返工点 2）：无密钥路径先放行，
+    #     真实 API 调用仍被拦截
+    class _NoKeyAdapter(_BaseAdapter):
+        name = "nokey"
+        model = "nokey-model"
+
+        def __init__(self):
+            super().__init__("WB_NK2_KEY", "WB_NK2_URL", "WB_NK2_MODEL",
+                             "http://localhost:1", "nokey-model")
+
+        def _call_api(self, prompt):  # pragma: no cover - 断言不应触发
+            raise AssertionError("无密钥替身不应发起网络调用")
+
+    class _HasKeyAdapter(_NoKeyAdapter):
+        name = "haskey"
+
+        def _call_api(self, prompt):  # pragma: no cover - 应在调用前被拦截
+            raise AssertionError("超额 block 后不应发起网络调用")
+
+    saved_key44 = os.environ.pop("WB_NK2_KEY", None)
+    try:
+        reset_tracker()
+        with tempfile.TemporaryDirectory() as td:
+            tracker44 = CostTracker(_Path(td) / "data" / "cost.jsonl",
+                                    prices={"*": 0.0}, monthly_limit=1,
+                                    action="block")
+            _cost_mod._tracker = tracker44
+            tracker44.record("x", "m", "api", ok=True,
+                             ts=datetime(2026, 12, 17))
+            os.environ.pop("WB_NK2_KEY", None)
+            r44_off = _NoKeyAdapter().run("hi")
+            assert r44_off.ok and r44_off.mode == "offline", \
+                f"超额 block 不得阻断免费 offline: mode={r44_off.mode}"
+            os.environ["WB_NK2_KEY"] = "test-key"
+            r44_api = _HasKeyAdapter().run("hi")
+            assert not r44_api.ok and r44_api.mode == "blocked", \
+                f"超额 block 应拦截真实 API 调用: mode={r44_api.mode}"
+    finally:
+        reset_tracker()
+        if saved_key44 is not None:
+            os.environ["WB_NK2_KEY"] = saved_key44
+        else:
+            os.environ.pop("WB_NK2_KEY", None)
+    print("  [44/45] block 不阻断 offline OK")
+
+    # 45) 账本合法 JSON 但非对象（[]/"x"/5/null）按坏行跳过（返工点 3），
+    #     month_summary 不崩、有效记录照常汇总
+    with tempfile.TemporaryDirectory() as td:
+        tracker45 = CostTracker(_Path(td) / "data" / "cost.jsonl",
+                                prices={"*": 0.002})
+        tracker45.record("deepseek", "m", "api", tokens_in=1000, tokens_out=0,
+                         ts=datetime(2026, 12, 17))
+        with tracker45.path.open("a", encoding="utf-8") as fh45:
+            fh45.write("[]\n")
+            fh45.write('"not-a-dict"\n')
+            fh45.write("5\n")
+            fh45.write("null\n")
+        s45 = tracker45.month_summary("2026-12")
+        assert s45["api_calls"] == 1 and s45["tokens"] == 1000, \
+            f"非对象行应被跳过、有效记录照常汇总: {s45}"
+    print("  [45/45] 账本非对象行容错 OK")
+
+    print("=== 自检通过 45/45 ===")
 
 
 def main() -> None:

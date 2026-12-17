@@ -146,9 +146,13 @@ class CostTracker:
             if not line:
                 continue  # 损坏半行跳过（与队列同一容错约定）
             try:
-                rows.append(json.loads(line))
+                parsed = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            # 合法 JSON 但非对象（如 []、"x"、5、null）同样按坏行跳过，
+            # 否则 month_summary 的 r.get 会崩（返工修正：豆包交叉评审返工点 3）
+            if isinstance(parsed, dict):
+                rows.append(parsed)
         return rows
 
     def month_summary(self, month: str | None = None,

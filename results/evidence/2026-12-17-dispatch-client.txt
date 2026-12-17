@@ -34,3 +34,12 @@
 [6/7] OK 错误 token 返回可读 401 且 rc=1；正确 token 复投成功
 [7/7] OK --help 展示三个子命令
 === dispatch-client 自检通过 7/7 ===
+===== 时间：2026-12-17T09:22:23+08:00 · HEAD：d1078fe4 =====
+[1/7] OK --direct UTF-8、重复 acceptance、显式单文件提交
+[2/7] OK --direct 幂等重投不新增文件
+[3/7] OK 非法参数转为可读错误与非零退出
+[4/7] OK HTTP submit 复用真实服务端接口并落盘
+[5/7] OK health/status 真实 HTTP 与人读输出
+[6/7] OK 错误 token 返回可读 401 且 rc=1；正确 token 复投成功
+[7/7] OK --help 展示三个子命令
+=== dispatch-client 自检通过 7/7 ===
