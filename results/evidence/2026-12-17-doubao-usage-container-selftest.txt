@@ -1,0 +1,140 @@
+  [1/34] 任务解析          OK
+  [2/34] 评审 JSON 解析    OK
+  [3/34] 评审阈值          OK
+  [4/34] 评审渲染+VERDICT  OK
+  [5/34] 适配器注册表      OK
+  [6/34] 仓库路径探测      OK
+[hub] 处理 flaky.md → flaky（指派：flaky）
+[hub] 执行失败，已留档 flaky.failed.md（结果文件未写出，下一轮重跑）
+[hub] 处理 flaky.md → flaky（指派：flaky）
+[hub] 跳过（结果已存在）：flaky.md
+  [7/34] 失败重跑+去重    OK
+[hub] skip(auto_pull=false)
+[hub] ERROR 循环依赖，涉及 3 个任务，无法调度：
+[hub]       环路径：a → b → c → a
+[hub]       处理方式：本轮全部标记 skipped；请修改任务文件中的 depends_on 后 push 重新触发。
+[hub] 无新产出，跳过 commit
+  [8/34] 环依赖报错       OK
+[hub] skip(auto_pull=false)
+[hub] ERROR 依赖缺失，无法调度：x
+[hub]       引用了不存在的 task id：2026-12-15-nonexistent
+[hub]       处理方式：本轮 skipped；请修正 depends_on 或补投缺失任务后 push 重新触发。
+[hub] 处理 y.md → deepseek（指派：deepseek）
+[hub] skip(auto_commit=false)
+[hub] skip(auto_push=false)
+  [9/34] 缺失依赖报错     OK
+[hub] skip(auto_pull=false)
+[hub] 处理 base.md → failonce（指派：failonce）
+[hub] 处理 mid.md → failonce（指派：failonce）
+[hub] 执行失败，已留档 mid.failed.md（结果文件未写出，下一轮重跑）
+[hub] 跳过（依赖未就绪）：leaf.md（上游失败: mid）
+[hub] skip(auto_commit=false)
+[hub] skip(auto_push=false)
+[hub] skip(auto_pull=false)
+[hub] 跳过（结果已存在）：base.md
+[hub] 处理 mid.md → failonce（指派：failonce）
+[hub] 处理 leaf.md → failonce（指派：failonce）
+[hub] skip(auto_commit=false)
+[hub] skip(auto_push=false)
+  [10/34] 失败只重跑失败节点 OK
+[hub] skip(auto_pull=false)
+[hub] 并行执行 6 个任务（并发上限 3）
+[hub] 处理 p0.md → slow（指派：slow）
+[hub] 处理 p1.md → slow（指派：slow）
+[hub] 处理 p2.md → slow（指派：slow）
+[hub] 处理 p3.md → slow（指派：slow）
+[hub] 处理 p4.md → slow（指派：slow）
+[hub] 处理 p5.md → slow（指派：slow）
+[hub] skip(auto_commit=false)
+[hub] skip(auto_push=false)
+  [11/34] 并行上限        OK
+  [12/34] 重复投递去重    OK
+  [13/34] claimed 超时回收 OK
+  [14/34] DB 不进 git     OK
+  [15/34] 审计日志禁止字段 OK
+  [16/34] 密钥扫描+R6 合规项 OK
+  [17/34] Webhook 签名+轮换+防重放 OK
+  [18/34] R1 兜底链+§6 清单 OK
+  [19/34] 队列 FIFO+ack+退避+死信 OK
+  [20/34] 崩溃续跑+损坏行跳过 OK
+  [21/34] 形态边界：Actions 不走队列 OK
+  [22/34] 成本计数累加    OK
+  [23/34] 跨月分开算      OK
+[cost] 成本阈值：本月 API 调用 8/10（剩余 2）已进入告警区(>=80%)
+[cost] 成本阈值：本月 API 调用 9/10（剩余 1）已进入告警区(>=80%)
+[cost] 成本阈值：本月 API 调用 10/10（剩余 0）已超额
+[cost] 成本阈值：本月 API 调用 2/2（剩余 0）已超额，COST_LIMIT_ACTION=block，已阻断新调用
+  [24/34] 阈值告警触发点  OK
+  [25/34] 单价走配置      OK
+[runner] 本轮异常（连续第 1 次）：模拟单轮崩溃
+  [26/34] 单轮异常不死    OK
+[runner] 本轮异常（连续第 1 次）：模拟单轮崩溃
+  [27/34] 退避节流封顶    OK
+[runner] 本轮异常（连续第 1 次）：模拟单轮崩溃
+  [28/34] 心跳写盘+读回  OK
+  [29/34] 评审阈值接线    OK
+  [30/34] 分数字段类型保护 OK
+[hub] ERROR bad.md：任务文件解析失败（已跳过）：'utf-8' codec can't decode byte 0xff in position 2: invalid start byte
+[hub] 解析失败已留档：bad.317b62f1.failed.md
+[hub] skip(auto_pull=false)
+[hub] ERROR bad.md：任务文件解析失败（已跳过）：'utf-8' codec can't decode byte 0xff in position 2: invalid start byte
+[hub] 未知指派 'nosuchadapter'，跳过：good.md
+[hub] 无新产出，跳过 commit
+  [31/34] 坏任务隔离      OK
+  [32/34] dotenv 内置兜底 OK
+  [33/34] 环境配置对齐    OK
+  [34/34] 依赖注释规范    OK
+  [35/36] 启动脚本 %VAR% 闭合 OK
+  [36/36] 启动脚本关键命令   OK
+[hub] ERROR bad-lock.md：认领锁无法确认（已安全跳过）：认领文件损坏，需人工核对后再 release：/tmp/tmp24j7j3yl/tasks/bad-lock.claim.json：Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+[hub] 跳过（他人活跃认领：worker=workbuddy，expires=2999-01-01T00:00:00Z）：other-active.md
+[hub] ERROR bad-lock.md：认领锁无法确认（已安全跳过）：认领文件损坏，需人工核对后再 release：/tmp/tmp24j7j3yl/tasks/bad-lock.claim.json：Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+[hub] 跳过（他人活跃认领：worker=workbuddy，expires=2999-01-01T00:00:00Z）：other-active.md
+[hub] 跳过（他人活跃认领：worker=doubao，expires=2999-01-01T00:00:00Z）：own-active.md
+[hub] ERROR bad-lock.md：认领锁无法确认（已安全跳过）：认领文件损坏，需人工核对后再 release：/tmp/tmp24j7j3yl/tasks/bad-lock.claim.json：Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+[hub] 跳过（他人活跃认领：worker=workbuddy，expires=2999-01-01T00:00:00Z）：other-active.md
+  [37/37] 认领感知扫描     OK
+[hub] 跳过（任务 front-matter 状态为 cancelled（已跳过））：cancelled.md
+[hub] 跳过（任务 front-matter 状态为 done（已跳过））：done.md
+[hub] 跳过（他人活跃认领：worker=workbuddy，expires=2999-01-01T00:00:00Z）：open-other-lock.md
+  [38/38] front-matter 状态扫描 OK
+[hub] 跳过（任务 front-matter 状态为 done（已跳过））：plain-done-comment.md
+[hub] 跳过（任务 front-matter 状态为 done（已跳过））：plain-done.md
+[hub] 跳过（任务 front-matter 状态为 cancelled（已跳过））：quoted-cancelled-comment.md
+[hub] 跳过（任务 front-matter 状态为 done（已跳过））：quoted-done-comment.md
+[hub] 跳过（任务 front-matter 状态为 done（已跳过））：quoted-done.md
+  [39/39] 状态解析与审计补片 OK
+[hub] WARNING done-first.md：检测到额外 front-matter 样块，其字段已忽略，状态只取首块
+[hub] 跳过（任务 front-matter 状态为 done（已跳过））：done-first.md
+[hub] WARNING missing-status.md：检测到额外 front-matter 样块，其字段已忽略，状态只取首块
+[hub] WARNING open-first.md：检测到额外 front-matter 样块，其字段已忽略，状态只取首块
+[hub] 跳过（任务 front-matter 状态为 done（已跳过））：single.md
+  [40/40] 重复 front-matter 防护 OK
+[hub] ERROR bad.md：任务文件解析失败（已跳过）：'utf-8' codec can't decode byte 0xff in position 0: invalid start byte
+[hub] 解析失败已留档：bad.2a351a94.failed.md
+[hub] ERROR bad.md：任务文件解析失败（已跳过）：'utf-8' codec can't decode byte 0xff in position 0: invalid start byte
+  [41/41] 解析失败留档与幂等 OK
+[hub] ERROR bad42.md：任务文件解析失败（已跳过）：'utf-8' codec can't decode byte 0xff in position 0: invalid start byte
+[hub] 解析失败已留档：bad42.d4bea5b2.failed.md
+  [42/42] 留档 UTC 时间对照 OK
+  [43/47] 畸形 usage 容错记账 OK
+[cost] 成本阈值：本月 API 调用 1/1（剩余 0）已超额，COST_LIMIT_ACTION=block，已阻断新调用
+  [44/47] block 不阻断 offline OK
+  [45/47] 账本非对象行容错 OK
+[cost] 成本阈值：本月 API 调用 9/10（剩余 1）已进入告警区(>=80%)
+[cost] 成本阈值：本月 API 调用 10/10（剩余 0）已超额，COST_LIMIT_ACTION=block，已阻断新调用
+[cost] 成本阈值：本月 API 调用 8/10（剩余 2）已进入告警区(>=80%)[cost] 成本阈值：本月 API 调用 10/10（剩余 0）已超额，COST_LIMIT_ACTION=block，已阻断新调用
+
+[cost] 成本阈值：本月 API 调用 10/10（剩余 0）已超额，COST_LIMIT_ACTION=block，已阻断新调用
+[cost] 成本阈值：本月 API 调用 10/10（剩余 0）已超额，COST_LIMIT_ACTION=block，已阻断新调用
+[cost] 成本阈值：本月 API 调用 10/10（剩余 0）已超额，COST_LIMIT_ACTION=block，已阻断新调用
+[cost] 成本阈值：本月 API 调用 10/10（剩余 0）已超额，COST_LIMIT_ACTION=block，已阻断新调用
+[cost] 成本阈值：本月 API 调用 10/10（剩余 0）已超额，COST_LIMIT_ACTION=block，已阻断新调用
+[cost] 成本阈值：本月 API 调用 10/10（剩余 0）已超额，COST_LIMIT_ACTION=block，已阻断新调用
+[cost] 成本阈值：本月 API 调用 10/10（剩余 0）已超额，COST_LIMIT_ACTION=block，已阻断新调用
+[cost] 成本阈值：本月 API 调用 10/10（剩余 0）已超额，COST_LIMIT_ACTION=block，已阻断新调用
+[cost] 成本阈值：本月 API 调用 1/1（剩余 0）已超额
+[cost] 成本阈值：本月 API 调用 2/1（剩余 0）已超额
+  [46/47] block 并发预占与 warn 语义回归 OK
+  [47/47] 非 dict usage 容错记账 OK
+=== 自检通过 47/47 ===

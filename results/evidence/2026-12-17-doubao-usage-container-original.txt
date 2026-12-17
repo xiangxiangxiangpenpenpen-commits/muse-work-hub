@@ -1,0 +1,12 @@
+PASS usage_negative_clamped_to_zero
+PASS usage_non_numeric_values_to_zero
+PASS usage_none_values_to_zero
+PASS usage_none_object_to_zero
+PASS usage_valid_positive_control
+PASS usage_non_dict_string
+PASS usage_non_dict_nonempty_list
+[cost] 成本阈值：本月 API 调用 1/1（剩余 0）已超额，COST_LIMIT_ACTION=block，已阻断新调用
+PASS offline_passes_when_block_over_limit
+PASS ledger_empty_bad_and_non_object_lines
+SUMMARY total=9 passed=9 failed=0
+ALL PASS

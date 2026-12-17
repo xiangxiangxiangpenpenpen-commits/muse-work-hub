@@ -1,6 +1,6 @@
 # 任务结果索引（评审闸门口径）
 
-生成于 2026-12-17 12:09:35 +0800；由 `python3 tools/status_board.py` 刷新。
+生成于 2026-12-17 12:25:11 +0800；由 `python3 tools/status_board.py` 刷新。
 
 完成需结果正文非空、VERDICT 存在、任务名匹配，并由 Muse / 第三方独立评审 PASS 且 ≥24；纯自评与 fallback 不计完成。
 
@@ -16,7 +16,7 @@
 | 2026-12-16-doubao-status-board | 待独立评审 | self · PASS · 35/40 | — | `2026-12-16-doubao-status-board.result.md` |
 | 2026-12-16-doubao-v02-fixes-audit | 占位作废、未完成 | — | — | `2026-12-16-doubao-v02-fixes-audit.result.md` |
 | 2026-12-16-doubao-workflow-retry | 待补 VERDICT | — | — | `2026-12-16-doubao-status-auto-refresh-retry.result.md` |
-| 2026-12-16-workbuddy-cost-dashboard | 已完成 | self · PASS · 35/40 | 第三方 · PASS · 34/40 | `2026-12-16-workbuddy-cost-dashboard.result.md` |
+| 2026-12-16-workbuddy-cost-dashboard | 已完成 | self · PASS · 35/40 | 第三方 · PASS · 40/40 | `2026-12-16-workbuddy-cost-dashboard.result.md` |
 | 2026-12-16-workbuddy-dag | 待独立评审 | self · PASS · 35/40 | — | `2026-12-16-workbuddy-dag.result.md` |
 | 2026-12-16-workbuddy-failure-handling | 待独立评审 | self · PASS · 35/40 | — | `2026-12-16-workbuddy-failure-handling.result.md` |
 | 2026-12-16-workbuddy-file-queue | 待独立评审 | self · PASS · 35/40 | — | `2026-12-16-workbuddy-file-queue.result.md` |
@@ -45,7 +45,7 @@
 | 2026-12-17-doubao-repo-doctor | 待独立评审 | self · PASS · 37/40 | — | `2026-12-17-doubao-repo-doctor.result.md` |
 | 2026-12-17-doubao-review-gate | 待独立评审 | self · PASS · 37/40 | — | `2026-12-17-doubao-review-gate.result.md` |
 | 2026-12-17-doubao-status-aware-scan | 已完成 | self · PASS · 37/40 | 第三方 · PASS · 36/40 | `2026-12-17-doubao-status-aware-scan.result.md` |
-| 2026-12-17-doubao-usage-container-review | 已派发 | — | — | （缺失） |
+| 2026-12-17-doubao-usage-container-review | 待独立评审 | self · PASS · 39/40 | — | `2026-12-17-doubao-usage-container-review.result.md` |
 | 2026-12-17-doubao-usenv-apply | 已完成 | self · PASS · 36/40 | 第三方 · PASS · 37/40 | `2026-12-17-doubao-usenv-apply.result.md` |
 | 2026-12-17-doubao-usenv-engine | 待独立评审 | self · PASS · 37/40 | — | `2026-12-17-doubao-usenv-engine.result.md` |
 | 2026-12-17-doubao-usenv-v01-hardening | 已完成 | self · PASS · 38/40 | 第三方 · PASS · 39/40 | `2026-12-17-doubao-usenv-v01-hardening.result.md` |
