@@ -22,3 +22,11 @@
 [5/6] OK 非回环访问策略返回 403
 [6/6] OK 声明超过 64 KiB 的 body 返回 413
 === dispatch-server 自检通过 6/6 ===
+===== 时间：2026-12-17T08:10:04+08:00 · HEAD：c8950975 =====
+[1/6] OK POST 合法请求、front-matter 与正文段落
+[2/6] OK 幂等重投、单文件与显式 [skip ci] 提交
+[3/6] OK 非法 assignee 与路径穿越 result_name 均为 400
+[4/6] OK 错误 token 401；正确 token 复投 201；health/status 免鉴权且可读
+[5/6] OK 非回环访问策略返回 403
+[6/6] OK 声明超过 64 KiB 的 body 返回 413
+=== dispatch-server 自检通过 6/6 ===
