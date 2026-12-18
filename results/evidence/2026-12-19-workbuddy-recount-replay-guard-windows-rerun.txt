@@ -1,0 +1,70 @@
+WB_CLOSEOUT_RECOUNT_REVIEW · fixed-commit independent audit
+PLATFORM=Windows · PYTHON=3.13.14
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE · WINDOWS_NATIVE=NOT_CLAIMED
+FIXED_RECOUNT=f21db19 · FIXED_CLOSEOUT=5c8e715
+WORKTREES=READY count=2 · paths=TEMP_REDACTED
+
+== WINDOWS EVIDENCE INTERNAL AUDIT ==
+WINDOWS_EVIDENCE lines=115 sha=ea7947f9345d6b661b5b66bc688087830ab38b0e2cddb21640667802a977983e
+CHECK Windows evidence hash and lines PASS
+WINDOWS_COUNTS all=41 non_probe=29 probes=12 linux_only=0 cleanup=4 stored_skip=4
+CHECK Windows 41=29+12 and four skips PASS
+CHECK Windows platform and all emitted CHECK pass PASS
+CHECK Windows rc is internally consistent PASS
+WINDOWS_RC_LIMIT=完整终局与源码退出码自洽；本轮未在 Windows 重开进程，不主张外部独立复现 rc
+
+== LINUX CROSS-RELATION AND PRIOR REPLAY ==
+LINUX_COUNTS all=45 non_probe=33 probes=12 linux_only=4 cleanup=4
+CHECK Linux 45/33/4 to Windows 41/29/0 exact PASS
+PRIOR_CLOSEOUT_REPLAY rc=1 · CHECK=17
+PRIOR_CLOSEOUT_WINDOWS_GUARD rc_expected=1 · expected_failures=['CHECK main rc0 and every emitted CHECK passes', 'CHECK main output exact match', 'CHECK Windows 33 CHECK claim requires correction', 'CHECK regression verify_v01']
+PRIOR_CLOSEOUT_STORED_COMPARISON=SKIP · Linux存档含平台行；Windows仅比对17项CHECK名称序列
+CHECK prior closeout replay 17/17 exact FAIL
+
+== HASHES AND APPEND-ONLY CORRECTION ==
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-append-closeout-review.py 58090cc42d261c22a17aec032628d2805b96c37fec5347e6d9bce399f01548bc · lines=222
+CHECK closeout evidence hash .py PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-append-closeout-review.txt b55f8358b24fabe43b7b31a8cdf8d4bf0d1a4394a7822190169083df154f75a7 · lines=54
+CHECK closeout evidence hash .txt PASS
+CORRECTION_APPEND numstat=4/0 normalized_prefix=True
+CHECK correction note 4/0 pure append PASS
+CHECK correction content matches Windows evidence PASS
+
+== CLOSEOUT FIVE-CLAIM REVIEW ==
+CHECK WorkBuddy closeout review 16/0 append PASS
+CHECK closeout review verdict and Windows claim anchored PASS
+CHECK original append remains 2026-12-19-doubao-replay-prefix-strict.review.md PASS
+CHECK original append remains 2026-12-19-doubao-append-rule-trailing-newline.review.md PASS
+CHECK original WorkBuddy 18/0 segment remains PASS
+CHECK closeout delivery exact 9-path scope PASS
+CHECK recount commit exact 6-path scope PASS
+CHECK closeout done and lock released at fixed commit PASS
+
+== FOUR LINUX REGRESSIONS ==
+REGRESSION apply rc=0 · === apply dry-run 自测通过 9/9（原 v0.1 5/5 + v0.2 接线 2/2 + geo 兜底 1/1 + 隐藏重启 1/1；Windows 真机步骤未执行）===
+CHECK regression apply PASS
+REGRESSION dns rc=0 · === dns 自测通过 9/9（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===
+CHECK regression dns PASS
+REGRESSION realcheck rc=0 · === real_machine_check dry-run 自测通过 5/5（未执行真实 apply/restore）===
+CHECK regression realcheck PASS
+REGRESSION verify_v01 rc=0 · 无 FAIL。SKIP 项为引擎未落地/环境限制，落地后重跑即可全绿。
+VERIFY_V01_PLATFORM_GUARD actual=(7, 1, 0) expected=(7, 1, 0) platform=Windows
+CHECK regression verify_v01 PASS
+
+== FIXED SNAPSHOTS ==
+BOARD closeout=(98, 69, 26) recount_after_dispatch=(99, 70, 25)
+CHECK board fixed snapshots PASS
+REPO_DOCTOR rc=0 · 任务 98 · 确定问题 0 · 需 Muse 判断 57 · 工具限制 0
+CHECK repo_doctor fixed 98 PASS
+REPO_DOCTOR rc=0 · 任务 99 · 确定问题 0 · 需 Muse 判断 57 · 工具限制 0
+CHECK repo_doctor fixed 99 PASS
+WORKTREE_CLEANUP recount rc=0
+WORKTREE_CLEANUP closeout rc=0
+
+== THIRD-PARTY JUDGMENT ==
+CORRECTION_REVIEW_SCORE=40/40 · 返工三项齐全，计数/哈希/纯追加均自洽
+CLOSEOUT_WINDOWS_REVIEW_SCORE=40/40 · 五项声明有证据，40分不构成放水
+WINDOWS_BLANK=本 Linux 主机只读核验入库证据，未冒充 Windows 原生重放
+
+WB_CLOSEOUT_RECOUNT_REVIEW FAIL · failures=1
+FAILED_CHECKS=['prior closeout replay 17/17 exact']
