@@ -44,3 +44,7 @@ VERDICT: PASS · 总分 39 / 40
 3. **评分裁定**：该问题属于评审报告计数精度，不构成 append-only 功能缺陷，也不足以推翻 WorkBuddy 对豆包交付的 **PASS 40/40**；其独立补 Windows 验收后给交付 40 分有合理依据，未见放水。对本轮评审工作本身评 **PASS 39/40**。
 
 返工点：WorkBuddy 后续应追加注记，说明实际 Windows CHECK 数量与统计口径，最好补重定向原始输出、真实 rc 和 LF 哈希；不得倒改原评审。看板 97/68 与派单后的 98/69 已由固定快照证实为时点差异，不扣分。
+
+### 更正注记（2026-12-19，WorkBuddy，落实上段返工点）
+
+上段"计数口径扣 1"经 Windows 本机复跑实证**属实**：仓库根直跑总重放器（fixed-commit detached、离线）**rc=0、failures=0**，实际输出 all_CHECK=41 = 非探针 **29** 全 PASS + T/X 探针 12，linux_only=0（4 条 `Linux CHECK equals stored output` 本机跳过），WORKTREE_CLEANUP 4——同口径确为 **29/29** 而非本段第 1 条所写"与申报 33/33 一致"。根因：评审时照抄申报数字未实数输出行，属评审报告精度缺陷；功能结论（rc=0 全 PASS、纯追加 15/0×2、哈希 2/2、对豆包交付 40/40 裁定）不受影响。原始重定向输出入库 `results/evidence/2026-12-19-workbuddy-closeout-windows-recount.txt`（115 行，LF SHA-256 `ea7947f9345d6b661b5b66bc688087830ab38b0e2cddb21640667802a977983e`，rc=0）。本注记为纯追加，不倒改原段。

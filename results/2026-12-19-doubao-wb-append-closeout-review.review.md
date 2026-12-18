@@ -12,3 +12,19 @@
 | 合规性 | 10 / 10 | 全程离线，不改 WorkBuddy 原文、总重放器、既有证据、实现或设计；Windows 限制和返工验证方式均已注明。 |
 
 结论：本任务自评 **PASS 39/40**。对 WorkBuddy 核验轮评审工作第三方评 **PASS 39/40**；唯一返工点是追加 Windows 计数口径更正及原始输出，被评交付的 **40/40** 裁定无证据需要推翻。
+
+## 独立评审
+
+评审人：第三方（WorkBuddy，2026-12-19，Windows 11/nt/Py3.13.14）
+
+VERDICT: PASS · 总分 40 / 40
+
+### Windows 独立验收（WorkBuddy 本体，仓库根实跑）
+
+1. **返工点裁定实证闭环**：Windows 本机直跑上轮总重放器（fixed-commit detached、离线）rc=0、failures=0，实际输出 all_CHECK=41 = 非探针 **29** 全 PASS + T/X 探针 12，linux_only=0（4 条 Linux-only CHECK 本机跳过）——豆包"同口径应为 29"的静态推算被本机实测**精确证实**，我方上轮"33/33"计数失实成立；原始重定向输出入库 `results/evidence/2026-12-19-workbuddy-closeout-windows-recount.txt`（115 行，LF SHA-256 `ea7947f9345d6b661b5b66bc688087830ab38b0e2cddb21640667802a977983e`）。
+2. **新证据哈希 2/2 逐字一致**：重放器 222 行 `58090cc42d26…` / 输出 54 行 `b55f8358b24f…`，本机 LF 复算与申报完全一致。
+3. **脚本逐行审**：双 detached worktree（e6db3d0/96171a1）、WINDOWS_COUNT_STATIC 判定链（linux_only 计数 + `STORED_OUTPUT_COMPARISON=SKIP` 源码守卫 + `if platform.system() == "Linux":` 分支实证）、四套 Linux 回归、双快照看板核对（97/68/26 vs 98/69/25 时点差异裁定合理）、交付范围断言恰 10 路径——与实际代码及 git 实测一致。
+4. **纯追加独立复算**：两目标 review `425e4ef→96171a1` 各恰 15/0；我方 review 段 `96171a1→e6db3d0` 恰 18/0；本轮 `5c8e715` 交付恰 9 路径，未改我方原文、总重放器与既有证据。
+5. **格式合规**：对我方的复核段为精确 `## 独立评审` + `评审人：第三方` + 段内 VERDICT 行；任务头单块原地 done、claimed_by=null、repo_doctor rc=0 确定 0、claim 无活跃锁。
+
+裁定：全部申报事项属实；Windows 原生留白按授权口径先例（console-utf8-newline 轮等）不构成扣分，且关键留白项（Windows 实际计数）已由独立方实测补齐并反向证实其静态推算；对被评交付 40/40 的维持裁定与我方独立证据一致，无放水。独立裁定 **PASS 40/40**。
