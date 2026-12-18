@@ -343,12 +343,16 @@ class Backend:
         self._log(f"[{_stamp()}] {self.last_refresh_note}")
         return rows
 
-    def best_node(self, *, prefer_pure: bool = True) -> Any:
+    def best_node(self, *, prefer_pure: bool = True, selected_name: str = "") -> Any:
         if self.mode in ("real", "dry-run") and self.nodes_mod and self.health_mod:
             sources = self.nodes_mod.discover_configs()
             nodes: list[Any] = []
             for src in sources:
                 nodes.extend(self.nodes_mod.load_nodes(src) or [])
+            if selected_name:
+                for n in nodes:
+                    if _attr(n, "name", "") == selected_name:
+                        return n
             try:
                 node = self.health_mod.best(nodes, prefer_pure=prefer_pure)
             except TypeError:
@@ -360,8 +364,8 @@ class Backend:
 
     # -- 应用 / 恢复 / 状态 ------------------------------------------------
     def apply(self, *, prefer_pure: bool = True, isolate_browser: bool = True,
-              browser: str = "chrome") -> _DemoReport:
-        node = self.best_node(prefer_pure=prefer_pure)
+              browser: str = "chrome", selected_name: str = "") -> _DemoReport:
+        node = self.best_node(prefer_pure=prefer_pure, selected_name=selected_name)
         name = _attr(node, "name", "?")
         if self.mode == "demo":
             note = "演示模式：未修改系统（时区/TUN/DNS/防火墙均未动）"
@@ -1048,7 +1052,13 @@ class App(_TkBase):
             self._log(f"[{_stamp()}] 没有可用节点：未发现美国节点，请确认 Clash Verge 已安装且订阅里有美国节点")
             return
         self._busy_ui(True)
-        self._log(f"[{_stamp()}] 用户点击：一键纯净隔离（已确认）")
+        selected_name = ""
+        sel = self.tree.selection()
+        if sel:
+            vals = self.tree.item(sel[0], "values")
+            if vals:
+                selected_name = str(vals[0])
+        self._log(f"[{_stamp()}] 用户点击：一键纯净隔离（{'已选节点：' + selected_name if selected_name else '自动选优'}）")
         prefer_pure = bool(self.prefer_pure_var.get())
         isolate_browser = bool(self.isolate_browser_var.get())
         browser = self.browser_var.get()
@@ -1070,7 +1080,8 @@ class App(_TkBase):
 
         self._async(
             lambda: self.backend.apply(
-                prefer_pure=prefer_pure, isolate_browser=isolate_browser, browser=browser
+                prefer_pure=prefer_pure, isolate_browser=isolate_browser,
+                browser=browser, selected_name=selected_name,
             ),
             done,
         )

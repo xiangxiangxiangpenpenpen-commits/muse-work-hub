@@ -409,13 +409,13 @@ class WindowsBackend:
 
     def _ps(self, script: str, timeout: int = 45) -> str:
         wrapped = (
-            "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); "
+            "try { [Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false) } catch {}; "
             + script
         )
         command = ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                    "-Command", wrapped]
-        proc = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=timeout, check=False,
+        proc = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=timeout, check=False,
                               creationflags=_NO_WINDOW)
         if proc.returncode != 0:
             # 不打印节点、配置、secret 或命令行，只保留 PowerShell 自身错误摘要。
@@ -630,18 +630,19 @@ try {{
             errors.append(str(exc))
         try:
             file_restarted = self._restore_file(snapshot)
-            proxy = snapshot.get("proxy") or {}
-            proxy_ok = True
-            if proxy.get("group") and proxy.get("selected"):
-                proxy_ok = self.controller.select(proxy["group"], proxy["selected"])
-            runtime_ok = self.controller.patch({
-                "dns": copy.deepcopy(snapshot.get("dns_config") or {}),
-                "tun": {"enable": bool(snapshot.get("tun")),
-                        "dns-hijack": copy.deepcopy(snapshot.get("tun_dns_hijack") or [])},
-            })
-            # 文件被恢复并重启时，原文件已是运行时原值；否则 API 失败必须报错。
-            if not file_restarted and (not proxy_ok or not runtime_ok):
-                errors.append("Clash 运行时节点/DNS/TUN 未能通过 API 完整恢复")
+            if self.controller.try_request("GET", "/configs") is not None:
+                proxy = snapshot.get("proxy") or {}
+                proxy_ok = True
+                if proxy.get("group") and proxy.get("selected"):
+                    proxy_ok = self.controller.select(proxy["group"], proxy["selected"])
+                runtime_ok = self.controller.patch({
+                    "dns": copy.deepcopy(snapshot.get("dns_config") or {}),
+                    "tun": {"enable": bool(snapshot.get("tun")),
+                            "dns-hijack": copy.deepcopy(snapshot.get("tun_dns_hijack") or [])},
+                })
+                # 文件被恢复并重启时，原文件已是运行时原值；否则 API 失败必须报错。
+                if not file_restarted and (not proxy_ok or not runtime_ok):
+                    errors.append("Clash 运行时节点/DNS/TUN 未能通过 API 完整恢复")
         except Exception as exc:
             errors.append(str(exc))
         return errors

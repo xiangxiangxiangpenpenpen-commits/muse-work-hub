@@ -312,8 +312,8 @@ class WindowsBackend:
     def _run(command: list[str], check: bool = True) -> str:
         no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
         try:
-            proc = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
-                                  errors="replace", timeout=45, check=False,
+            proc = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=45, check=False,
                                   creationflags=no_window)
         except OSError as exc:
             raise DnsError(f"系统命令不可执行：{command[0]}") from exc
@@ -323,7 +323,7 @@ class WindowsBackend:
         return proc.stdout.strip()
 
     def _ps(self, script: str) -> str:
-        wrapped = "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); " + script
+        wrapped = "try { [Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false) } catch {}; " + script
         return self._run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                           "-Command", wrapped])
 
