@@ -1,0 +1,58 @@
+# WorkBuddy Windows 独立复跑（2026-12-18，Windows 11 build 26200，Python 3.13.14）
+
+## 1. sandbox_spec selftest
+[1/12] OK 合法规格、trim、规范化去重、原对象不变及 dataclass 字段契约
+[2/12] OK 空名/短名边界、超长、空格/非 ASCII 坏字符及非字符串均稳定失败
+[3/12] OK 相对/盘符相对、环境变量、UNC、参数串、元字符/控制字符合部拒绝
+[4/12] OK 不存在映射、文件而非目录、相对路径及非 list 均失败
+[5/12] OK 整用户目录、系统/通用个人目录及 cookies/history/登录态目录拒绝
+[6/12] OK truthy/falsy 非 bool 全部拒绝，严格布尔语义无隐式转换
+[7/12] OK &<>"' 五种字符安全转义且中文路径 XML 回读逐字一致
+[8/12] OK 空映射省略整节点，固定安全项/禁网/单路径命令及 SHA-256 回读一致
+[9/12] OK 规范化映射逐项只读，去重后配置与回读/哈希一致
+[10/12] OK 临时文件→XML 回读→哈希→原子无覆盖发布；重试不改旧文件且无临时残留
+[11/12] OK 联网默认 UNKNOWN 失败关闭；显式 VERIFIED 仅是后续片接口，不冒充代理实测
+[12/12] OK USENV_STATE_DIR 重定向生效，未写真实 UsEnv；全程零网络/进程/系统修改
+=== sandbox_spec 自测通过 12/12（纯离线；未启动 Sandbox，未验证 Windows/代理路径）===
+RC=0
+
+## 2. 契约脚本
+STATIC redirected state/fixed safety/read-only markers: PASS
+SANDBOX_SPEC_CONTRACT=PASS
+RC=0
+
+## 3. realcheck selftest
+=== real_machine_check dry-run 自测通过 5/5（未执行真实 apply/restore）===
+RC=0
+
+## 4. apply selftest
+=== apply dry-run 自测通过 7/7（原 v0.1 5/5 + v0.2 接线 2/2；Windows 真机步骤未执行）===
+RC=0
+
+## 5. dns selftest
+=== dns 自测通过 9/9（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===
+RC=0
+
+## 6. verify_v01
+------------------------------------------------------------
+汇总：PASS 7 / SKIP 1 / FAIL 0（共 8 项）
+无 FAIL。SKIP 项为引擎未落地/环境限制，落地后重跑即可全绿。
+RC=0
+
+## 7. repo_doctor
+无
+
+EXIT_CODE=0
+RC=0
+
+## 8. 独立边界探针
+[PASS] W1 Windows-rename-race-fail-closed
+[PASS] W2 transaction-id-traversal
+[PASS] W3 drive-root-protected
+[PASS] W4 desktop-case-variant
+[PASS] W5 proxy-state-machine-offline
+[PASS] W6 unicode-guest-path
+[PASS] W7 case-dedup-normcase
+[PASS] W8 sandbox-report-contract
+[PASS] W9 state-dir-path-object
+=== WorkBuddy 边界探针 PASS 9 / FAIL 0 ===
