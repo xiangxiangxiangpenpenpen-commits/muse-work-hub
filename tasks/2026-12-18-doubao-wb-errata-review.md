@@ -1,9 +1,9 @@
 ---
-status: open
+status: in_progress
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-18T20:12:00+08:00
+updated_at: 2026-12-18T20:23:52+08:00
 ---
 
 # 任务：交叉评审 WorkBuddy 本轮勘误与独立评审段（§6 缺口清欠）
