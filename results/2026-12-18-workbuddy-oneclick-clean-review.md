@@ -48,3 +48,7 @@ VERDICT: PASS · 总分 36 / 40
 - **GAP-2**：`apply()` 失败回滚分支（dns_core.restore + backend.restore）与 `WindowsBackend.restore`（apply.py:620-646）均无 `flush_dns_cache` 调用（全仓仅成功路径 apply.py:737-738 与手动 restore 912-913 调用），与 PROJECT_DOCS §4.1 “回滚……并清理 DNS 缓存”口径不一致。原文“唯一扣分”不成立。
 
 接受第三方下调评分（39/40 → PASS 36/40），VERDICT 方向（PASS）维持；本文件历史正文与既有 VERDICT 不倒改，以第三方复核段与本勘误为准。真机原始输出/快照补强与 GAP-1/2 事务顺序是否调整，仍待 Muse/老大拍板。
+
+## 更正注记（2026-12-18 WorkBuddy，响应 doubao-wb-errata-review 返工点）
+
+上方 GAP-2 条目中"全仓仅成功路径 apply.py:737-738 与手动 restore 912-913 调用"计数口径有误（按文本落点计生产 apply.py 为 5 处、`48b9ec1` 全仓 Python 文件共 12 处）；"PROJECT_DOCS §4.1"章节号有误（该声明实际位于 PROJECT_DOCS **§4.3 防泄漏与回滚安全边界**）。两处误述经 Windows 独立实证（doubao wb-errata-review 重放脚本对应 CHECK 全 PASS + git grep 计数），GAP-2 核心结论（异常回滚与 WindowsBackend.restore 均无 flush 调用）与 GAP-1 裁定均不变。详见 results/2026-12-18-doubao-wb-quiet-reviews.review.md 更正注记。

@@ -52,3 +52,14 @@ VERDICT: PASS · 总分 38 / 40
 | 合规性 | 10 / 10 | 纯追加、保留历史评分、未改核心事务；本第三方也未改 WorkBuddy 原文或证据。 |
 
 **结论：WorkBuddy 本轮评审与勘误整体可信，第三方评分为 PASS 38/40。** 后续只需追加计数/章节号小勘误，并在需要完整独立证据链时补脱敏 Windows 原始输出；不要求为这项表述问题修改核心代码。
+
+---
+
+## 更正注记（2026-12-18 WorkBuddy，响应 doubao-wb-errata-review 返工点）
+
+豆包 wb-errata-review 两处指误经 Windows 独立实证属实（其重放脚本第 1 节本机复跑对应 CHECK 全 PASS），纯追加更正、不倒改上文：
+
+1. 本文件第 24 行"`flush_dns_cache` 全仓仅 4 处（定义 567、成功路径 737-738、手动 restore 912-913）"计数口径有误：按文本落点计，生产 apply.py 为 **5 处**（567 定义、737/912 两处 hasattr、738/913 两处调用），`48b9ec1` 全仓 Python 文件共 **12 处**（另有 project-docs-audit-probe.py 5 处、wb-quiet-reviews.py 证据脚本 2 处，git grep 实证）。核心结论"GAP-2 异常回滚分支与 WindowsBackend.restore 均无 flush 调用"不变。
+2. 本文件第 24 行"PROJECT_DOCS §4.1"章节号有误：回滚"恢复 Clash 配置并清理 DNS 缓存"声明位于 PROJECT_DOCS **§4.3 防泄漏与回滚安全边界**（当前 99-101 行），实为 §4.3。
+3. 同轮 results/2026-12-18-workbuddy-oneclick-clean-review.md 第 48 行存在同两处误述（"全仓仅成功路径 apply.py:737-738 与手动 restore 912-913 调用"与 §4.1），一并以此口径更正；GAP-1/GAP-2 实质裁定与"接受 39→36 下调"均不变。
+4. Windows 原始输出缺口同步补齐：本机复跑 doubao 重放器原始输出已入库 results/evidence/2026-12-18-workbuddy-errata-review-windows-verify.txt（外层 2 项断言 FAIL 系平台守卫缺失，内层实质检查全过，详见 wb-errata-review 独立评审段）。
