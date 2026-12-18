@@ -116,15 +116,23 @@ def collect(*, sandbox_report: dict[str, Any] | None = None,
     }
 
 
+def doctor(*, sandbox_report: dict[str, Any] | None = None,
+           source_loader: Callable[[], list[ConfigSource]] = discover_configs,
+           node_loader: Callable[[ConfigSource], list[Node]] = load_nodes) -> dict[str, Any]:
+    """PROJECT_DOCS §3 的公开诊断入口；功能与 collect() 完全一致。"""
+    return collect(sandbox_report=sandbox_report,
+                   source_loader=source_loader, node_loader=node_loader)
+
+
 def _selftest() -> int:
     source = ConfigSource(path=__import__("pathlib").Path("dry-run.yaml"), kind="dry-run")
     node = Node("DRY-RUN", "dry-run.invalid", 443, "ss", "US", "America/New_York")
     sandbox = {"ok": False, "dry_run": True, "errors": ["DRY_RUN"]}
-    report = collect(sandbox_report=sandbox, source_loader=lambda: [source], node_loader=lambda _: [node])
+    report = doctor(sandbox_report=sandbox, source_loader=lambda: [source], node_loader=lambda _: [node])
     assert report["ok"] and report["configuration"]["us_node_count"] == 1
     assert "NO_US_NODE_AVAILABLE" not in report["blockers"]
     assert all("dry-run.invalid" not in str(value) for value in report["configuration"].values())
-    print("[1/5] OK 只输出配置/节点数量，不输出节点地址或凭据")
+    print("[1/5] OK doctor() 包装 collect()；只输出配置/节点数量，不输出节点地址或凭据")
 
     empty = collect(sandbox_report=sandbox, source_loader=lambda: [], node_loader=lambda _: [])
     assert "NO_US_NODE_AVAILABLE" in empty["blockers"] and empty["ok"]

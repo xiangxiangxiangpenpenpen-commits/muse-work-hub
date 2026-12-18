@@ -106,10 +106,18 @@ def parse_task(path: Path) -> dict:
     for value in EXPLICIT_RESULT_RE.findall(text):
         if value not in explicit_all:
             explicit_all.append(value)
-    # 只接受本任务名下的显式路径；任务名不同的别名路径仅在全文唯一时采用。
-    # 防止“处理这两个占位 / 参考另一个结果”被误认为本任务交付。
+    # 只接受本任务名下的显式路径。引用其它已有任务的结果通常是复核输入，
+    # 不能把被复核成果误认领成当前任务成果；无同名任务的旧别名仍按全文唯一回退。
     own = [value for value in explicit_all if Path(value).name == f"{path.stem}.result.md"]
-    explicit = own or (explicit_all if len(explicit_all) == 1 else [])
+    if own:
+        explicit = own
+    else:
+        unowned = []
+        for value in explicit_all:
+            owner = Path(value).name[:-len(".result.md")]
+            if not (TASKS_DIR / f"{owner}.md").is_file():
+                unowned.append(value)
+        explicit = unowned if len(unowned) == 1 else []
     header_status = meta.get("status", "").lower()
     cancelled = header_status == "cancelled" or "取消通知" in text[:500] or "此任务取消" in text[:500]
     return {

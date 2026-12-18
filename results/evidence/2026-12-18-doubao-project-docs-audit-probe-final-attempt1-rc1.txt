@@ -1,0 +1,95 @@
+MODE=post-fix assertions
+说明：全部网络/系统后端均为假实现；没有公网请求、Windows 命令或真实系统修改。
+
+== §3 接口存在性与最终源码行 ==
+tray.WindowsTray: PASS; line=84
+tray.SingleInstanceServer: PASS; line=32
+tray.try_focus_existing: PASS; line=22
+nodes.discover_configs: PASS; line=78
+nodes.load_nodes: PASS; line=360
+nodes.is_noise_node: PASS; line=137
+nodes.node_purity_score: PASS; line=143
+health.probe: PASS; line=84
+health.rank: PASS; line=122
+health.best: PASS; line=149
+health.score_breakdown: PASS; line=160
+apply.apply: PASS; line=732
+apply.apply_clean: PASS; line=749
+apply.restore: PASS; line=799
+apply.status: PASS; line=1011
+apply.sync_timezone_to_exit: PASS; line=763
+dns.apply: PASS; line=588
+dns.restore: PASS; line=601
+dns.query_doh: PASS; line=256
+time_sync.apply: PASS; line=379
+time_sync.restore: PASS; line=430
+time_sync.status: PASS; line=453
+browser_profile.apply: PASS; line=331
+browser_profile.restore: PASS; line=405
+browser_profile.status: PASS; line=446
+browser_profile.launch: PASS; line=509
+gui.Backend: PASS; line=113
+gui.App: PASS; line=649
+gui.selftest: PASS; line=552
+gui.v03_selftest: PASS; line=588
+gui.App.hide_to_tray: PASS; line=693
+gui.App._tick_auto_tz: PASS; line=717
+diagnostics.collect: PASS; line=31
+diagnostics.doctor: PASS; line=119
+
+== §4.1 节点关键词与评分 ==
+documented_noise_subset= True
+documented_pure_subset= True
+documented_dirty_subset= True
+美国 原生 ISP noise= False score= (95, '原生/纯净')
+美国 普通 noise= False score= (70, '常规')
+美国 0.1倍 共享 noise= False score= (30, '低倍率/共享')
+套餐到期 noise= True score= (70, '常规')
+health_weights= 0.6 0.4 purity_bonus(95/70/30)= 0.25 0.0 -0.35
+
+== tray / 时区 / 状态目录 / 浏览器静态契约 ==
+single_instance_port= 39471
+hide_to_tray_withdraw= True
+auto_tz_after_45000= True
+auto_tz_calls_sync= True
+auto_tz_ip_change_gate= True
+auto_tz_timezone_only_change_can_trigger= False
+auto_tz_explicit_isolation_gate= False
+iana_primary= Eastern Standard Time
+iana_extra= China Standard Time
+dotnet_fallback_present= True
+set_region_commands= {'Set-TimeZone': True, 'Set-Culture': True, 'Set-WinHomeLocation': True}
+sync_us_only_culture_home= True
+apply_state_path_source_line= 394
+dns_state_path_source_line= 90
+time_state_path_source_line= 87
+browser_default_backend_source_line= 223
+browser_preferences= {'intl': {'accept_languages': 'en-US,en'}, 'webrtc': {'ip_handling_policy': 'disable_non_proxied_udp', 'multiple_routes_enabled': False}, 'profile': {'default_content_setting_values': {'geolocation': 2, 'notifications': 2}}}
+
+== apply_clean / _apply_with_backend 成功链（假后端） ==
+events= ['snapshot', 'save_snapshot', 'switch_node', 'set_tun', 'backend.set_dns', 'dns_core.apply', 'set_region:America/New_York', 'enable_kill_switch', 'flush_dns_cache', 'geo', 'set_region:America/Chicago', 'verify:America/Chicago']
+browser_profile_in_core_chain= False
+gui_profile_after_core_return= True
+gui_profile_failure_only_logs= True
+
+== 失败回滚顺序（继承真实 WindowsBackend.restore，其它均为假后端） ==
+expected_failure= 验证未通过：FIXTURE_VERIFY_FAILED；已执行回滚
+rollback_events= ['dns_core.restore', 'disable_kill_switch', 'restore_region', 'restore_clash_file', 'clear_state']
+rollback_flush_after_failure= False
+
+== diagnostics.collect / doctor 包装 ==
+collect_ok/node_count/note= True 1 ok 仅表示诊断采集完成，不代表应用已完成真实环境验收；本诊断零公网查询、零系统修改
+doctor_matches_collect_except_timestamp= True
+main_doctor_uses_public_wrapper= True
+gui_doctor_uses_public_wrapper= True
+
+== health 自测强制 dry-run ==
+health_selftest_wrapper_forces_dry= True
+Traceback (most recent call last):
+  File "/home/user/Doubao/chats/38460878128347650/muse-work-hub/results/evidence/2026-12-18-doubao-project-docs-audit-probe.py", line 291, in <module>
+    raise SystemExit(main_probe(args.expect_fixed))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Doubao/chats/38460878128347650/muse-work-hub/results/evidence/2026-12-18-doubao-project-docs-audit-probe.py", line 269, in main_probe
+    assert rc == 0 and health.LIVE is False
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

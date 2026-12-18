@@ -476,7 +476,7 @@ class Backend:
 
     def doctor(self) -> dict:
         with self._v03_guard():
-            report = self._v03_module("diagnostics").collect()
+            report = self._v03_module("diagnostics").doctor()
         self._log(f"[{_stamp()}] 统一诊断采集完成：ok={report.get('ok')}；"
                   f"阻塞 {len(report.get('blockers', []))} 项（不代表真机验收通过）")
         return report

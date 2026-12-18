@@ -158,7 +158,7 @@ def best(nodes: list[Node], *, prefer_pure: bool = True) -> Node | None:
 
 
 def score_breakdown(r: ProbeResult, ranked: list[ProbeResult]) -> dict[str, Any]:
-    """给界面/自测展示打分依据（可在结果里写清排序为什么）。"""
+    """给界面/自测展示打分依据，包含 rank() 默认的纯净度加减分。"""
     usable = [x for x in ranked if x.ok and x.latency_ms is not None]
     lats = [x.latency_ms for x in usable if x.latency_ms is not None]
     spds = [x.speed_mbps for x in usable if x.speed_mbps is not None]
@@ -166,20 +166,26 @@ def score_breakdown(r: ProbeResult, ranked: list[ProbeResult]) -> dict[str, Any]
     lo_spd, hi_spd = (min(spds), max(spds)) if spds else (0.0, 1.0)
     s_lat = _norm_latency(r.latency_ms, lo_lat, hi_lat)
     s_spd = _norm_speed(r.speed_mbps, lo_spd, hi_spd)
+    purity, purity_label = node_purity_score(r.node.name)
+    purity_bonus = _purity_bonus(purity)
+    base = W_LATENCY * s_lat + W_SPEED * s_spd
     return {
         "node": r.node.name,
         "latency_ms": r.latency_ms,
         "speed_mbps": r.speed_mbps,
         "latency_score": round(s_lat, 4),
         "speed_score": round(s_spd, 4),
-        "total": round(W_LATENCY * s_lat + W_SPEED * s_spd, 4) if r.ok else -1.0,
+        "purity": purity,
+        "purity_label": purity_label,
+        "purity_bonus": purity_bonus,
+        "total": round(base + purity_bonus, 4) if r.ok else -1.0,
         "ok": r.ok,
     }
 
 
 # ---- 自测入口：python -m us_env.health -------------------------------------
 
-def _selftest() -> int:
+def _selftest_body() -> int:
     from .nodes import Node
 
     print("== health 自测 ==")
@@ -216,7 +222,17 @@ def _selftest() -> int:
         print("[2] rank() -> CA > OR > VA（延迟低+速度高在前），best()=CA")
         bd = score_breakdown(ranked[0], ranked)
         assert bd["total"] > score_breakdown(ranked[-1], ranked)["total"]
-        print(f"[3] 打分依据：最优 total={bd['total']}（延迟60%+速度40%），有据可查")
+        controlled = [
+            ProbeResult(Node("US 原生 ISP", "pure.invalid", 443, "ss", "US", "America/New_York"),
+                        40.0, 100.0, True),
+            ProbeResult(Node("US 0.1倍 共享", "shared.invalid", 443, "ss", "US", "America/New_York"),
+                        20.0, 50.0, True),
+        ]
+        pure_bd = score_breakdown(controlled[0], controlled)
+        shared_bd = score_breakdown(controlled[1], controlled)
+        assert pure_bd["total"] > shared_bd["total"]
+        assert pure_bd["purity_bonus"] == 0.25 and shared_bd["purity_bonus"] == -0.35
+        print(f"[3] 打分依据：最优 total={bd['total']}（延迟60%+速度40%+纯净度），有据可查")
     finally:
         _self.probe = original_probe
 
@@ -232,6 +248,17 @@ def _selftest() -> int:
 
     print("health 自测通过：4/4")
     return 0
+
+
+def _selftest() -> int:
+    """文档自测始终强制 dry-run，并在结束后精确恢复调用者环境。"""
+    global LIVE
+    previous_live = LIVE
+    LIVE = False
+    try:
+        return _selftest_body()
+    finally:
+        LIVE = previous_live
 
 
 if __name__ == "__main__":

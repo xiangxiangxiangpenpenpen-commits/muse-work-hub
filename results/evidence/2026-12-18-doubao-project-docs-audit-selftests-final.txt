@@ -1,0 +1,182 @@
+LABEL=final
+UTC=2026-12-18T09:14:29+00:00
+PLATFORM=linux; PYTHON=3.12.11; CWD=us-env
+ENV: USENV_DRY_RUN=1 USENV_PROBE_LIVE=0 PYTHONDONTWRITEBYTECODE=1
+说明：以下是 Linux 离线/dry-run 结果，不是 Windows 真机验收；tray 仅做本地回环通信自测。
+
+==============================================================================
+[1/10] nodes: python -m us_env.nodes
+RC=0
+--- STDOUT ---
+== nodes 自测 ==
+PyYAML: 可用
+[1] discover_configs() -> 0 个配置源（本机实测；找不到属正常）
+[2] load_nodes(假配置) -> 3 个美国节点，全部 region=US-*、有 timezone
+[3] 内置子集解析器 -> 2 条 proxy，字段解析正确
+[4] 凭据只在内存：自测输出不含 password/secret
+[5] flow-style：block + flow 混合解析，name/server/type/port/region 完整
+[6] flow-style：双/单引号内逗号保留，未拆错字段
+[7] flow-style：3 条坏行跳过，后续 1 条好节点保留
+[8] flow-style：行内注释剥离，port 可转 int，引号内 # 保留
+[9] flow-style：单引号双写还原为一个字面单引号
+[10] flow-style：双引号转义与反斜杠转义均正确还原
+nodes 自测通过：10/10
+--- STDERR ---
+
+==============================================================================
+[2/10] health: python -m us_env.health
+RC=0
+--- STDOUT ---
+== health 自测 ==
+模式：dry-run（不真连，不编数字）
+[1] probe(dry-run) -> ok=False, latency/speed=None（不编数字）
+[2] rank() -> CA > OR > VA（延迟低+速度高在前），best()=CA
+[3] 打分依据：最优 total=1.0（延迟60%+速度40%+纯净度），有据可查
+[4] 全失败 -> best()=None，rank() 仍返回 3 条（失败标 ok=False）
+health 自测通过：4/4
+--- STDERR ---
+
+==============================================================================
+[3/10] apply: python -m us_env.apply --selftest
+RC=0
+--- STDOUT ---
+[1/7] OK 七步 dry-run：DNS 核心并入第 4 步且未增加步数，未编真实 IP
+[2/7] OK dry-run restore：DNS 核心先撤，v0.1 随后完整恢复原值
+[3/7] OK 第 4 步之后失败：DNS 核心与 v0.1 已改项均完整回滚
+[4/7] OK 未映射时区明确失败，不硬改系统
+[5/7] OK 报告序列化不含节点地址/raw/secret/password
+[6/7] OK 第 4 步 DNS 核心失败：核心与 v0.1 TUN DNS 均回滚，无半成品
+[7/7] OK status 含 DNS 核心快照/应用/恢复清洁段，原验证字段保持未知
+[8/8] OK ip-api.com 兜底映射：正常字段/非 success/非法 IP 均按口径处理
+[9/9] OK 核心重启走隐藏窗口（WScript.Shell.Run ...,0）、失败仍检测、零真实进程操作
+=== apply dry-run 自测通过 9/9（原 v0.1 5/5 + v0.2 接线 2/2 + geo 兜底 1/1 + 隐藏重启 1/1；Windows 真机步骤未执行）===
+--- STDERR ---
+
+==============================================================================
+[4/10] dns: python -m us_env.dns --selftest
+RC=0
+--- STDOUT ---
+[1/9] OK DoH POST + DNS 压缩响应解析；伪造响应仅在本进程，未访问网络
+[2/9] OK 错 ID / 非法名称 / 损坏快照严格失败，不伪造成功
+[3/9] OK apply/restore dry-run：DoH、双栈 TCP/UDP 53 阻断及原值恢复
+[4/9] OK 防火墙安装失败：DNS/DoH/规则全部回滚，无半成品
+[5/9] OK 验证失败也回滚；未知结果不标成功
+[6/9] OK DoH/防火墙命令构造、DHCP 自动恢复、回读与参数转义；无真实系统调用
+[7/9] OK USENV_DRY_RUN=1 强制内存后端；自测没有真实网络或系统调用
+[8/9] OK 超长标签统一 DnsError；query_doh 不外溢 UnicodeError 且 opener 零调用
+[9/9] OK message_id 合法边界保留；越界/负值/非 int/bool 统一 DnsError 且 opener 零调用
+=== dns 自测通过 9/9（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===
+--- STDERR ---
+
+==============================================================================
+[5/10] time_sync: python -m us_env.time_sync --selftest
+RC=0
+--- STDOUT ---
+[1/11] OK dry-run apply/status 模型通过，不生成真实同步时间
+[2/11] OK restore 恢复原时区、NTP 与服务状态并清理内存状态
+[3/11] OK 未映射时区、空/参数串/URL/非法主机名失败关闭
+[4/11] OK 三个修改阶段故障均回滚并清理状态
+[5/11] OK 回滚失败保留恢复点，绝不清理状态
+[6/11] OK 已有活动状态拒绝第二个 apply
+[7/11] OK 无状态/跨进程 dry-run restore 明确失败
+[8/11] OK 损坏状态结构失败关闭
+[9/11] OK Windows NTP 标志位回显、IPv6 与 IANA 时区映射
+[10/11] OK 状态仅含原公共配置/目标时区/NTP，不含节点地址或凭据
+[11/11] OK 非美区 status/restore 透出原始 Windows TZ ID，美国映射口径不变
+=== time_sync 自测通过 11/11（纯内存；未调用 Windows 命令/真实 NTP/系统修改）===
+--- STDERR ---
+
+==============================================================================
+[6/10] browser_profile: python -m us_env.browser_profile --selftest
+RC=0
+--- STDOUT ---
+[1/10] OK 浏览器、名称、语言与扩展能力失败关闭
+[2/10] OK 新建独立档案、owner marker、en-US 内容语言与状态回读
+[3/10] OK 浏览器正常改写其它 Preferences 后幂等 apply，不清空用户设置
+[4/10] OK restore 改名停用且浏览数据原样保留
+[5/10] OK 停用档案可重新启用，不重建或清空数据
+[6/10] OK 无 owner 状态的既有目录拒绝接管
+[7/10] OK 损坏状态失败关闭，不执行目录改名
+[8/10] OK 真实模式未安装浏览器明确报错，不创建伪档案
+[9/10] OK 状态写入故障清理本轮新文件，无半成品 active 状态
+[10/10] OK 默认后端强制 dry-run 使用进程内临时目录，零真实档案/系统修改
+=== browser_profile 自测通过 10/10（临时目录；未启动浏览器/联网/修改真实档案）===
+--- STDERR ---
+
+==============================================================================
+[7/10] tray: python -m us_env.tray
+RC=0
+--- STDOUT ---
+tray 自测通过：单实例唤醒通信正常（零真实托盘窗口创建）
+--- STDERR ---
+
+==============================================================================
+[8/10] main_v03: python -m us_env.main --selftest-v03
+RC=0
+--- STDOUT ---
+[1/5] OK doctor() 包装 collect()；只输出配置/节点数量，不输出节点地址或凭据
+[2/5] OK 无节点是环境阻塞，不伪造成诊断采集失败
+[3/5] OK 配置解析错误稳定脱敏，不回显订阅内容
+[4/5] OK 发现后端异常与采集 ok 分离，诊断过程不泄露路径
+[5/5] OK 全流程真实验证保持 UNKNOWN，静态能力不冒充真机可用
+=== diagnostics 自测通过 5/5（合成输入；零网络/零系统修改）===
+[1/10] OK 浏览器、名称、语言与扩展能力失败关闭
+[2/10] OK 新建独立档案、owner marker、en-US 内容语言与状态回读
+[3/10] OK 浏览器正常改写其它 Preferences 后幂等 apply，不清空用户设置
+[4/10] OK restore 改名停用且浏览数据原样保留
+[5/10] OK 停用档案可重新启用，不重建或清空数据
+[6/10] OK 无 owner 状态的既有目录拒绝接管
+[7/10] OK 损坏状态失败关闭，不执行目录改名
+[8/10] OK 真实模式未安装浏览器明确报错，不创建伪档案
+[9/10] OK 状态写入故障清理本轮新文件，无半成品 active 状态
+[10/10] OK 默认后端强制 dry-run 使用进程内临时目录，零真实档案/系统修改
+=== browser_profile 自测通过 10/10（临时目录；未启动浏览器/联网/修改真实档案）===
+[1/11] OK dry-run apply/status 模型通过，不生成真实同步时间
+[2/11] OK restore 恢复原时区、NTP 与服务状态并清理内存状态
+[3/11] OK 未映射时区、空/参数串/URL/非法主机名失败关闭
+[4/11] OK 三个修改阶段故障均回滚并清理状态
+[5/11] OK 回滚失败保留恢复点，绝不清理状态
+[6/11] OK 已有活动状态拒绝第二个 apply
+[7/11] OK 无状态/跨进程 dry-run restore 明确失败
+[8/11] OK 损坏状态结构失败关闭
+[9/11] OK Windows NTP 标志位回显、IPv6 与 IANA 时区映射
+[10/11] OK 状态仅含原公共配置/目标时区/NTP，不含节点地址或凭据
+[11/11] OK 非美区 status/restore 透出原始 Windows TZ ID，美国映射口径不变
+=== time_sync 自测通过 11/11（纯内存；未调用 Windows 命令/真实 NTP/系统修改）===
+=== v0.3 新模块自测全部通过：26/26（强制 dry-run；原核心回归请继续运行 --selftest）===
+--- STDERR ---
+
+==============================================================================
+[9/10] gui: python -m us_env.gui --selftest
+RC=0
+--- STDOUT ---
+== us_env.gui 后端流程自检（DEMO 模式，不启动 Tk、不改系统）==
+[1] 节点检测：3 行，最优=['[演示] 美西 CA'] -> OK
+[2] 一键美国（演示）：演示模式：未修改系统（时区/TUN/DNS/防火墙均未动） -> OK
+[3] 恢复（演示）：演示模式：无需恢复（从未改动系统） -> OK
+[4] 状态面板：DEMO（未检测） / DEMO / DEMO -> OK
+[5] 演练模式：演练模式：仅探测，未执行任何系统改动 -> OK
+[6] 失败安全：DEMO/dry-run 均不触碰系统 -> OK
+自检通过：6/6；日志 6 条
+--- STDERR ---
+
+==============================================================================
+[10/10] gui_v03: python -m us_env.gui --selftest-v03-gui
+RC=0
+--- STDOUT ---
+== us_env.gui v0.3 接线自检（强制 dry-run，不启动 Tk）==
+[1/9] OK 统一诊断结果包含状态、阻塞、未知项和下一步
+[2/9] OK Edge 独立档案创建/启用使用临时后端
+[3/9] OK Edge 档案停用返回真实报告，不删除真实浏览数据
+[4/9] OK Chrome 选择与创建/停用接线一致
+[5/9] OK 美国时区/NTP 应用使用内存后端
+[6/9] OK 时间恢复报告包含原时区和 NTP 状态
+[7/9] OK 无效浏览器/时区/NTP 返回失败，不伪装成功
+[8/9] OK 即使界面为 real，一键自测也强制 dry-run 并通过 26/26
+[9/9] OK 调用后环境变量精确还原，操作摘要进入既有日志通道
+=== GUI v0.3 接线自测通过 9/9（零真实系统/浏览器/NTP 修改）===
+--- STDERR ---
+
+==============================================================================
+SUMMARY nodes:PASS(rc=0) health:PASS(rc=0) apply:PASS(rc=0) dns:PASS(rc=0) time_sync:PASS(rc=0) browser_profile:PASS(rc=0) tray:PASS(rc=0) main_v03:PASS(rc=0) gui:PASS(rc=0) gui_v03:PASS(rc=0)
+TOTAL=10/10

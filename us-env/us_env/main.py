@@ -104,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.selftest:
             return apply_engine._selftest()
         if args.doctor:
-            report = diagnostics.collect()
+            report = diagnostics.doctor()
             _print(report)
             return 0 if report["ok"] else 1
         if args.sandbox_preflight:

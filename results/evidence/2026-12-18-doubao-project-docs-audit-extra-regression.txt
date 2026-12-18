@@ -1,0 +1,122 @@
+说明：最终附加离线回归；无真实系统修改。health 项另设 USENV_PROBE_LIVE=1 以验证自测包装会强制 dry-run。
+
+======================================================================
+COMMAND=verify_v01 RC=0
+--- STDOUT ---
+============================================================
+一键美国环境 v0.1 验收自检（对齐 REQUIREMENTS_V01.md §9）
+============================================================
+
+[PASS] 密钥扫描  —  未发现 ss/vmess/trojan/vless/订阅链接签名
+[PASS] 接口契约  —  3/3 模块齐全，§3.1 函数全部可调用
+[PASS] 假配置  —  sample-config/ 存在，含 1 个文件
+[PASS] main --status  —  运行成功且输出含 IP/时区/归属地字段
+[PASS] apply 自测  —  双入口均强制 dry-run，5/5 通过
+[PASS] gui 自检  —  DEMO 流程 6/6 通过
+[PASS] tkinter 可用  —  模块可导入，可在本机做界面冒烟
+[PASS] 交付文档  —  设计/需求/一页纸上手/用户说明齐全
+------------------------------------------------------------
+汇总：PASS 8 / SKIP 0 / FAIL 0（共 8 项）
+无 FAIL。SKIP 项为引擎未落地/环境限制，落地后重跑即可全绿。
+
+--- STDERR ---
+
+
+======================================================================
+COMMAND=realcheck_selftest RC=0
+--- STDOUT ---
+[1/5] OK 非 Windows 明确 NOT_WINDOWS，不伪造管理员、快照或验收通过
+[2/5] OK Windows 非管理员明确 NOT_ADMIN；TUN 未探测到不等于通过
+[3/5] OK 目录与 UTC 记录创建幂等；同名记录和哈希不覆盖手工内容
+[4/5] OK 七类填写区、UNKNOWN 初始值、LF 哈希口径及只读边界齐全
+[5/5] OK Windows 流重配 UTF-8/replace，异常静默降级；记录仍按 UTF-8 写盘
+=== real_machine_check dry-run 自测通过 5/5（未执行真实 apply/restore）===
+
+--- STDERR ---
+
+
+======================================================================
+COMMAND=doctor_cli_dry RC=0
+--- STDOUT ---
+{
+  "ok": true,
+  "dry_run": true,
+  "checked_at": "2026-12-18T09:14:46Z",
+  "platform": "Linux",
+  "python": {
+    "version": "3.12.11",
+    "ok": true
+  },
+  "configuration": {
+    "source_count": 0,
+    "us_node_count": 0,
+    "errors": []
+  },
+  "sandbox": {
+    "ok": false,
+    "dry_run": true,
+    "os_edition": null,
+    "build_number": null,
+    "os_architecture": null,
+    "is_admin": null,
+    "virtualization": null,
+    "slat": null,
+    "sandbox_feature": "UNKNOWN",
+    "sandbox_executable": null,
+    "proxy_path": "UNKNOWN",
+    "checked_at": "2026-12-18T09:14:46Z",
+    "errors": [
+      "UNSUPPORTED_OS",
+      "DRY_RUN"
+    ]
+  },
+  "dns_core": {
+    "backend": "dry-run",
+    "state": "clean",
+    "apply_active": false,
+    "restore_clean": true,
+    "snapshot_exists": false,
+    "note": "clean 仅表示内存中没有待恢复 DNS 核心快照，不是公网或 Windows 验收"
+  },
+  "features": {
+    "core_apply_restore": "IMPLEMENTED_WINDOWS_REAL_VALIDATION_PENDING",
+    "sandbox_spec_and_preflight": "IMPLEMENTED_LIFECYCLE_PENDING",
+    "browser_profile": "IMPLEMENTED_WINDOWS_REAL_VALIDATION_PENDING",
+    "time_sync": "IMPLEMENTED_WINDOWS_REAL_VALIDATION_PENDING",
+    "per_app_routing": "BACKEND_CAPABILITY_PENDING"
+  },
+  "blockers": [
+    "UNSUPPORTED_OS",
+    "DRY_RUN",
+    "NO_US_NODE_AVAILABLE"
+  ],
+  "unknowns": [
+    "PROXY_PATH_AND_KILL_SWITCH_NOT_TESTED",
+    "PUBLIC_DOH_AND_DNS_GEO_NOT_TESTED",
+    "WINDOWS_FULL_APPLY_RESTORE_NOT_TESTED",
+    "WINDOWS_REAL_VALIDATION_REQUIRED"
+  ],
+  "collection_errors": [],
+  "next_actions": [
+    "在本机受支持 VPN 软件中准备美国节点；不要向本工具填写真实订阅",
+    "按 sandbox.errors 处理 Windows 版本、虚拟化、功能或 executable 阻塞",
+    "真实使用前由 Windows 管理员完成 apply/restore、DNS、代理与 Sandbox 真机验收"
+  ],
+  "note": "ok 仅表示诊断采集完成，不代表应用已完成真实环境验收；本诊断零公网查询、零系统修改"
+}
+
+--- STDERR ---
+
+
+======================================================================
+COMMAND=health_live_env_forced_dry RC=0
+--- STDOUT ---
+== health 自测 ==
+模式：dry-run（不真连，不编数字）
+[1] probe(dry-run) -> ok=False, latency/speed=None（不编数字）
+[2] rank() -> CA > OR > VA（延迟低+速度高在前），best()=CA
+[3] 打分依据：最优 total=1.0（延迟60%+速度40%+纯净度），有据可查
+[4] 全失败 -> best()=None，rank() 仍返回 3 条（失败标 ok=False）
+health 自测通过：4/4
+
+--- STDERR ---
