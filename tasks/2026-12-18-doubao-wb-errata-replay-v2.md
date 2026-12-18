@@ -1,9 +1,9 @@
 ---
-status: open
+status: claimed
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-18T21:10:00+08:00
+updated_at: 2026-12-18T21:23:52+08:00
 ---
 
 # 任务：wb-errata-review 重放器 v2（平台守卫 + LF 归一）并核验 WorkBuddy 两处更正注记
