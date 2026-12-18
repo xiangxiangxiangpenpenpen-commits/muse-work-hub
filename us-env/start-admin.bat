@@ -13,7 +13,7 @@ if not errorlevel 1 goto :ADMIN_OK
 echo [us-env] Not an administrator. Requesting elevation via UAC...
 echo [us-env] Please click "Yes" on the Windows prompt.
 set "SELFPATH=%~f0"
-powershell -NoProfile -Command "Start-Process -FilePath '%SELFPATH%' -Verb RunAs"
+powershell -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath '%SELFPATH%' -Verb RunAs -WindowStyle Hidden"
 if errorlevel 1 (
   echo [us-env] Elevation failed or was cancelled.
   pause

@@ -96,6 +96,7 @@ class PowerShellBackend:
             "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); "
             + _PS_QUERIES[name]
         )
+        no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
         completed = subprocess.run(
             [
                 "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
@@ -107,6 +108,7 @@ class PowerShellBackend:
             errors="strict",
             timeout=timeout,
             check=False,
+            creationflags=no_window,
         )
         return QueryResult(completed.stdout, completed.stderr, completed.returncode)
 
