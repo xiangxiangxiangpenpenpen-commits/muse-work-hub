@@ -5,12 +5,17 @@ WINDOWS_REPLAY=NOT_CLAIMED · 当前进程只申报实际平台；mock 平台夹
 NETWORK=NOT_USED · SYSTEM_CHANGES=NONE · REVIEWED_FILES=READ_ONLY
 HASH_POLICY=所有 SHA-256 均先执行 CRLF/CR -> LF 归一化
 
-== 0. 五项边界夹具：纯追加与平台守卫 ==
+== 0. 十项边界夹具：严格行级纯追加与平台守卫 ==
 CHECK FIXTURE 合法追加（含 CRLF/LF 混合）通过 PASS
 CHECK FIXTURE 删改原段 FAIL PASS
 CHECK FIXTURE 倒写历史 VERDICT FAIL PASS
 CHECK FIXTURE Windows 口径守卫生效 PASS
 CHECK FIXTURE Linux 口径守卫生效 PASS
+CHECK FIXTURE 06 末行行内续写拒绝 PASS
+CHECK FIXTURE 07 等值通过 PASS
+CHECK FIXTURE 08 换行开头合法追加通过 PASS
+CHECK FIXTURE 09 历史段为空通过 PASS
+CHECK FIXTURE 10 CRLF/LF 混合行为不回归 PASS
 EXPECTED_CURRENT_PLATFORM=(8, 0, 0)
 
 == 1. 原豆包交付两笔提交的禁改范围 ==
@@ -41,7 +46,7 @@ CHECK results/2026-12-18-workbuddy-sandbox-feasibility-review.review.md LF 哈�
 CHECK 评审时及当前均有精确独立评审标题 PASS
 CHECK 22822ea 未倒改 WorkBuddy 独立评审段（LF 前缀比较） PASS · historical_chars=1825 current_chars=2193 appended_chars=368
 CHECK 独立评审署名与 VERDICT 齐全 PASS
-HISTORY_POLICY=当前段必须以历史段为 LF 前缀；末尾合法注记可追加，任何删改、倒写或中间插入均失败
+HISTORY_POLICY=历史段须为当前段 LF 前缀；追加余量仅允许为空、以换行开头或历史段为空，行内续写/删改/倒写均失败
 
 == 3. 22822ea 措辞修订与当时 GUI 现状 ==
 WORDING_DIFF:
