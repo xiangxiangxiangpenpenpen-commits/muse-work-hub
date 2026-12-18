@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: null
 estimate: 40-50min
-updated_at: 2026-12-18T11:04:25+08:00
+updated_at: 2026-12-18T11:28:37+08:00
 ---
 
 # 任务：v0.2 第三轮详设（Sandbox + 按应用分流 + 统一快照/回滚事务）（doubao）
