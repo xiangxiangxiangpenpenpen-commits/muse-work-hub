@@ -1,0 +1,104 @@
+# WorkBuddy Windows 独立验收：v03-feature-upgrade（d3fb1a1）
+时点：2026-12-18T14:25+08:00 / 宿主：Windows 11 家庭版 build 26200
+
+== 复跑汇总（全 rc=0 除注明外）==
+us_env.main --selftest-v03: 25/25 PASS rc=0（diagnostics 5/5 + browser_profile 10/10 + time_sync 10/10）
+us_env.main --selftest: 8/8 PASS rc=0（旧核心兼容）
+contract 脚本: 10/10 PASS rc=0
+realcheck: 5/5 rc=0
+apply dry-run: 8/8 rc=0
+dns: 9/9 rc=0
+verify_v01: PASS 7 / SKIP 1 / FAIL 0（SKIP=tkinter 环境差异）
+
+== 真机只读命令实跑 ==
+--doctor rc=0（12 配置源 / 42 美国节点 / sandbox UNSUPPORTED_EDITION 如实）
+{
+  "ok": true,
+  "dry_run": false,
+  "checked_at": "2026-12-18T06:24:29Z",
+  "platform": "Windows",
+  "python": {
+    "version": "3.13.14",
+    "ok": true
+  },
+  "configuration": {
+    "source_count": 12,
+    "us_node_count": 42,
+    "errors": []
+  },
+  "sandbox": {
+    "ok": false,
+    "dry_run": false,
+    "os_edition": "Microsoft Windows 11 家庭版",
+    "build_number": "26200",
+    "os_architecture": "64 位",
+    "is_admin": null,
+    "virtualization": null,
+    "slat": null,
+    "sandbox_feature": "UNKNOWN",
+    "sandbox_executable": null,
+    "proxy_path": "UNKNOWN",
+    "checked_at": "2026-12-18T06:24:29Z",
+    "errors": [
+      "UNSUPPORTED_EDITION"
+    ]
+  },
+  "dns_core": {
+    "backend": "windows",
+    "state": "clean",
+    "apply_active": false,
+    "restore_clean": true,
+    "snapshot_exists": false,
+    "note": "仅依据 DNS 核心状态文件判断是否仍有待恢复状态；不代表 Windows 配置已回读验证"
+  },
+  "features": {
+    "core_apply_restore": "IMPLEMENTED_WINDOWS_REAL_VALIDATION_PENDING",
+    "sandbox_spec_and_preflight": "IMPLEMENTED_LIFECYCLE_PENDING",
+    "browser_profile": "IMPLEMENTED_WINDOWS_REAL_VALIDATION_PENDING",
+    "time_sync": "IMPLEMENTED_WINDOWS_REAL_VALIDATION_PENDING",
+    "per_app_routing": "BACKEND_CAPABILITY_PENDING"
+  },
+  "blockers": [
+    "UNSUPPORTED_EDITION"
+  ],
+  "unknowns": [
+    "PROXY_PATH_AND_KILL_SWITCH_NOT_TESTED",
+    "PUBLIC_DOH_AND_DNS_GEO_NOT_TESTED",
+    "WINDOWS_FULL_APPLY_RESTORE_NOT_TESTED"
+  ],
+  "collection_errors": [],
+  "next_actions": [
+    "按 sandbox.errors 处理 Windows 版本、虚拟化、功能或 executable 阻塞",
+    "真实使用前由 Windows 管理员完成 apply/restore、DNS、代理与 Sandbox 真机验收"
+  ],
+  "note": "ok 仅表示诊断采集完成，不代表应用已完成真实环境验收；本诊断零公网查询、零系统修改"
+}
+
+--time-status rc=0（timezone UNKNOWN = China Standard Time 不在六个美国 IANA 映射内，按设计）
+{
+  "ok": true,
+  "dry_run": false,
+  "ntp_server": "time.windows.com,0x9",
+  "timezone": "UNKNOWN",
+  "last_sync": null,
+  "errors": [],
+  "note": "只读查询成功；无本模块待恢复状态"
+}
+
+--profile-status rc=1 PROFILE_NOT_FOUND（无档案时如实报错）
+{
+  "ok": false,
+  "dry_run": false,
+  "browser": "edge",
+  "profile_name": "UsEnv-US",
+  "state": "NOT_FOUND",
+  "profile_path": "",
+  "language": "UNKNOWN",
+  "extensions": [],
+  "errors": [
+    "PROFILE_NOT_FOUND"
+  ]
+}
+
+== LF SHA-256 复算：8/8 与申报逐字一致 ==
+== 真机时区实证：tzutil /g = China Standard Time（非美区 UNKNOWN 属契约内行为，观察项）==

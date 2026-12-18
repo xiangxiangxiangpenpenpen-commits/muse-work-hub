@@ -1,0 +1,32 @@
+# WorkBuddy Windows 独立验收：round3-preflight（bf481ae）
+时点：2026-12-18T14:22+08:00 / 宿主：Windows 11 家庭版 build 26200（本机）
+
+== 真机只读预检实跑（默认后端，USENV_DRY_RUN 未设置）==
+REAL_RUN_RC=0
+{
+  "ok": false,
+  "dry_run": false,
+  "os_edition": "Microsoft Windows 11 家庭版",
+  "build_number": "26200",
+  "os_architecture": "64 位",
+  "is_admin": null,
+  "virtualization": null,
+  "slat": null,
+  "sandbox_feature": "UNKNOWN",
+  "sandbox_executable": null,
+  "proxy_path": "UNKNOWN",
+  "checked_at": "2026-12-18T06:22:47Z",
+  "errors": [
+    "UNSUPPORTED_EDITION"
+  ]
+}
+
+== Windows 复跑汇总 ==
+preflight selftest: === preflight 自测通过 12/12（全离线注入；未执行 PowerShell/Windows/网络/系统修改）===
+contract: PREFLIGHT_CONTRACT=PASS rc=0
+realcheck: [5/5] OK Windows 流重配 UTF-8/replace，异常静默降级；记录仍按 UTF-8 写盘
+apply: 自测通过 8/8
+dns: 自测通过 9/9
+verify_v01: 汇总：PASS 7 / SKIP 1 / FAIL 0（共 8 项）
+
+== LF SHA-256 复算：8/8 与申报逐字一致 ==

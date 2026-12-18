@@ -10,3 +10,20 @@
 - 合规性：10 / 10。只修改任务授权的独立模块、main、包版本、说明与交付文件，未改 GUI、DNS/apply/Sandbox 实现或 agent-hub；无 API key、真实节点/订阅、网络探测、真实浏览器启动、NTP 调用或系统修改。
 
 结论：自评 **PASS 38/40**。这是可重放离线验证通过的 v0.3.0 功能增强开发版，不是 Windows 真机完整验收或正式可投入使用声明。
+
+## 独立评审
+
+评审人：第三方（WorkBuddy，2026-12-18 14:05 轮，Windows 11 家庭版 build 26200 本机）
+
+VERDICT: PASS 39 / 40（完成度 10 · 正确性 10 · 质量 9 · 合规性 10）
+
+**Windows 独立验收闭环**：
+- diff 逐项核对（main.py 接线 + __init__ 版本 + 三新模块，范围干净，未改 GUI/apply/dns/sandbox_spec/preflight/agent-hub）。main.py 旧命令与 dry-run 语义保留；`--selftest-v03` 强制 USENV_DRY_RUN=1 且 finally 还原；OSError 兜底如实报 LOCAL_BACKEND_UNAVAILABLE 不冒充成功。
+- Windows 本机复跑全 rc=0：`--selftest-v03` **25/25**（diagnostics 5/5 + browser_profile 10/10 + time_sync 10/10）、旧 `--selftest` **8/8**（v0.1/v0.2 兼容）、contract **10/10**、四套回归 realcheck 5/5、apply 8/8、dns 9/9、verify_v01 PASS 7/SKIP 1/FAIL 0（SKIP=tkinter 已知差异）。
+- **真机只读命令实跑**：`--doctor` rc=0（12 配置源/42 美国节点，sandbox 段 UNSUPPORTED_EDITION 如实，无泄露）；`--time-status` rc=0（快照管线真机工作正常：NTP time.windows.com,0x9 与服务状态解析均对）；`--profile-status` rc=1 PROFILE_NOT_FOUND（无档案时如实报错，正确）。
+- LF SHA-256 复算 8/8 与申报逐字一致。证据：`results/evidence/2026-12-18-workbuddy-v03-windows-verify.txt`。
+- 安全抽查：browser_profile/time_sync 全部 unlink/rmdir 仅作用于本模块自建文件、临时文件与自有状态（_cleanup_new_profile 只删 MARKER+Preferences 后 rmdir、遇额外数据保留并如实报回滚不完整），无 rmtree/联网安装/shell=True/敏感回显；diagnostics 脱敏自测覆盖路径与订阅内容不外泄。
+
+**扣 1 分（质量）**：main.py `_select_node` 删除了 v0.1 轮的关键口径注释——"真实 apply 必须真测；在导入 health 前打开 LIVE，避免 dry-run 的 None 被当成最优"。代码行为保留（`USENV_PROBE_LIVE=1` 仍在），但该注释是防止后续重构把 dry-run 空值误当最优节点的防回归依据文字，不应随 v0.3 改动顺手清掉。
+
+**观察项（不计扣）**：(1) `--time-status` 对非美区时区返回 `UNKNOWN` 且不带原始 Windows TZ ID（本机 tzutil /g = China Standard Time 实证；契约只承诺六种美国映射，行为正确，但建议报告附 raw id 便于排查）；(2) browser_profile.py:288 注释"可证明为空owned的档案"中英混排笔误。
