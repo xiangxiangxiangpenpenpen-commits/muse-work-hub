@@ -1,0 +1,18 @@
+[PASS] R1 isolation_active 缺失文件=False
+[PASS] R2 isolation_active 损坏JSON=False
+[PASS] R3 isolation_active "true"(str)=False
+[PASS] R4 isolation_active True=True
+[PASS] R5 clear 保留恢复点仅清标志
+[PASS] R6 clear 后 isolation_active=False
+[PASS] R7 clear 损坏JSON抛异常(quit_app兜底)
+[PASS] R8 isolation_active 状态非dict=False
+[PASS] D1 非法时区(控制字符)拒绝且无状态
+[PASS] D2 无映射时区拒绝
+[PASS] D3 既有快照损坏失败关闭
+[PASS] D4 独立同步成功且回读一致
+[PASS] D5 仅独立时区快照单独恢复
+[PASS] D6 无状态 restore 报 ApplyError
+[PASS] D7 gate抛异常时allowed=False
+================================================================
+EDGE_SUMMARY PASS 15/15 FAIL 0
+BOUNDARY=临时USENV_STATE_DIR/USENV_DRY_RUN=1；零真实时区/DNS/网络修改
