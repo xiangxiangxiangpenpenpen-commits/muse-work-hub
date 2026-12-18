@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: null
 estimate: 60-90min
-updated_at: 2026-12-18T13:48:31+08:00
+updated_at: 2026-12-18T13:57:57+08:00
 ---
 
 # 任务：v0.3 功能增强——统一诊断、独立浏览器档案与时间同步（doubao）

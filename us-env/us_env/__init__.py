@@ -1,9 +1,9 @@
-"""一键美国环境 v0.1 —— us_env 包。
+"""一键美国环境 v0.3 —— us_env 包。
 
-模块：nodes（节点发现/读入）、health（测速排序）、apply（应用/恢复/验证，豆包）、
-gui（Tkinter 界面，WorkBuddy）、main（入口，豆包）。
+核心：nodes / health / apply / gui / main。
+增强：diagnostics / browser_profile / time_sync / sandbox_spec / preflight。
 
-接口契约见 DESIGN_V01.md §3.1。此文件只作包标识，不含逻辑。
+接口契约见 DESIGN_V01.md 与 DESIGN_V02.md。此文件只作包标识，不含逻辑。
 """
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"

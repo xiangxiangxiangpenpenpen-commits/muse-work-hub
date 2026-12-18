@@ -1,4 +1,4 @@
-# 一键美国环境 v0.1 · 用户说明
+# 一键美国环境 v0.3 · 用户说明
 
 > 写给老大看的，尽量大白话。看不懂的地方直接骂，我改。
 
@@ -82,25 +82,65 @@ python -m us_env.gui
 
 **任何一步失败都会把已经改的回滚，并在界面上明确报错，绝不假装成功。**
 
-## 四、当前状态：演示模式（引擎还没落地时）
+## 四、当前状态：v0.3 功能增强版（真机验收仍在进行）
 
-这个界面是按设计文档定好的接口写的。现在**节点发现、测速、应用这几个底层模块还在并行开发中**，所以你此时打开看到的是 **DEMO 演示模式**：
+核心引擎已接入，但 **Windows 管理员真机全流程验收尚未完成**，不能把离线自测当成正式可用声明。开发和复查时建议显式加 `--dry-run`；真实 Windows 下不带该参数的 apply/restore 可能修改系统设置。
 
-- 节点名字都带 `[演示]` 前缀，是假的示例节点；
-- 出口 IP 显示 `DEMO（未检测）`，不是真的；
-- 点"一键美国" / "恢复" **不会真的改系统**，只是把流程走一遍给你看。
+- `--gui` 会根据本机引擎和配置选择真实或演示模式；演示节点带 `[演示]`，真实查询失败不会填假数据。
+- 想强制界面演练，设 `USENV_GUI_MODE=dry-run`，或改用命令行 `--dry-run`。
+- dry-run 的浏览器档案和时间状态只在当前进程有效，另开终端恢复会明确报无状态。
 
-这是故意的——**开发机上不强行改系统设置**。等底层模块写好、模块齐了，界面会自动切成真数据，界面代码一行都不用改。
-
-想强制演练（即使底层模块在，也不碰系统）：设环境变量 `USENV_GUI_MODE=dry-run` 再启动。
-
-不启动界面也能自检流程：
+不启动界面也能自检核心流程：
 
 ```bat
 python us_env/gui.py --selftest
+python -m us_env.main --selftest
 ```
 
-## 五、找不到节点怎么办
+## 五、v0.3 新增功能
+
+### 1. 统一只读诊断
+
+```bat
+python -m us_env.main --doctor --dry-run
+```
+
+汇总 Python、配置数量、Sandbox 预检、DNS 状态、功能成熟度和下一步。`ok=true` 只表示诊断采集完成，**不代表真实环境已验收**；诊断不访问公网、不修改系统。
+
+### 2. 独立 Edge / Chrome 档案
+
+```bat
+python -m us_env.main --profile-apply --browser edge
+python -m us_env.main --profile-status --browser edge
+python -m us_env.main --profile-restore --browser edge
+```
+
+- 只创建本模块拥有的独立目录，不复制日常 cookies、缓存、扩展或登录态。
+- 首次进入可用 `msedge.exe --profile-directory=UsEnv-US` 或 `chrome.exe --profile-directory=UsEnv-US`；模块不改浏览器全局 `Local State`。
+- 内容语言为 en-US；不声称修改浏览器 UI 语言或指纹。
+- restore 通过改名停用档案，浏览数据保留；再次 apply 可重新启用。
+- 开发复查加 `--dry-run`，只使用进程内临时目录。
+
+### 3. 美国时区与 NTP
+
+```bat
+python -m us_env.main --time-apply --timezone America/New_York --ntp-server time.nist.gov
+python -m us_env.main --time-status
+python -m us_env.main --time-restore
+```
+
+真实模式保存原时区、NTP 和 W32Time 服务状态，回读成功才报告完成，失败会回滚。NTP 主机名不代表实测服务器地理位置；dry-run 的 `last_sync` 始终为空。
+
+### 4. Sandbox 只读预检和新增自测
+
+```bat
+python -m us_env.main --sandbox-preflight
+python -m us_env.main --selftest-v03
+```
+
+`--sandbox-preflight` 默认按不申请 Sandbox 联网检查；加 `--sandbox-networking` 后，代理路径未验证会按设计失败关闭。`--selftest-v03` 运行诊断、浏览器档案和时间模块共 25 项离线自测。
+
+## 六、找不到节点怎么办
 
 1. 确认你装的是 Clash Verge / Clash Meta 或 Hiddify，并且订阅里确实有美国节点（节点名里带 US / 美国 / 州名缩写之类更好识别）。
 2. 确认 VPN 软件本身能正常连上美国节点——软件连不上，这里也读不到。

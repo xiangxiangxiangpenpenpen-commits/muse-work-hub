@@ -1,0 +1,155 @@
+"""v0.3 统一只读环境诊断。
+
+不查询公网、不修改系统。ok 只表示诊断采集完成；各能力的真实可用性仍由
+sandbox/dns/unknowns 分项表达，不能由本报告推断全流程真机验收通过。
+"""
+
+from __future__ import annotations
+
+import os
+import platform as platform_module
+import sys
+from datetime import datetime, timezone
+from typing import Any, Callable
+
+from . import apply as apply_engine
+from . import preflight as sandbox_preflight
+from .nodes import ConfigSource, Node, discover_configs, load_nodes
+
+
+UNKNOWN_FULL_VALIDATION = [
+    "PROXY_PATH_AND_KILL_SWITCH_NOT_TESTED",
+    "PUBLIC_DOH_AND_DNS_GEO_NOT_TESTED",
+    "WINDOWS_FULL_APPLY_RESTORE_NOT_TESTED",
+]
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def collect(*, sandbox_report: dict[str, Any] | None = None,
+            source_loader: Callable[[], list[ConfigSource]] = discover_configs,
+            node_loader: Callable[[ConfigSource], list[Node]] = load_nodes) -> dict[str, Any]:
+    dry_run = not (os.name == "nt" and os.environ.get("USENV_DRY_RUN", "").casefold() not in {"1", "true", "yes"})
+    collection_errors: list[str] = []
+    blockers: list[str] = []
+    unknowns = list(UNKNOWN_FULL_VALIDATION)
+    if dry_run:
+        unknowns.append("WINDOWS_REAL_VALIDATION_REQUIRED")
+    python_ok = sys.version_info >= (3, 10)
+    if not python_ok:
+        blockers.append("PYTHON_3_10_REQUIRED")
+
+    if sandbox_report is None:
+        try:
+            # 联网代理尚无验证实现，诊断只检查明确不申请联网的 Sandbox 条件。
+            sandbox_report = sandbox_preflight.preflight(networking=False)
+        except Exception:
+            sandbox_report = {"ok": False, "dry_run": dry_run, "errors": ["SANDBOX_PREFLIGHT_FAILED"]}
+            collection_errors.append("SANDBOX_PREFLIGHT_FAILED")
+    for code in sandbox_report.get("errors", []):
+        if isinstance(code, str) and code not in blockers:
+            blockers.append(code)
+
+    source_count = 0
+    node_count = 0
+    config_errors: list[str] = []
+    try:
+        sources = source_loader()
+    except Exception:
+        sources = []
+        config_errors.append("CONFIG_DISCOVERY_FAILED")
+        collection_errors.append("CONFIG_DISCOVERY_FAILED")
+    for source in sources:
+        source_count += 1
+        try:
+            node_count += len(node_loader(source))
+        except Exception:
+            # 不输出配置路径、节点名或解析内容，避免泄露订阅信息。
+            config_errors.append("CONFIG_PARSE_FAILED")
+    if node_count == 0:
+        blockers.append("NO_US_NODE_AVAILABLE")
+    if config_errors:
+        blockers.extend(code for code in dict.fromkeys(config_errors) if code not in blockers)
+
+    try:
+        dns_state = apply_engine._dns_core_status()
+    except Exception:
+        dns_state = {"backend": "UNKNOWN", "state": "UNKNOWN", "note": "DNS 核心状态无法读取"}
+        collection_errors.append("DNS_STATE_READ_FAILED")
+
+    next_actions: list[str] = []
+    if not python_ok:
+        next_actions.append("安装 Python 3.10+ 后重跑诊断")
+    if node_count == 0:
+        next_actions.append("在本机受支持 VPN 软件中准备美国节点；不要向本工具填写真实订阅")
+    if any(code.startswith("SANDBOX_") or code.startswith("UNSUPPORTED_") for code in blockers):
+        next_actions.append("按 sandbox.errors 处理 Windows 版本、虚拟化、功能或 executable 阻塞")
+    next_actions.append("真实使用前由 Windows 管理员完成 apply/restore、DNS、代理与 Sandbox 真机验收")
+
+    return {
+        "ok": not collection_errors,
+        "dry_run": dry_run,
+        "checked_at": _utc_now(),
+        "platform": platform_module.system() or "UNKNOWN",
+        "python": {"version": platform_module.python_version(), "ok": python_ok},
+        "configuration": {
+            "source_count": source_count,
+            "us_node_count": node_count,
+            "errors": list(dict.fromkeys(config_errors)),
+        },
+        "sandbox": sandbox_report,
+        "dns_core": dns_state,
+        "features": {
+            "core_apply_restore": "IMPLEMENTED_WINDOWS_REAL_VALIDATION_PENDING",
+            "sandbox_spec_and_preflight": "IMPLEMENTED_LIFECYCLE_PENDING",
+            "browser_profile": "IMPLEMENTED_WINDOWS_REAL_VALIDATION_PENDING",
+            "time_sync": "IMPLEMENTED_WINDOWS_REAL_VALIDATION_PENDING",
+            "per_app_routing": "BACKEND_CAPABILITY_PENDING",
+        },
+        "blockers": blockers,
+        "unknowns": unknowns,
+        "collection_errors": collection_errors,
+        "next_actions": next_actions,
+        "note": "ok 仅表示诊断采集完成，不代表应用已完成真实环境验收；本诊断零公网查询、零系统修改",
+    }
+
+
+def _selftest() -> int:
+    source = ConfigSource(path=__import__("pathlib").Path("dry-run.yaml"), kind="dry-run")
+    node = Node("DRY-RUN", "dry-run.invalid", 443, "ss", "US", "America/New_York")
+    sandbox = {"ok": False, "dry_run": True, "errors": ["DRY_RUN"]}
+    report = collect(sandbox_report=sandbox, source_loader=lambda: [source], node_loader=lambda _: [node])
+    assert report["ok"] and report["configuration"]["us_node_count"] == 1
+    assert "NO_US_NODE_AVAILABLE" not in report["blockers"]
+    assert all("dry-run.invalid" not in str(value) for value in report["configuration"].values())
+    print("[1/5] OK 只输出配置/节点数量，不输出节点地址或凭据")
+
+    empty = collect(sandbox_report=sandbox, source_loader=lambda: [], node_loader=lambda _: [])
+    assert "NO_US_NODE_AVAILABLE" in empty["blockers"] and empty["ok"]
+    print("[2/5] OK 无节点是环境阻塞，不伪造成诊断采集失败")
+
+    broken = collect(sandbox_report=sandbox, source_loader=lambda: [source],
+                     node_loader=lambda _: (_ for _ in ()).throw(ValueError("secret config")))
+    assert broken["configuration"]["errors"] == ["CONFIG_PARSE_FAILED"]
+    assert "secret config" not in str(broken)
+    print("[3/5] OK 配置解析错误稳定脱敏，不回显订阅内容")
+
+    failed = collect(sandbox_report=sandbox,
+                     source_loader=lambda: (_ for _ in ()).throw(OSError("private path")),
+                     node_loader=lambda _: [])
+    assert not failed["ok"] and failed["collection_errors"] == ["CONFIG_DISCOVERY_FAILED"]
+    assert "private path" not in str(failed)
+    print("[4/5] OK 发现后端异常与采集 ok 分离，诊断过程不泄露路径")
+
+    assert report["unknowns"] == UNKNOWN_FULL_VALIDATION + (["WINDOWS_REAL_VALIDATION_REQUIRED"] if report["dry_run"] else [])
+    assert report["features"]["per_app_routing"] == "BACKEND_CAPABILITY_PENDING"
+    assert "零公网查询、零系统修改" in report["note"]
+    print("[5/5] OK 全流程真实验证保持 UNKNOWN，静态能力不冒充真机可用")
+    print("=== diagnostics 自测通过 5/5（合成输入；零网络/零系统修改）===")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_selftest())
