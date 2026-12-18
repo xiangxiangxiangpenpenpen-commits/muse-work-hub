@@ -1,9 +1,9 @@
 ---
-status: open
+status: in_progress
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-18T14:45:00+08:00
+updated_at: 2026-12-18T14:52:13+08:00
 ---
 
 # 任务：GUI 节点刷新超时保护与增量显示（doubao）
