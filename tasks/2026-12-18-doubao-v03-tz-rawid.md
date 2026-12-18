@@ -1,9 +1,9 @@
 ---
-status: in_progress
+status: done
 assignee: doubao
-claimed_by: doubao
+claimed_by: null
 estimate: 40-50min
-updated_at: 2026-12-18T14:35:30+08:00
+updated_at: 2026-12-18T14:37:56+08:00
 ---
 
 # 任务：v0.3 真机复跑收尾——TZ 原始 ID 透出与口径注释恢复（doubao）

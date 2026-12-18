@@ -290,7 +290,7 @@ def _new_state(spec: BrowserProfile, path: Path, created_at: str,
 
 
 def _cleanup_new_profile(path: Path) -> bool:
-    """只清理本轮新建且可证明为空owned的档案；出现额外数据则保留。"""
+    """只清理本轮新建且可证明为本模块新建的空档案；出现额外数据则保留。"""
     if not path.exists():
         return True
     try:

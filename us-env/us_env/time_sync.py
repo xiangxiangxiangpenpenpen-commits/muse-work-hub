@@ -369,6 +369,13 @@ def _report(backend: Any, server: str, timezone_name: str, errors: list[str], no
                       errors=list(dict.fromkeys(errors)), note=note)
 
 
+def _with_raw_timezone(note: str, windows_id: str) -> str:
+    """非美区补充原始 Windows ID；美国 IANA 映射命中时保持原报告口径。"""
+    if _iana(windows_id) == "UNKNOWN":
+        return note + f"；Windows 时区原始 ID={windows_id}"
+    return note
+
+
 def apply(node: Node, ntp_server: str, backend: Any | None = None) -> TimeReport:
     backend = backend or _default_backend()
     timezone_name = getattr(node, "timezone", "") if isinstance(node, Node) else ""
@@ -433,12 +440,14 @@ def restore(backend: Any | None = None) -> TimeReport:
         if not _matches(current, original):
             raise TimeError("TIME_RESTORE_READBACK_MISMATCH")
         _clear_state(backend)
+        note = _with_raw_timezone("原时区、NTP 与服务状态已回读恢复", original["timezone_id"])
         return _report(backend, original["ntp_server"], _iana(original["timezone_id"]), [],
-                       "原时区、NTP 与服务状态已回读恢复", ok=True)
+                       note, ok=True)
     except (TimeError, OSError) as exc:
         code = exc.code if isinstance(exc, TimeError) else "TIME_RESTORE_FAILED"
+        note = _with_raw_timezone("恢复未完整确认，状态已保留供重试", original["timezone_id"])
         return _report(backend, original["ntp_server"], _iana(original["timezone_id"]),
-                       [code], "恢复未完整确认，状态已保留供重试")
+                       [code], note)
 
 
 def status(backend: Any | None = None) -> TimeReport:
@@ -449,6 +458,7 @@ def status(backend: Any | None = None) -> TimeReport:
         note = "只读查询成功；" + ("存在待恢复 apply 状态" if active else "无本模块待恢复状态")
         if backend.dry_run:
             note += "；last_sync 不代表真实同步"
+        note = _with_raw_timezone(note, current["timezone_id"])
         return _report(backend, current["ntp_server"], _iana(current["timezone_id"]), [],
                        note, ok=True, last_sync=getattr(backend, "last_sync", None))
     except TimeError as exc:
@@ -466,17 +476,17 @@ def _selftest() -> int:
     assert backend.current["timezone_id"] == "Eastern Standard Time"
     assert backend.current["service_running"] is True
     assert status(backend).ok and status(backend).last_sync is None
-    print("[1/10] OK dry-run apply/status 模型通过，不生成真实同步时间")
+    print("[1/11] OK dry-run apply/status 模型通过，不生成真实同步时间")
 
     restored = restore(backend)
     assert restored.ok and backend.current == original and not backend.snapshot_data
-    print("[2/10] OK restore 恢复原时区、NTP 与服务状态并清理内存状态")
+    print("[2/11] OK restore 恢复原时区、NTP 与服务状态并清理内存状态")
 
     for bad_node in (Node("bad", "dry-run.invalid", 443, "ss", "US", "Mars/Olympus"),):
         assert apply(bad_node, "time.nist.gov", DryTimeBackend()).errors == ["TIMEZONE_UNSUPPORTED"]
     for server in ("", "host;calc", "two hosts", "https://time.example", "-bad.example"):
         assert apply(node, server, DryTimeBackend()).errors == ["NTP_SERVER_INVALID"]
-    print("[3/10] OK 未映射时区、空/参数串/URL/非法主机名失败关闭")
+    print("[3/11] OK 未映射时区、空/参数串/URL/非法主机名失败关闭")
 
     for step, expected in (("timezone", "TIMEZONE_SET_FAILED"),
                            ("configure", "NTP_CONFIG_FAILED"),
@@ -486,27 +496,27 @@ def _selftest() -> int:
         before = copy.deepcopy(failing.current)
         failed = apply(node, "time.nist.gov", failing)
         assert expected in failed.errors and failing.current == before and not failing.snapshot_data
-    print("[4/10] OK 三个修改阶段故障均回滚并清理状态")
+    print("[4/11] OK 三个修改阶段故障均回滚并清理状态")
 
     failing = DryTimeBackend()
     failing.fail_on = "resync"
     failing.fail_restore = True
     failed = apply(node, "time.nist.gov", failing)
     assert "TIME_ROLLBACK_FAILED" in failed.errors and failing.snapshot_data
-    print("[5/10] OK 回滚失败保留恢复点，绝不清理状态")
+    print("[5/11] OK 回滚失败保留恢复点，绝不清理状态")
 
     concurrent = apply(node, "pool.ntp.org", failing)
     assert concurrent.errors == ["TIME_STATE_ALREADY_EXISTS"]
-    print("[6/10] OK 已有活动状态拒绝第二个 apply")
+    print("[6/11] OK 已有活动状态拒绝第二个 apply")
 
     no_state = restore(DryTimeBackend())
     assert no_state.errors == ["TIME_STATE_NOT_FOUND"]
-    print("[7/10] OK 无状态/跨进程 dry-run restore 明确失败")
+    print("[7/11] OK 无状态/跨进程 dry-run restore 明确失败")
 
     corrupted = DryTimeBackend()
     corrupted.snapshot_data = {"schema_version": 1}
     assert restore(corrupted).errors == ["TIME_STATE_INVALID"]
-    print("[8/10] OK 损坏状态结构失败关闭")
+    print("[8/11] OK 损坏状态结构失败关闭")
 
     assert _same_server("time.nist.gov,0x9", "time.nist.gov")
     assert _same_server("2606:4700:f1::1,0x9", "2606:4700:f1::1")
@@ -515,7 +525,7 @@ def _selftest() -> int:
     assert not _same_server("one.example,0x8", "one.example,0x9")
     assert not _same_server("other.example,0x9", "time.nist.gov")
     assert _iana("Eastern Standard Time") == "America/New_York"
-    print("[9/10] OK Windows NTP 标志位回显、IPv6 与 IANA 时区映射")
+    print("[9/11] OK Windows NTP 标志位回显、IPv6 与 IANA 时区映射")
 
     state_backend = DryTimeBackend()
     state = _new_state(state_backend.current, node, "time.nist.gov")
@@ -523,8 +533,25 @@ def _selftest() -> int:
     assert _read_active_state(state_backend)["target_timezone"] == "America/New_York"
     serialized = json.dumps(state, ensure_ascii=False)
     assert all(word not in serialized for word in ("dry-run.invalid", "raw", "secret", "password"))
-    print("[10/10] OK 状态仅含原公共配置/目标时区/NTP，不含节点地址或凭据")
-    print("=== time_sync 自测通过 10/10（纯内存；未调用 Windows 命令/真实 NTP/系统修改）===")
+    print("[10/11] OK 状态仅含原公共配置/目标时区/NTP，不含节点地址或凭据")
+
+    non_us = DryTimeBackend()
+    non_us_status = status(non_us)
+    assert non_us_status.timezone == "UNKNOWN"
+    assert "Windows 时区原始 ID=China Standard Time" in non_us_status.note
+    _save_state(non_us, _new_state(non_us.current, node, "time.nist.gov"))
+    non_us.current["timezone_id"] = "Eastern Standard Time"
+    non_us_restored = restore(non_us)
+    assert non_us_restored.ok and "Windows 时区原始 ID=China Standard Time" in non_us_restored.note
+    us_backend = DryTimeBackend()
+    us_backend.current["timezone_id"] = "Eastern Standard Time"
+    us_status = status(us_backend)
+    assert us_status.timezone == "America/New_York" and "Windows 时区原始 ID" not in us_status.note
+    _save_state(us_backend, _new_state(us_backend.current, node, "time.nist.gov"))
+    us_restored = restore(us_backend)
+    assert us_restored.ok and "Windows 时区原始 ID" not in us_restored.note
+    print("[11/11] OK 非美区 status/restore 透出原始 Windows TZ ID，美国映射口径不变")
+    print("=== time_sync 自测通过 11/11（纯内存；未调用 Windows 命令/真实 NTP/系统修改）===")
     return 0
 
 

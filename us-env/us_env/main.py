@@ -35,6 +35,8 @@ def _select_node(dry_run: bool):
     if dry_run:
         print("dry-run：不做真实测速，取列表首条仅验证流程，不称最优")
         return nodes[0]
+    # 真实 apply 必须真测；在导入 health 前打开 LIVE（USENV_PROBE_LIVE=1），
+    # 避免 dry-run 的 None 被当成最优。
     os.environ["USENV_PROBE_LIVE"] = "1"
     from .health import best
     chosen = best(nodes)
@@ -148,7 +150,7 @@ def main(argv: list[str] | None = None) -> int:
                     os.environ.pop("USENV_DRY_RUN", None)
                 else:
                     os.environ["USENV_DRY_RUN"] = previous_dry
-            print("=== v0.3 新模块自测全部通过：25/25（强制 dry-run；原核心回归请继续运行 --selftest）===")
+            print("=== v0.3 新模块自测全部通过：26/26（强制 dry-run；原核心回归请继续运行 --selftest）===")
             return 0
     except apply_engine.ApplyError as exc:
         _print({"ok": False, "dry_run": args.dry_run, "error": str(exc)})
