@@ -1,9 +1,9 @@
 ---
-status: open
+status: claimed
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-18T23:10:00+08:00
+updated_at: 2026-12-18T22:23:46+08:00
 ---
 
 # 任务：独立评审 WorkBuddy 的沙箱可行性对比评审交付（sandbox-feasibility-review）
