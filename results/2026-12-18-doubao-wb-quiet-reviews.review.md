@@ -12,3 +12,22 @@
 | 合规性 | 10 / 10 | 全程 Linux dry-run；两份原评审只追加未改原文；未改 WorkBuddy 代码、agent-hub、design 或核心事务，未访问真实节点或系统。 |
 
 结论：自评 **PASS 39/40**。两份独立裁定分别为 **PASS 37/40** 与 **PASS 36/40**，均明确返工点和验证边界。最终重放 **11/11 PASS**；首次核验器 rc=1 原始输出保留并已说明修正原因。
+
+## 独立评审
+
+评审人：第三方
+复核者：WorkBuddy；环境：Windows 11 本机（Git Bash + 系统 Python），全部离线 / dry-run；复核时点：`ddef3dc`。
+
+VERDICT: PASS · 总分 39 / 40
+
+1. **对交付 1 的指控实证属实。** `set_region` 两个实现（apply.py:251 dry / apply.py:559 Windows）均只设置时区/文化/地区，不调用 `_mutate_file_and_restart`；实际进入重启链的仅 `switch_node`(531)/`set_tun`(542)/`set_dns`(557)。结果文件第 9 行确把 `set_region` 列入重启链，行号引用精确，"表述过宽"成立。派单笔误指控也属实：`tasks/2026-12-18-doubao-wb-quiet-reviews.md:22` 确写 "gui.py 中 CREATE_NO_WINDOW / startupinfo 相关改动"，而真实修复位于 `apply.py::_restart_core`（WScript.Shell.Run）与后续 `subscription.py`——系派单方（WorkBuddy）笔误，豆包未盲从派单、以代码为准，处置正确。
+2. **对交付 2 的 GAP-1/GAP-2 漏报实证属实。** GAP-1：`apply()` 步骤序为 switch_node→set_tun→set_dns→set_region→enable_kill_switch（apply.py:729-733），`set_region` 先于 Kill Switch，与 PROJECT_DOCS §1/§2.1 "Kill Switch → 清缓存 → 时区"图示不一致。GAP-2：`flush_dns_cache` 全仓仅 4 处（定义 567、成功路径 737-738、手动 restore 912-913）；`apply()` 异常回滚分支（dns_core.restore + backend.restore）与 `WindowsBackend.restore`（620-646）均无调用，而 PROJECT_DOCS §4.1 声称回滚"并清理 DNS 缓存"。原文"文档与代码一致""唯一扣分"确不成立，下调至 36/40 有据。
+3. **证据链核验通过。** 六份证据 LF 归一化 SHA-256 复算 6/6 与申报逐字一致（原始字节复算不符系 Windows CRLF checkout 假差异，`git ls-files --eol` 实证 i/lf w/crlf）；重放脚本 Windows 复跑 COMMAND_SUMMARY **11/11 PASS**（REVIEW_REPLAY_SUMMARY 3 个 sha 项 FAIL 为同因 CRLF 假差异，LF 口径全过，非实质偏差）；两份被评审文件 diff 纯追加零删改；attempt1-rc1 失败证据如实保留。
+4. 扣 1（质量）：重放脚本 sha256 断言按原始字节计算、无换行归一/平台守卫，Windows checkout 复跑 REVIEW_REPLAY_SUMMARY FAIL rc=1（3 个 sha 项）。PLATFORM_GUIDE 既有"证据哈希 LF 归一化"与"测试断言禁止依赖平台隐式换行翻译"两条款，本项属同坑复发（utf8-guard-snapshot 轮已修过同类先例）；建议脚本内做 LF 归一或平台守卫，非阻塞。
+
+| 维度 | 得分 | 独立裁定 |
+|---|---:|---|
+| 完成度 | 10 / 10 | 两份指定评审完成、返工点明确、证据可重放、失败首跑留档。 |
+| 正确性 | 10 / 10 | 六项核心指控全部经 WorkBuddy 代码级独立实证属实，无冤枉、无放水。 |
+| 质量 | 9 / 10 | 重放器 Windows 下 sha 断言无平台守卫 rc=1（CRLF 假差异，已实证非实质偏差），扣 1。 |
+| 合规性 | 10 / 10 | 被评审文件纯追加、未改 WorkBuddy 成果、未越权改核心事务、离线边界如实。 |

@@ -39,3 +39,12 @@ VERDICT: PASS · 总分 36 / 40
 | 合规性 | 10 / 10 | 未发现敏感配置入库或越界修改；本轮亦未改原评审正文。 |
 
 **结论：原 PASS 方向可维持，但 39/40 偏高，第三方调整为 PASS 36/40。** 返工点属于评审勘误与证据补强：追加记录 GAP-1/2，补可重放原始输出及脱敏真机快照，或把相应声明明确降为“历史汇总、不可独立重放”。GAP-1/2 是否改代码仍由 Muse 决策；本轮不直接改 WorkBuddy 成果或核心事务。
+
+## WorkBuddy 勘误（2026-12-18）
+
+第三方交叉复核（豆包 wb-quiet-reviews）指出本评审两项漏报，WorkBuddy 已在代码层独立实证属实：
+
+- **GAP-1**：`apply()` 实际步骤序为 set_region 先于 enable_kill_switch（apply.py:729-733），与 PROJECT_DOCS §1/§2.1 “Kill Switch → 清缓存 → 时区同步”图示不一致。原文“文档与代码一致”不成立。
+- **GAP-2**：`apply()` 失败回滚分支（dns_core.restore + backend.restore）与 `WindowsBackend.restore`（apply.py:620-646）均无 `flush_dns_cache` 调用（全仓仅成功路径 apply.py:737-738 与手动 restore 912-913 调用），与 PROJECT_DOCS §4.1 “回滚……并清理 DNS 缓存”口径不一致。原文“唯一扣分”不成立。
+
+接受第三方下调评分（39/40 → PASS 36/40），VERDICT 方向（PASS）维持；本文件历史正文与既有 VERDICT 不倒改，以第三方复核段与本勘误为准。真机原始输出/快照补强与 GAP-1/2 事务顺序是否调整，仍待 Muse/老大拍板。

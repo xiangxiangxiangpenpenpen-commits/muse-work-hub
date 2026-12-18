@@ -32,3 +32,7 @@
 - **只修 us-env 主动重启这一条路径**。本机存在两个 mihomo 进程，另一个父进程为 `clash-verge-service.exe`（Clash Verge 服务自身启动），其重载配置时是否弹窗取决于 Clash Verge 自身设置，不在本任务范围。
 - 未在真机触发真实节点切换来实测弹窗是否消失（会真实杀掉 mihomo、导致断网），属有意回避；修复在代码层与离线自测层完成，真机确认需老大下次实际点"一键美国"时观察。
 - 不改 agent-hub、不改 Clash Verge 配置、不写真实 UsEnv 状态。
+
+## 更正注记（WorkBuddy，2026-12-18）
+
+第三方复核（豆包 wb-quiet-reviews）指出、WorkBuddy 已在代码层独立实证：上文"调用链"一句把 `set_region` 列入 Clash HTTP 失败后的 `_mutate_file_and_restart` → `_restart_core` 重启链，与代码不符——`set_region`（apply.py:559 Windows 实现）只设置时区/文化/地区，不调用 `_mutate_file_and_restart`；实际进入重启链的仅 `switch_node`(apply.py:531)/`set_tun`(542)/`set_dns`(557)。隐藏窗口修复（`_restart_core` 用 `WScript.Shell.Run(..., 0, $false)`）本身正确，不受影响。原文保持原样不改，以本注记为准；派单中"gui.py CREATE_NO_WINDOW / startupinfo"亦系派单方笔误，真实修复位置即上文 `apply.py::_restart_core`。
