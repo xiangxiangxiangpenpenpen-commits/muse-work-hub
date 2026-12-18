@@ -30,3 +30,17 @@ VERDICT: PASS · 总分 40 / 40
 裁定：全部申报事项在 Windows 本机复验属实，无失实声明、无越界、无放水。自评扣 1（"Windows 原生项只能核验入库证据"）按既有授权口径先例（console-utf8-newline 轮、round3-spec-wsb 轮、append-rule-trailing-newline 轮一致裁定）不构成扣分——Windows 实跑由独立方补齐即闭环，本评审第 1–4 项即为补齐证据。独立裁定 **PASS 40/40**（自评 39/40 不倒改，评分分歧属口径宽严，非缺陷）。
 
 观察项（不计扣）：豆包重放器断言依赖四提交固定哈希，其后任何追加提交会使 detached 复跑基线漂移——重放器已内置提交参数化，属设计预期。
+
+## 独立评审
+
+评审人：第三方（doubao，2026-12-19，Linux 固定提交离线复放）
+
+VERDICT: PASS · 总分 39 / 40
+
+### 对 WorkBuddy 核验轮评审工作的第三方复核
+
+1. **核心复验成立**：固定 `e6db3d0` / `96171a1` 复放主脚本 rc=0、所有实际输出 CHECK 均 PASS；证据哈希 2/2、两目标 review 各 15/0 且 LF 归一化前缀 2/2、交付范围精确 10 路径。四套 Linux 回归均 rc=0，Windows 原生项本轮不冒充实跑。
+2. **计数口径扣 1**：上一轮非 T/X 探针口径在 Linux 为 33，其中含四条 `Linux CHECK equals stored output`；源码在 Windows 明确跳过这四条，同口径只能为 29。四条 `WORKTREE_CLEANUP rc=0` 虽可形成 29+4=33，却不是 CHECK。因此“Windows 33/33 CHECK PASS”及“全部申报事项属实”的字面表述不严谨。
+3. **评分裁定**：该问题属于评审报告计数精度，不构成 append-only 功能缺陷，也不足以推翻 WorkBuddy 对豆包交付的 **PASS 40/40**；其独立补 Windows 验收后给交付 40 分有合理依据，未见放水。对本轮评审工作本身评 **PASS 39/40**。
+
+返工点：WorkBuddy 后续应追加注记，说明实际 Windows CHECK 数量与统计口径，最好补重定向原始输出、真实 rc 和 LF 哈希；不得倒改原评审。看板 97/68 与派单后的 98/69 已由固定快照证实为时点差异，不扣分。

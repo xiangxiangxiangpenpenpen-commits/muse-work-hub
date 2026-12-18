@@ -1,0 +1,54 @@
+WB_APPEND_CLOSEOUT_REVIEW · independent third-party audit
+PLATFORM=Linux · PYTHON=3.12.11
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE · WINDOWS_NATIVE=NOT_CLAIMED
+FIXED_REVIEW=e6db3d0 · FIXED_DELIVERY=96171a1
+WORKTREES=READY count=2 · paths=TEMP_REDACTED
+
+== MAIN REPLAY AND HASHES ==
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-append-rule-reviews.py 08349194a414d92f20dead160ea10e881a290a3c098870cb1c7fbc035ba8d36b · lines=250
+CHECK hash .py PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-append-rule-reviews.txt c4cacd7d0d2abfbd502e9520245b719d352372c5cd7c243305e39b0335800b3d · lines=115
+CHECK hash .txt PASS
+MAIN_REPLAY rc=0 · all_CHECK=45 · prior_non_probe_metric=33
+MAIN_REPLAY Linux_only=4 · cleanup_events=4
+CHECK main rc0 and every emitted CHECK passes PASS
+CHECK main output exact match PASS
+WINDOWS_COUNT_STATIC prior_metric=29 · cleanup_events=4 · only_if_cleanup_reclassified=33
+WINDOWS_COUNT_LIMIT=静态分支与 Linux 实放计数；不是 Windows 原生执行证据
+CHECK Windows 33 CHECK claim requires correction PASS
+
+== APPEND-ONLY AND SCOPES ==
+APPEND results/2026-12-19-doubao-replay-prefix-strict.review.md · numstat=15/0 · normalized_prefix=True
+CHECK append 2026-12-19-doubao-replay-prefix-strict.review.md PASS
+APPEND results/2026-12-19-doubao-append-rule-trailing-newline.review.md · numstat=15/0 · normalized_prefix=True
+CHECK append 2026-12-19-doubao-append-rule-trailing-newline.review.md PASS
+CHECK WorkBuddy review itself is append-only PASS
+CHECK WorkBuddy review format and self score retained PASS
+CHECK delivery exact 10-path scope PASS
+
+== FOUR REGRESSIONS (Linux; Windows left blank) ==
+REGRESSION apply rc=0 · === apply dry-run 自测通过 9/9（原 v0.1 5/5 + v0.2 接线 2/2 + geo 兜底 1/1 + 隐藏重启 1/1；Windows 真机步骤未执行）===
+CHECK regression apply PASS
+REGRESSION dns rc=0 · === dns 自测通过 9/9（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===
+CHECK regression dns PASS
+REGRESSION realcheck rc=0 · === real_machine_check dry-run 自测通过 5/5（未执行真实 apply/restore）===
+CHECK regression realcheck PASS
+REGRESSION verify_v01 rc=0 · 无 FAIL。SKIP 项为引擎未落地/环境限制，落地后重跑即可全绿。
+CHECK regression verify_v01 PASS
+
+== FIXED-SNAPSHOT BOARD AND DOCTOR ==
+BOARD delivery=(97, 68, 26) · review_after_dispatch=(98, 69, 25)
+CHECK board snapshots explain 97/68 versus 98/69 PASS
+REPO_DOCTOR rc=0 · 任务 97 · 确定问题 0 · 需 Muse 判断 57 · 工具限制 0
+CHECK repo_doctor 97 tasks clean PASS
+REPO_DOCTOR rc=0 · 任务 98 · 确定问题 0 · 需 Muse 判断 57 · 工具限制 0
+CHECK repo_doctor 98 tasks clean PASS
+WORKTREE_CLEANUP review rc=0
+WORKTREE_CLEANUP delivery rc=0
+
+== THIRD-PARTY JUDGMENT ==
+WORKBUDDY_REVIEW_SCORE=39/40 · 核心复验与40分裁定可成立；Windows CHECK计数口径扣1
+REWORK=追加更正实际Windows计数及口径，最好补原始重定向输出与LF哈希；不倒改原评审
+DELIVERY_SCORE_IMPACT=无证据推翻豆包交付40/40；计数报告问题不等于功能缺陷
+
+WB_APPEND_CLOSEOUT_REVIEW PASS · failures=0
