@@ -672,6 +672,42 @@ try {{
 # ---- 七步编排与回滚 --------------------------------------------------------
 
 
+def _isolation_state() -> dict[str, Any]:
+    """读取既有 apply-state；隔离门禁只是其中一个字段，不新增状态文件。"""
+    if os.name == "nt" and not _dry_forced():
+        path = WindowsBackend._default_state_path()
+        if not path.is_file():
+            return {}
+        value = json.loads(path.read_text(encoding="utf-8"))
+    else:
+        value = copy.deepcopy(_DRY_BACKEND.snapshot_data) if _DRY_BACKEND is not None else {}
+    return value if isinstance(value, dict) else {}
+
+
+def isolation_active() -> bool:
+    """后台时区守护的唯一门禁：状态缺失、损坏或字段非 True 都失败关闭。"""
+    try:
+        return _isolation_state().get("isolation_active") is True
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def clear_isolation_active() -> None:
+    """退出时仅清门禁标志，保留原快照供下次启动后恢复，绝不删除恢复点。"""
+    if os.name == "nt" and not _dry_forced():
+        path = WindowsBackend._default_state_path()
+        if not path.is_file():
+            return
+        state = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(state, dict):
+            raise ApplyError("应用状态不是对象，无法安全清理隔离门禁")
+        if state.get("isolation_active") is not False:
+            state["isolation_active"] = False
+            _atomic_text(path, json.dumps(state, ensure_ascii=False, indent=2) + "\n")
+    elif _DRY_BACKEND is not None and _DRY_BACKEND.snapshot_data:
+        _DRY_BACKEND.snapshot_data["isolation_active"] = False
+
+
 def _apply_with_backend(node: Node, backend: Any) -> ApplyReport:
     snapshot = backend.snapshot()
     backend.snapshot_data = snapshot
@@ -715,6 +751,10 @@ def _apply_with_backend(node: Node, backend: Any) -> ApplyReport:
         completed.append("verify")
         if not report.ok:
             raise ApplyError("验证未通过：" + "；".join(report.errors))
+        # 只有 verify 成功才把既有 apply-state 标为可后台同步；写标志失败会进入回滚。
+        snapshot["isolation_active"] = True
+        backend.save_snapshot(snapshot)
+        backend.snapshot_data = snapshot
         report.steps = completed
         report.dry_run = backend.dry_run
         return report
@@ -781,16 +821,15 @@ def apply_clean(node: Node) -> ApplyReport:
 
 
 def sync_timezone_to_exit() -> dict[str, Any]:
-    """探测当前真实出口 IP 的所在地，并将系统时区同步到该真实位置。"""
-    if os.name != "nt" or _dry_forced():
-        return {
-            "ok": True, "dry_run": True, "ip": "DRY-RUN", "geo": "DRY-RUN",
-            "exit_timezone": "America/New_York", "windows_timezone": "Eastern Standard Time",
-            "exit_purity": "DRY-RUN", "note": "dry-run：未修改系统时区",
-        }
-    if not _is_windows_admin():
-        raise ApplyError("同步系统时区需要管理员权限，请以管理员身份运行 start-admin.bat")
-    geo_info = _ip_geo()
+    """同步真实出口时区；修改前复用 time_sync 快照，restore 可覆盖独立改动。"""
+    dry_run = os.name != "nt" or _dry_forced()
+    if dry_run:
+        geo_info = {"ip": "DRY-RUN", "geo": "DRY-RUN", "country_code": "US",
+                    "timezone": "America/New_York", "purity": "DRY-RUN"}
+    else:
+        if not _is_windows_admin():
+            raise ApplyError("同步系统时区需要管理员权限，请以管理员身份运行 start-admin.bat")
+        geo_info = _ip_geo()
     exit_tz = str(geo_info.get("timezone") or "").strip()
     if not exit_tz:
         raise ApplyError(f"未能从出口 IP（{geo_info.get('ip')} / {geo_info.get('geo')}）获取真实时区")
@@ -798,40 +837,70 @@ def sync_timezone_to_exit() -> dict[str, Any]:
     if not win_tz:
         raise ApplyError(f"出口位置时区 {exit_tz} 暂未映射到 Windows 时区")
     country = str(geo_info.get("country_code") or "").upper()
-    script = f"Set-TimeZone -Id {_ps_quote(win_tz)}"
-    if country == "US":
-        script += "; Set-Culture -Name 'en-US'; Set-WinHomeLocation -GeoId 244"
-    proc = subprocess.run(
-        ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-        timeout=20, check=False, creationflags=_NO_WINDOW,
-    )
-    if proc.returncode != 0:
-        raise ApplyError("Windows 时区设置失败：" + (proc.stderr or proc.stdout).strip()[:300])
+
+    # 快照和时区回读由 time_sync 统一负责；重复 IP 变化不会覆盖最早恢复点。
+    from . import time_sync
+    report = time_sync.apply_timezone_only(exit_tz, windows_id=win_tz)
+    if not report.ok:
+        raise ApplyError("独立时区同步失败：" + "；".join(report.errors))
+    if not dry_run and country == "US":
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
+             "Set-Culture -Name 'en-US'; Set-WinHomeLocation -GeoId 244"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=20, check=False, creationflags=_NO_WINDOW,
+        )
+        if proc.returncode != 0:
+            raise ApplyError("时区已修改且恢复快照已保留，但文化/地区设置失败：" +
+                             (proc.stderr or proc.stdout).strip()[:300])
     return {
-        "ok": True, "dry_run": False,
+        "ok": True, "dry_run": dry_run,
         "ip": geo_info.get("ip", ""), "geo": geo_info.get("geo", ""),
         "country_code": country, "exit_timezone": exit_tz, "windows_timezone": win_tz,
         "exit_purity": geo_info.get("purity", ""),
-        "note": f"已将电脑时区同步至节点真实位置：{geo_info.get('geo', '')} ({exit_tz} -> {win_tz})",
+        "note": ("dry-run：已保存内存快照并更新内存时区，未修改真实系统"
+                 if dry_run else
+                 f"已将电脑时区同步至节点真实位置并保留恢复快照：{geo_info.get('geo', '')} ({exit_tz} -> {win_tz})"),
     }
 
 
 def restore() -> RestoreReport:
-    if os.name == "nt" and not _dry_forced():
-        path = WindowsBackend._default_state_path()
-        if not path.exists():
-            raise ApplyError("没有可恢复的应用状态")
-        try:
-            snapshot = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            raise ApplyError("应用状态损坏，拒绝盲目恢复") from exc
-        backend = WindowsBackend(config_path=Path(snapshot["config_path"]))
+    from . import time_sync
+
+    real = os.name == "nt" and not _dry_forced()
+    time_active = time_sync.has_active_state()
+    backend: Any | None = None
+    snapshot: dict[str, Any] = {}
+    if real:
+        has_apply = WindowsBackend._default_state_path().exists()
+        if has_apply:
+            path = WindowsBackend._default_state_path()
+            try:
+                snapshot = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise ApplyError("应用状态损坏，拒绝盲目恢复") from exc
+            backend = WindowsBackend(config_path=Path(snapshot["config_path"]))
     else:
-        if _DRY_BACKEND is None or not _DRY_BACKEND.snapshot_data:
-            raise ApplyError("当前进程没有 dry-run 应用状态；真实跨进程恢复请在 Windows 上执行")
-        backend = _DRY_BACKEND
-        snapshot = backend.snapshot_data
+        has_apply = _DRY_BACKEND is not None and bool(_DRY_BACKEND.snapshot_data)
+        if has_apply:
+            backend = _DRY_BACKEND
+            snapshot = backend.snapshot_data
+    if not has_apply and not time_active:
+        if real:
+            raise ApplyError("没有可恢复的应用状态")
+        raise ApplyError("当前进程没有 dry-run 应用/时区状态；真实跨进程恢复请在 Windows 上执行")
+
+    steps: list[str] = []
+    if time_active:
+        # 独立同步发生在 apply 之后，必须先撤到中间点，再由 apply-state 回到最初原值。
+        time_report = time_sync.restore()
+        if not time_report.ok:
+            raise ApplyError("独立时区恢复失败，保留全部剩余快照供重试：" + "；".join(time_report.errors))
+        steps.append("restore_time")
+    if not has_apply:
+        return RestoreReport(ok=True, dry_run=time_report.dry_run, steps=steps,
+                             note="独立时区同步已按 time_sync 快照恢复")
+
     errors: list[str] = []
     if _dns_core_status()["snapshot_exists"]:
         try:
@@ -845,10 +914,11 @@ def restore() -> RestoreReport:
     if errors:
         raise ApplyError("恢复未完全成功：" + "；".join(errors))
     backend.clear_state()
-    return RestoreReport(ok=True, dry_run=backend.dry_run,
-                         steps=["restore_dns_core", "disable_kill_switch", "restore_region", "restore_dns_tun_proxy"],
-                         note="已先恢复 DNS 核心，再按记录原值恢复 v0.1" if not backend.dry_run else
-                              "dry-run：DNS 核心先撤，随后验证 v0.1 原值恢复，未修改系统")
+    steps.extend(["restore_dns_core", "disable_kill_switch", "restore_region", "restore_dns_tun_proxy"])
+    time_note = "独立时区与 " if "restore_time" in steps else ""
+    note = f"已先恢复{time_note}DNS 核心，再按记录原值恢复 v0.1" if not backend.dry_run else \
+           f"dry-run：{time_note}DNS 核心先撤，随后验证 v0.1 原值恢复，未修改系统"
+    return RestoreReport(ok=True, dry_run=backend.dry_run, steps=steps, note=note)
 
 
 # ---- 真实状态查询（失败为 None/未知，不编数字） ----------------------------

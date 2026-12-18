@@ -1,0 +1,102 @@
+========================================================================
+CASE=autotz-guard
+COMMAND=python -m us_env.gui --selftest-autotz-guard
+[1/4] OK 未隔离：不读取状态、不调用同步，缺失门禁失败关闭
+[2/4] OK 隔离成功：IP 变化且时区不同才触发；同一 IP 不重复触发
+[3/4] OK 独立同步快照：仅改内存时区、不改 NTP，重复同步保留最早原值
+[4/4] OK restore 后不再触发；退出清标志但保留恢复点，仍可完整恢复
+=== 后台时区门禁专项自测通过 4/4（纯内存 dry-run；零真实时区/网络修改）===
+ASSERT expected='专项自测通过 4/4' rc=0 result=PASS
+========================================================================
+CASE=gui
+COMMAND=python -m us_env.gui --selftest
+== us_env.gui 后端流程自检（DEMO 模式，不启动 Tk、不改系统）==
+[1] 节点检测：3 行，最优=['[演示] 美西 CA'] -> OK
+[2] 一键美国（演示）：演示模式：未修改系统（时区/TUN/DNS/防火墙均未动） -> OK
+[3] 恢复（演示）：演示模式：无需恢复（从未改动系统） -> OK
+[4] 状态面板：DEMO（未检测） / DEMO / DEMO -> OK
+[5] 演练模式：演练模式：仅探测，未执行任何系统改动 -> OK
+[6] 失败安全：DEMO/dry-run 均不触碰系统 -> OK
+自检通过：6/6；日志 6 条
+ASSERT expected='自检通过：6/6' rc=0 result=PASS
+========================================================================
+CASE=gui-v03
+COMMAND=python -m us_env.gui --selftest-v03-gui
+== us_env.gui v0.3 接线自检（强制 dry-run，不启动 Tk）==
+[1/9] OK 统一诊断结果包含状态、阻塞、未知项和下一步
+[2/9] OK Edge 独立档案创建/启用使用临时后端
+[3/9] OK Edge 档案停用返回真实报告，不删除真实浏览数据
+[4/9] OK Chrome 选择与创建/停用接线一致
+[5/9] OK 美国时区/NTP 应用使用内存后端
+[6/9] OK 时间恢复报告包含原时区和 NTP 状态
+[7/9] OK 无效浏览器/时区/NTP 返回失败，不伪装成功
+[8/9] OK 即使界面为 real，一键自测也强制 dry-run 并通过 26/26
+[9/9] OK 调用后环境变量精确还原，操作摘要进入既有日志通道
+=== GUI v0.3 接线自测通过 9/9（零真实系统/浏览器/NTP 修改）===
+ASSERT expected='接线自测通过 9/9' rc=0 result=PASS
+========================================================================
+CASE=apply
+COMMAND=python -m us_env.apply --selftest
+[1/7] OK 七步 dry-run：DNS 核心并入第 4 步且未增加步数，未编真实 IP
+[2/7] OK dry-run restore：DNS 核心先撤，v0.1 随后完整恢复原值
+[3/7] OK 第 4 步之后失败：DNS 核心与 v0.1 已改项均完整回滚
+[4/7] OK 未映射时区明确失败，不硬改系统
+[5/7] OK 报告序列化不含节点地址/raw/secret/password
+[6/7] OK 第 4 步 DNS 核心失败：核心与 v0.1 TUN DNS 均回滚，无半成品
+[7/7] OK status 含 DNS 核心快照/应用/恢复清洁段，原验证字段保持未知
+[8/8] OK ip-api.com 兜底映射：正常字段/非 success/非法 IP 均按口径处理
+[9/9] OK 核心重启走隐藏窗口（WScript.Shell.Run ...,0）、失败仍检测、零真实进程操作
+=== apply dry-run 自测通过 9/9（原 v0.1 5/5 + v0.2 接线 2/2 + geo 兜底 1/1 + 隐藏重启 1/1；Windows 真机步骤未执行）===
+ASSERT expected='自测通过 9/9' rc=0 result=PASS
+========================================================================
+CASE=dns
+COMMAND=python -m us_env.dns --selftest
+[1/9] OK DoH POST + DNS 压缩响应解析；伪造响应仅在本进程，未访问网络
+[2/9] OK 错 ID / 非法名称 / 损坏快照严格失败，不伪造成功
+[3/9] OK apply/restore dry-run：DoH、双栈 TCP/UDP 53 阻断及原值恢复
+[4/9] OK 防火墙安装失败：DNS/DoH/规则全部回滚，无半成品
+[5/9] OK 验证失败也回滚；未知结果不标成功
+[6/9] OK DoH/防火墙命令构造、DHCP 自动恢复、回读与参数转义；无真实系统调用
+[7/9] OK USENV_DRY_RUN=1 强制内存后端；自测没有真实网络或系统调用
+[8/9] OK 超长标签统一 DnsError；query_doh 不外溢 UnicodeError 且 opener 零调用
+[9/9] OK message_id 合法边界保留；越界/负值/非 int/bool 统一 DnsError 且 opener 零调用
+=== dns 自测通过 9/9（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===
+ASSERT expected='自测通过 9/9' rc=0 result=PASS
+========================================================================
+CASE=time-sync
+COMMAND=python -m us_env.time_sync --selftest
+[1/11] OK dry-run apply/status 模型通过，不生成真实同步时间
+[2/11] OK restore 恢复原时区、NTP 与服务状态并清理内存状态
+[3/11] OK 未映射时区、空/参数串/URL/非法主机名失败关闭
+[4/11] OK 三个修改阶段故障均回滚并清理状态
+[5/11] OK 回滚失败保留恢复点，绝不清理状态
+[6/11] OK 已有活动状态拒绝第二个 apply
+[7/11] OK 无状态/跨进程 dry-run restore 明确失败
+[8/11] OK 损坏状态结构失败关闭
+[9/11] OK Windows NTP 标志位回显、IPv6 与 IANA 时区映射
+[10/11] OK 状态仅含原公共配置/目标时区/NTP，不含节点地址或凭据
+[11/11] OK 非美区 status/restore 透出原始 Windows TZ ID，美国映射口径不变
+=== time_sync 自测通过 11/11（纯内存；未调用 Windows 命令/真实 NTP/系统修改）===
+ASSERT expected='自测通过 11/11' rc=0 result=PASS
+========================================================================
+CASE=verify-v01
+COMMAND=python tools/verify_v01.py
+============================================================
+一键美国环境 v0.1 验收自检（对齐 REQUIREMENTS_V01.md §9）
+============================================================
+
+[PASS] 密钥扫描  —  未发现 ss/vmess/trojan/vless/订阅链接签名
+[PASS] 接口契约  —  3/3 模块齐全，§3.1 函数全部可调用
+[PASS] 假配置  —  sample-config/ 存在，含 1 个文件
+[PASS] main --status  —  运行成功且输出含 IP/时区/归属地字段
+[PASS] apply 自测  —  双入口均强制 dry-run，5/5 通过
+[PASS] gui 自检  —  DEMO 流程 6/6 通过
+[PASS] tkinter 可用  —  模块可导入，可在本机做界面冒烟
+[PASS] 交付文档  —  设计/需求/一页纸上手/用户说明齐全
+------------------------------------------------------------
+汇总：PASS 8 / SKIP 0 / FAIL 0（共 8 项）
+无 FAIL。SKIP 项为引擎未落地/环境限制，落地后重跑即可全绿。
+ASSERT expected='FAIL 0' rc=0 result=PASS
+========================================================================
+REGRESSION_SUMMARY PASS 7/7 FAIL 0
+OFFLINE_BOUNDARY=USENV_DRY_RUN=1 USENV_PROBE_LIVE=0；未执行真实时区/NTP/DNS/防火墙修改

@@ -29,6 +29,7 @@ import queue
 import sys
 import threading
 import time
+import types
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any, Callable
@@ -730,6 +731,13 @@ class App(_TkBase):
 
     def quit_app(self) -> None:
         self._quitting = True
+        # 退出只清后台同步门禁，不删除 apply-state 原始恢复点。
+        try:
+            clear_gate = getattr(self.backend.apply_mod, "clear_isolation_active", None)
+            if callable(clear_gate):
+                clear_gate()
+        except Exception as exc:
+            self._log(f"[{_stamp()}] 退出清理隔离门禁失败：{type(exc).__name__}；恢复点仍保留")
         if self._tray is not None:
             self._tray.stop()
         if self._instance_srv is not None:
@@ -741,26 +749,44 @@ class App(_TkBase):
             pass
         self.destroy()
 
+    def _auto_tz_allowed(self) -> bool:
+        """门禁不可读/不存在时失败关闭；只有 apply 成功标志才允许后台同步。"""
+        if (self._quitting or self._busy or self.backend.mode != "real"
+                or not getattr(self, "auto_tz_var", None) or not self.auto_tz_var.get()):
+            return False
+        gate = getattr(self.backend.apply_mod, "isolation_active", None)
+        if not callable(gate):
+            return False
+        try:
+            return bool(gate())
+        except Exception:
+            return False
+
+    def _auto_tz_check(self) -> bool:
+        """执行一次巡检；保持只有 IP 变化才进入同步判断的省电语义。"""
+        if not self._auto_tz_allowed():
+            return False
+        try:
+            st = self.backend.apply_mod.collect_status(force_live=False)
+            ip = getattr(st, "ip", "") or ""
+            exit_tz = getattr(st, "exit_timezone", "") or ""
+            win_tz = self.backend.apply_mod._iana_to_windows_tz(exit_tz) if exit_tz else None
+            cur_tz = getattr(st, "timezone", "") or ""
+            if ip and ip != self._last_auto_ip and win_tz and win_tz != cur_tz:
+                self._last_auto_ip = ip
+                res = self.backend.apply_mod.sync_timezone_to_exit()
+                self._queue.put(lambda: self._on_auto_tz_synced(res))
+                return True
+            if ip:
+                self._last_auto_ip = ip
+        except Exception:
+            pass
+        return False
+
     def _tick_auto_tz(self) -> None:
         if not self._quitting:
-            if (self.backend.mode == "real" and not self._busy
-                    and getattr(self, "auto_tz_var", None) and self.auto_tz_var.get()):
-                def check() -> None:
-                    try:
-                        st = self.backend.apply_mod.collect_status(force_live=False)
-                        ip = getattr(st, "ip", "") or ""
-                        exit_tz = getattr(st, "exit_timezone", "") or ""
-                        win_tz = self.backend.apply_mod._iana_to_windows_tz(exit_tz) if exit_tz else None
-                        cur_tz = getattr(st, "timezone", "") or ""
-                        if ip and ip != self._last_auto_ip and win_tz and win_tz != cur_tz:
-                            self._last_auto_ip = ip
-                            res = self.backend.apply_mod.sync_timezone_to_exit()
-                            self._queue.put(lambda: self._on_auto_tz_synced(res))
-                        elif ip:
-                            self._last_auto_ip = ip
-                    except Exception:
-                        pass
-                threading.Thread(target=check, daemon=True, name="usenv-auto-tz").start()
+            if self._auto_tz_allowed():
+                threading.Thread(target=self._auto_tz_check, daemon=True, name="usenv-auto-tz").start()
             self.after(45000, self._tick_auto_tz)
 
     def _on_auto_tz_synced(self, res: dict) -> None:
@@ -1209,7 +1235,103 @@ class App(_TkBase):
         self._run_v03("恢复时间配置", self.backend.time_restore)
 
 
+def autotz_selftest() -> int:
+    """GAP-3 专项：三项门禁 + 一项独立同步快照，全程内存 dry-run。"""
+    from . import apply as apply_mod
+    from . import dns as dns_core
+    from . import time_sync
+
+    previous_dry = os.environ.get("USENV_DRY_RUN")
+    old_collect = apply_mod.collect_status
+    old_sync = apply_mod.sync_timezone_to_exit
+    old_apply_backend = apply_mod._DRY_BACKEND
+    old_dns_backend = dns_core._DRY_BACKEND
+    old_time_backend = time_sync._DRY_BACKEND
+    os.environ["USENV_DRY_RUN"] = "1"
+    apply_mod._DRY_BACKEND = None
+    dns_core._DRY_BACKEND = None
+    time_sync._DRY_BACKEND = None
+    sync_calls: list[dict] = []
+    try:
+        status = apply_mod.Status(
+            ip="198.51.100.10", geo="DRY-RUN", timezone="China Standard Time",
+            dns_leak=None, tun=None, dry_run=True, exit_timezone="America/New_York",
+        )
+        apply_mod.collect_status = lambda *args, **kwargs: status
+
+        def counted_sync() -> dict:
+            result = old_sync()
+            sync_calls.append(result)
+            return result
+
+        apply_mod.sync_timezone_to_exit = counted_sync
+        backend = types.SimpleNamespace(mode="real", apply_mod=apply_mod)
+        app = types.SimpleNamespace(
+            _quitting=False, _busy=False, backend=backend, _last_auto_ip="",
+            auto_tz_var=types.SimpleNamespace(get=lambda: True),
+            _queue=queue.Queue(), status_vars={}, _log=lambda text: None,
+        )
+        app._auto_tz_allowed = lambda: App._auto_tz_allowed(app)
+        app._on_auto_tz_synced = lambda result: None
+
+        assert not apply_mod.isolation_active()
+        assert App._auto_tz_check(app) is False and not sync_calls
+        print("[1/4] OK 未隔离：不读取状态、不调用同步，缺失门禁失败关闭")
+
+        node = apply_mod.Node("DRY-RUN-US", "dry-run.invalid", 443, "ss", "US", "America/New_York")
+        applied = apply_mod.apply(node)
+        assert applied.ok and apply_mod.isolation_active()
+        assert App._auto_tz_check(app) is True and len(sync_calls) == 1
+        assert sync_calls[-1]["dry_run"] and time_sync.has_active_state()
+        assert App._auto_tz_check(app) is False and len(sync_calls) == 1
+        print("[2/4] OK 隔离成功：IP 变化且时区不同才触发；同一 IP 不重复触发")
+
+        time_backend = time_sync._DRY_BACKEND
+        assert time_backend is not None
+        assert time_backend.current["timezone_id"] == "Eastern Standard Time"
+        assert time_backend.snapshot_data["original"]["timezone_id"] == "China Standard Time"
+        assert time_backend.snapshot_data["target_ntp_server"] == ""
+        counted_sync()  # 第二次同步不得覆盖最早恢复点。
+        assert time_backend.snapshot_data["original"]["timezone_id"] == "China Standard Time"
+        print("[3/4] OK 独立同步快照：仅改内存时区、不改 NTP，重复同步保留最早原值")
+
+        restored = apply_mod.restore()
+        assert restored.ok and restored.steps[0] == "restore_time"
+        assert not apply_mod.isolation_active() and not time_sync.has_active_state()
+        assert time_backend.current["timezone_id"] == "China Standard Time"
+        app._last_auto_ip = ""  # 排除“同 IP 不触发”的干扰，证明是门禁阻断。
+        assert App._auto_tz_check(app) is False and len(sync_calls) == 2
+
+        reapplied = apply_mod.apply(node)
+        assert reapplied.ok and apply_mod.isolation_active()
+        apply_mod.clear_isolation_active()
+        assert not apply_mod.isolation_active() and apply_mod._DRY_BACKEND.snapshot_data
+        assert App._auto_tz_check(app) is False and len(sync_calls) == 2
+        assert apply_mod.restore().ok
+        print("[4/4] OK restore 后不再触发；退出清标志但保留恢复点，仍可完整恢复")
+        print("=== 后台时区门禁专项自测通过 4/4（纯内存 dry-run；零真实时区/网络修改）===")
+        return 0
+    finally:
+        try:
+            has_apply = apply_mod._DRY_BACKEND is not None and bool(apply_mod._DRY_BACKEND.snapshot_data)
+            if has_apply or time_sync.has_active_state():
+                apply_mod.restore()
+        except Exception:
+            pass
+        apply_mod.collect_status = old_collect
+        apply_mod.sync_timezone_to_exit = old_sync
+        apply_mod._DRY_BACKEND = old_apply_backend
+        dns_core._DRY_BACKEND = old_dns_backend
+        time_sync._DRY_BACKEND = old_time_backend
+        if previous_dry is None:
+            os.environ.pop("USENV_DRY_RUN", None)
+        else:
+            os.environ["USENV_DRY_RUN"] = previous_dry
+
+
 def main() -> int:
+    if "--selftest-autotz-guard" in sys.argv:
+        return autotz_selftest()
     if "--selftest-v03-gui" in sys.argv:
         return v03_selftest()
     if "--selftest" in sys.argv:

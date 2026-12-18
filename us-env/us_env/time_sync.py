@@ -126,7 +126,10 @@ def _load_state(path: Path) -> dict[str, Any]:
         raise TimeError("TIME_STATE_INVALID")
     if value["schema_version"] != STATE_VERSION or not isinstance(value["created_at"], str):
         raise TimeError("TIME_STATE_INVALID")
-    if value["target_timezone"] not in WINDOWS_TZ or not _validate_server(value["target_ntp_server"]):
+    # 独立时区同步复用同一快照，但不改 NTP，因此 target_ntp_server 可为空。
+    if (not isinstance(value["target_timezone"], str) or not value["target_timezone"]
+            or not isinstance(value["target_ntp_server"], str)
+            or (value["target_ntp_server"] and not _validate_server(value["target_ntp_server"]))):
         raise TimeError("TIME_STATE_INVALID")
     _validate_original(value["original"])
     return value
@@ -353,9 +356,12 @@ def _read_active_state(backend: Any) -> dict[str, Any]:
 def _load_validate_memory(state: dict[str, Any]) -> None:
     if set(state) != {"schema_version", "created_at", "original", "target_timezone", "target_ntp_server"}:
         raise TimeError("TIME_STATE_INVALID")
-    if state["schema_version"] != STATE_VERSION or state["target_timezone"] not in WINDOWS_TZ:
+    if (state["schema_version"] != STATE_VERSION
+            or not isinstance(state["target_timezone"], str) or not state["target_timezone"]):
         raise TimeError("TIME_STATE_INVALID")
-    if not _validate_server(state["target_ntp_server"]):
+    if not isinstance(state["target_ntp_server"], str):
+        raise TimeError("TIME_STATE_INVALID")
+    if state["target_ntp_server"] and not _validate_server(state["target_ntp_server"]):
         raise TimeError("TIME_STATE_INVALID")
     _validate_original(state["original"])
 
@@ -426,6 +432,73 @@ def apply(node: Node, ntp_server: str, backend: Any | None = None) -> TimeReport
             errors.extend(["TIME_ROLLBACK_FAILED", rollback_code])
             note = "apply 失败且回滚未完整确认；保留状态供 restore 重试"
         return _report(backend, ntp_server, timezone_name, errors, note)
+
+
+def has_active_state(backend: Any | None = None) -> bool:
+    """只读判断是否存在可恢复快照；缺失或后端异常均按无活动状态处理。"""
+    backend = backend or _default_backend()
+    try:
+        return _state_exists(backend)
+    except (OSError, TimeError):
+        return False
+
+
+def apply_timezone_only(timezone_name: str, backend: Any | None = None, *,
+                        windows_id: str | None = None) -> TimeReport:
+    """独立同步只改时区；首个快照保留，后续 IP 变化绝不覆盖最早原值。
+
+    target_ntp_server 为空表示本操作不改 NTP。restore 仍按既有快照恢复原时区、
+    NTP 与服务状态；若已有 time_sync.apply 快照，则沿用其原始恢复点。
+    """
+    backend = backend or _default_backend()
+    windows_id = windows_id or WINDOWS_TZ.get(timezone_name, "")
+    server = ""
+    if (not isinstance(timezone_name, str) or not timezone_name.strip()
+            or not isinstance(windows_id, str) or not windows_id.strip()
+            or any(ord(char) < 32 for char in timezone_name + windows_id)):
+        return _report(backend, server, str(timezone_name), ["TIMEZONE_UNSUPPORTED"],
+                       "独立时区同步目标无效")
+    created = False
+    try:
+        before = _validate_original(backend.snapshot())
+        server = before["ntp_server"]
+        if _state_exists(backend):
+            _read_active_state(backend)  # 损坏状态失败关闭，且不覆盖原恢复点。
+        else:
+            placeholder = Node("TIME-ZONE-ONLY", "", 0, "none", "", timezone_name)
+            _save_state(backend, _new_state(before, placeholder, ""))
+            created = True
+    except TimeError as exc:
+        return _report(backend, server, timezone_name, [exc.code], "读取或保存独立时区快照失败，未修改系统")
+    except OSError:
+        return _report(backend, server, timezone_name, ["TIME_STATE_WRITE_FAILED"],
+                       "独立时区快照写入失败，未修改系统")
+
+    try:
+        backend.set_timezone(windows_id)
+        current = _validate_original(backend.snapshot())
+        if current["timezone_id"].casefold() != windows_id.casefold():
+            raise TimeError("TIME_READBACK_MISMATCH")
+        return _report(backend, server, timezone_name, [],
+                       "独立时区同步已回读；恢复快照已保留" if not backend.dry_run else
+                       "独立时区同步内存模型完成；恢复快照已保留", ok=True)
+    except (TimeError, OSError) as exc:
+        code = exc.code if isinstance(exc, TimeError) else "TIME_COMMAND_FAILED"
+        errors = [code]
+        try:
+            # 多次同步共享最早恢复点，但单次失败只撤销本次改动到 before。
+            backend.restore(before)
+            current = _validate_original(backend.snapshot())
+            if not _matches(current, before):
+                raise TimeError("TIME_ROLLBACK_READBACK_MISMATCH")
+            if created:
+                _clear_state(backend)
+            note = "独立时区同步失败，本次改动已回滚；既有恢复点未覆盖"
+        except (TimeError, OSError) as rollback_exc:
+            rollback_code = rollback_exc.code if isinstance(rollback_exc, TimeError) else "TIME_ROLLBACK_FAILED"
+            errors.extend(["TIME_ROLLBACK_FAILED", rollback_code])
+            note = "独立时区同步失败且回滚未完整确认；保留快照供 restore 重试"
+        return _report(backend, server, timezone_name, errors, note)
 
 
 def restore(backend: Any | None = None) -> TimeReport:

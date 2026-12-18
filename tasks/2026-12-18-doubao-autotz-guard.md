@@ -1,9 +1,9 @@
 ---
-status: claimed
+status: done
 assignee: doubao
-claimed_by: doubao
+claimed_by: null
 estimate: 40-50min
-updated_at: 2026-12-18T18:24:06+08:00
+updated_at: 2026-12-18T18:32:34+08:00
 ---
 
 # 任务：后台时区守护加"已隔离态"门禁与独立同步快照（GAP-3 加固）
