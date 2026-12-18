@@ -1,9 +1,9 @@
 ---
-status: in_progress
+status: done
 assignee: doubao
-claimed_by: doubao
+claimed_by: null
 estimate: 40-50min
-updated_at: 2026-12-18T15:23:49+08:00
+updated_at: 2026-12-18T15:27:13+08:00
 ---
 
 # 任务：独立评审 us-env 真机诊断修复第一轮（doubao）

@@ -1,0 +1,58 @@
+
+COMMAND: python3 -m us_env.apply --selftest
+[1/7] OK 七步 dry-run：DNS 核心并入第 4 步且未增加步数，未编真实 IP
+[2/7] OK dry-run restore：DNS 核心先撤，v0.1 随后完整恢复原值
+[3/7] OK 第 4 步之后失败：DNS 核心与 v0.1 已改项均完整回滚
+[4/7] OK 未映射时区明确失败，不硬改系统
+[5/7] OK 报告序列化不含节点地址/raw/secret/password
+[6/7] OK 第 4 步 DNS 核心失败：核心与 v0.1 TUN DNS 均回滚，无半成品
+[7/7] OK status 含 DNS 核心快照/应用/恢复清洁段，原验证字段保持未知
+[8/8] OK ip-api.com 兜底映射：正常字段/非 success/非法 IP 均按口径处理
+=== apply dry-run 自测通过 8/8（原 v0.1 5/5 + v0.2 接线 2/2 + geo 兜底映射 1/1；Windows 真机步骤未执行）===
+RC=0
+
+COMMAND: python3 -m us_env.dns --selftest
+[1/9] OK DoH POST + DNS 压缩响应解析；伪造响应仅在本进程，未访问网络
+[2/9] OK 错 ID / 非法名称 / 损坏快照严格失败，不伪造成功
+[3/9] OK apply/restore dry-run：DoH、双栈 TCP/UDP 53 阻断及原值恢复
+[4/9] OK 防火墙安装失败：DNS/DoH/规则全部回滚，无半成品
+[5/9] OK 验证失败也回滚；未知结果不标成功
+[6/9] OK DoH/防火墙命令构造、DHCP 自动恢复、回读与参数转义；无真实系统调用
+[7/9] OK USENV_DRY_RUN=1 强制内存后端；自测没有真实网络或系统调用
+[8/9] OK 超长标签统一 DnsError；query_doh 不外溢 UnicodeError 且 opener 零调用
+[9/9] OK message_id 合法边界保留；越界/负值/非 int/bool 统一 DnsError 且 opener 零调用
+=== dns 自测通过 9/9（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===
+RC=0
+
+COMMAND: python3 -m us_env.realcheck --selftest
+/opt/python3.12/bin/python3: No module named us_env.realcheck
+RC=1
+
+COMMAND: python3 tools/verify_v01.py
+============================================================
+一键美国环境 v0.1 验收自检（对齐 REQUIREMENTS_V01.md §9）
+============================================================
+
+[PASS] 密钥扫描  —  未发现 ss/vmess/trojan/vless/订阅链接签名
+[PASS] 接口契约  —  3/3 模块齐全，§3.1 函数全部可调用
+[PASS] 假配置  —  sample-config/ 存在，含 1 个文件
+[PASS] main --status  —  运行成功且输出含 IP/时区/归属地字段
+[PASS] apply 自测  —  双入口均强制 dry-run，5/5 通过
+[PASS] gui 自检  —  DEMO 流程 6/6 通过
+[PASS] tkinter 可用  —  模块可导入，可在本机做界面冒烟
+[PASS] 交付文档  —  设计/需求/一页纸上手/用户说明齐全
+------------------------------------------------------------
+汇总：PASS 8 / SKIP 0 / FAIL 0（共 8 项）
+无 FAIL。SKIP 项为引擎未落地/环境限制，落地后重跑即可全绿。
+RC=0
+OVERALL_RC=1
+
+CORRECTION: realcheck 实际入口为 tools/real_machine_check.py；以上模块入口 RC=1 为评审调用错误，非产品测试失败。
+COMMAND: python3 tools/real_machine_check.py --selftest
+[1/5] OK 非 Windows 明确 NOT_WINDOWS，不伪造管理员、快照或验收通过
+[2/5] OK Windows 非管理员明确 NOT_ADMIN；TUN 未探测到不等于通过
+[3/5] OK 目录与 UTC 记录创建幂等；同名记录和哈希不覆盖手工内容
+[4/5] OK 七类填写区、UNKNOWN 初始值、LF 哈希口径及只读边界齐全
+[5/5] OK Windows 流重配 UTF-8/replace，异常静默降级；记录仍按 UTF-8 写盘
+=== real_machine_check dry-run 自测通过 5/5（未执行真实 apply/restore）===
+RC=0
