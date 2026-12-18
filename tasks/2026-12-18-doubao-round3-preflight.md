@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: null
 estimate: 40-50min
-updated_at: 2026-12-18T13:20:00+08:00
+updated_at: 2026-12-18T13:29:01+08:00
 ---
 
 # 任务：v0.2 第三轮离线第二片——preflight 只读预检（doubao）

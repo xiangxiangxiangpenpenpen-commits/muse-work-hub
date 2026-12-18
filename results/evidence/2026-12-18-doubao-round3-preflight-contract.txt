@@ -1,0 +1,8 @@
+CONTRACT report fields/backend signature: PASS
+CONTRACT exactly five fixed read-only JSON queries: PASS
+STATIC no enable/restart/launch/network-write or proxy VERIFIED implementation: PASS
+STATIC subprocess only fixed PowerShellBackend.run; no shell; strict UTF-8: PASS
+STATIC no network/registry/ctypes imports: PASS
+STATIC selftest no real backend/process; dry-run return precedes real backend: PASS
+STATIC stable errors/UTC/dry-run UNKNOWN/proxy fail-closed markers: PASS
+PREFLIGHT_CONTRACT=PASS

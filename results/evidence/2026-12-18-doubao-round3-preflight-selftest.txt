@@ -1,0 +1,13 @@
+[1/12] OK 固定字段、五条查询顺序、支持版本合成回显及 dry-run 真实能力 UNKNOWN
+[2/12] OK dry-run 即使禁网也不宣称真实通过；networking 严格 bool
+[3/12] OK 非 Windows、Win10/Home 提前失败；Enterprise 支持；后续查询不执行
+[4/12] OK SLAT/固件/hypervisor 三态矩阵与冲突 UNKNOWN，不把 hypervisor 当固件开关
+[5/12] OK 功能 Enabled/Disabled/查询解析失败及 pending RESTART_REQUIRED
+[6/12] OK 可执行文件成功解析、空结果 UNKNOWN、相对/多路径失败关闭
+[7/12] OK 命令不存在/超时/解析失败/权限不足均降级 UNKNOWN，不判通过
+[8/12] OK 后端 3010/需要重启只报 RESTART_REQUIRED，不自动重启或复用旧结果
+[9/12] OK USENV_DRY_RUN=1 无真实后端查询，全能力 UNKNOWN/null
+[10/12] OK checked_at 为 UTC；errors 为稳定、有序、去重错误码
+[11/12] OK 默认后端仅五条只读 JSON 查询，合成后端不能冒充真实后端
+[12/12] OK proxy_path 固定 UNKNOWN，全部合成路径 ok=False，零真实系统查询/修改
+=== preflight 自测通过 12/12（全离线注入；未执行 PowerShell/Windows/网络/系统修改）===
