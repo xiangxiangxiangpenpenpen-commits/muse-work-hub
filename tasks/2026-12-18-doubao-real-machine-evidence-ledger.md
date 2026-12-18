@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: ""
 estimate: 40-50min
-updated_at: 2026-12-18T08:35:00+08:00
+updated_at: 2026-12-18T09:25:57+08:00
 ---
 
 # 任务：豆包建真机预检证据台账（区分损坏/有效记录，服务老大真机验收）
