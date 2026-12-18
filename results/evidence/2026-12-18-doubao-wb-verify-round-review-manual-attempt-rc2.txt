@@ -1,0 +1,10 @@
+[手动探索调用错误留痕；非被评交付失败]
+评审任务：2026-12-18-doubao-wb-verify-round-review
+环境：Linux 云端；detached worktree 941c2b8；无网络、无系统修改。
+
+错误命令口径：从古工作树自身调用 2026-12-18-doubao-wb-review-round-review.py --root <古工作树>。
+实际退出码：2
+原始输出：
+python3: can't open file '/tmp/muse-wb-verify-941c2b8-4xlV8p/results/evidence/2026-12-18-doubao-wb-review-round-review.py': [Errno 2] No such file or directory
+
+原因与 correction：该交叉脚本是在评审时点 941c2b8 之后新增，古工作树自身没有此文件。随后按既有结果文件的申报方式，从当前仓库调用该脚本并传 --root <detached 941c2b8>，得到 rc=0 及全部关键 PASS 标记。最终重放器使用正确入口；本记录不将手动路径错误算作 WorkBuddy 缺陷。

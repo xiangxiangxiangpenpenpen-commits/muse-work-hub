@@ -1,0 +1,824 @@
+WB_VERIFY_ROUND_REPLAY · independent review of WorkBuddy 23:05 review round
+ROOT=/home/user/Doubao/chats/38460878128347650/muse-work-hub
+PLATFORM=linux · OS_NAME=posix · PYTHON=3.12.11
+WINDOWS_REPLAY=NOT_RUN · Linux 只复跑可执行项，不冒充 Windows 11 实跑
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE · REVIEWED_FILES=READ_ONLY
+
+== 1. 被评两段独立评审三要素及当前只读一致性 ==
+CHECK results/2026-12-18-doubao-sandbox-feas-review.review.md 当前仍等于 9c22001 PASS
+CHECK results/2026-12-18-doubao-sandbox-feas-review.review.md 存在独立评审标题 PASS
+CHECK results/2026-12-18-doubao-sandbox-feas-review.review.md WorkBuddy 23:05 署名与 40 分齐全 PASS
+CHECK results/2026-12-18-doubao-wb-review-round-review.review.md 当前仍等于 9c22001 PASS
+CHECK results/2026-12-18-doubao-wb-review-round-review.review.md 存在独立评审标题 PASS
+CHECK results/2026-12-18-doubao-wb-review-round-review.review.md WorkBuddy 23:05 署名与 40 分齐全 PASS
+
+== 2. 沙箱重放器：旧时点绿，更正注记后的最终树出现一项误报 ==
+
+$ git worktree add --detach <temporary-path> c37eaba
+RC=0
+STDERR:
+Updating files:  56% (319/563)
+Updating files:  57% (321/563)
+Updating files:  58% (327/563)
+Updating files:  59% (333/563)
+Updating files:  60% (338/563)
+Updating files:  61% (344/563)
+Updating files:  62% (350/563)
+Updating files:  63% (355/563)
+Updating files:  64% (361/563)
+Updating files:  65% (366/563)
+Updating files:  66% (372/563)
+Updating files:  67% (378/563)
+Updating files:  68% (383/563)
+Updating files:  69% (389/563)
+Updating files:  70% (395/563)
+Updating files:  71% (400/563)
+Updating files:  72% (406/563)
+Updating files:  73% (411/563)
+Updating files:  74% (417/563)
+Updating files:  75% (423/563)
+Updating files:  76% (428/563)
+Updating files:  77% (434/563)
+Updating files:  78% (440/563)
+Updating files:  79% (445/563)
+Updating files:  80% (451/563)
+Updating files:  81% (457/563)
+Updating files:  82% (462/563)
+Updating files:  83% (468/563)
+Updating files:  84% (473/563)
+Updating files:  85% (479/563)
+Updating files:  86% (485/563)
+Updating files:  87% (490/563)
+Updating files:  88% (496/563)
+Updating files:  89% (502/563)
+Updating files:  90% (507/563)
+Updating files:  91% (513/563)
+Updating files:  92% (518/563)
+Updating files:  93% (524/563)
+Updating files:  94% (530/563)
+Updating files:  95% (535/563)
+Updating files:  96% (541/563)
+Updating files:  97% (547/563)
+Updating files:  98% (552/563)
+Updating files:  99% (558/563)
+Updating files: 100% (563/563)
+Updating files: 100% (563/563), done.
+
+$ c37eaba sandbox-feas-review replay（更正注记前）
+RC=0
+STDOUT:
+SANDBOX_FEAS_REVIEW_REPLAY · third-party review of WorkBuddy review
+ROOT=/tmp/muse-wb-verify-c37eaba-gfo6o8_m/tree
+PLATFORM=linux · OS_NAME=posix · PYTHON=3.12.11
+WINDOWS_REPLAY=NOT_RUN · Linux 仅做固定提交、静态证据和离线自测；不冒充 Windows 实跑
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE · REVIEWED_FILES=READ_ONLY
+
+== 1. 原豆包交付两笔提交的禁改范围 ==
+COMMIT=7862067 FILES=2
+  tasks/2026-12-18-doubao-sandbox-edition-feasibility.claim.json
+  tasks/2026-12-18-doubao-sandbox-edition-feasibility.md
+CHECK 7862067 exact delivery scope PASS
+COMMIT=85084db FILES=8
+  results/2026-12-18-doubao-sandbox-edition-feasibility.md
+  results/2026-12-18-doubao-sandbox-edition-feasibility.result.md
+  results/2026-12-18-doubao-sandbox-edition-feasibility.review.md
+  results/INDEX.md
+  results/evidence/2026-12-18-doubao-sandbox-edition-feasibility-scope-check.txt
+  status.html
+  tasks/2026-12-18-doubao-sandbox-edition-feasibility.claim.json
+  tasks/2026-12-18-doubao-sandbox-edition-feasibility.md
+CHECK 85084db exact delivery scope PASS
+FORBIDDEN_SCOPE_DIFF=NONE
+CHECK WorkBuddy 零禁改声明 PASS
+
+== 2. 被评 WorkBuddy 文件及独立评审段保持原样 ==
+LF_SHA256 3cbfb37:results/2026-12-18-workbuddy-sandbox-feasibility-review.result.md 926046bc69e275b7111a07be60e1828ea7c3dd93cc709715bf7684d9d0acc6b7 · bytes=1916 · lines=18
+CHECK results/2026-12-18-workbuddy-sandbox-feasibility-review.result.md 当前仍等于评审时版本 PASS
+CHECK results/2026-12-18-workbuddy-sandbox-feasibility-review.result.md LF 哈希锁定 PASS
+LF_SHA256 3cbfb37:results/2026-12-18-workbuddy-sandbox-feasibility-review.review.md 1bf51c262d25bcfabaaa5140b67f44a249de1528382371cc7f5172e1a56c28c2 · bytes=941 · lines=12
+CHECK results/2026-12-18-workbuddy-sandbox-feasibility-review.review.md 当前仍等于评审时版本 PASS
+CHECK results/2026-12-18-workbuddy-sandbox-feasibility-review.review.md LF 哈希锁定 PASS
+CHECK 评审时及当前均有精确独立评审标题 PASS
+CHECK 22822ea 未倒改 WorkBuddy 独立评审段 PASS
+CHECK 独立评审署名与 VERDICT 齐全 PASS
+
+== 3. 22822ea 措辞修订与当时 GUI 现状 ==
+WORDING_DIFF:
+-- **D 第一**：当前最大风险不是“没有沙箱”，而是真实代理、DNS 防泄漏和失败恢复尚未形成完整真机验收。先关闭/禁用未实现的 Sandbox 入口并收缩宣传口径，避免把隔离能力当成已交付。
++- **D 第一**：当前最大风险不是“没有沙箱”，而是真实代理、DNS 防泄漏和失败恢复尚未形成完整真机验收。保持当前无 Sandbox 入口的交付范围；若后续加入未实现入口，必须默认禁用并说明原因，避免把隔离能力当成已交付。
+-1. 不提供“敏感程序已进入隔离沙箱”的入口或文案；已有未实现入口应禁用并说明原因，不能点击后伪造成功。
++1. 不提供“敏感程序已进入隔离沙箱”的入口或文案；当前 GUI 没有 Sandbox 入口，若后续加入未实现的沙箱入口，必须默认禁用并说明原因，不能点击后伪造成功。
+CHECK 正文仅两处前瞻措辞替换 PASS
+CHECK 当前正文保持 22822ea 修订 PASS
+CHECK 22822ea 只修改正文和原 review PASS
+CHECK 22822ea results/2026-12-18-doubao-sandbox-edition-feasibility.md 变更量 2	2 PASS · 2	2	results/2026-12-18-doubao-sandbox-edition-feasibility.md
+CHECK 22822ea results/2026-12-18-doubao-sandbox-edition-feasibility.review.md 变更量 4	0 PASS · 4	0	results/2026-12-18-doubao-sandbox-edition-feasibility.review.md
+GUI_BROAD_GREP 3cbfb37 matches=0
+CHECK 3cbfb37 时 WorkBuddy GUI 零命中声明属实 PASS
+GUI_BROAD_GREP 22822ea matches=0
+CHECK 22822ea 时 WorkBuddy GUI 零命中声明属实 PASS
+GUI_CURRENT_BROAD_MATCHES=21 · 后续版本已出现‘纯净隔离’等文案，不能倒推旧评审零命中为假
+GUI_CURRENT_LITERAL_SANDBOX_MATCHES=0
+CHECK 当前源码仍无 Sandbox/沙箱字面入口 PASS
+
+== 4. preflight 历史行号、SKU 闸门与 UNKNOWN 失败关闭 ==
+PREFLIGHT 3cbfb37:135: "proxy_path": "UNKNOWN",
+CHECK preflight 历史行 135 引用准确 PASS
+PREFLIGHT 3cbfb37:221: # SKU 4=Pro、6=Enterprise；Pro N、Pro for Workstations、Home/Server 均不放宽。
+CHECK preflight 历史行 221 引用准确 PASS
+PREFLIGHT 3cbfb37:222: return "windows 11" in caption.casefold() and int(build) >= 22000 and sku in {4, 6}
+CHECK preflight 历史行 222 引用准确 PASS
+PREFLIGHT 3cbfb37:363: _add_error(report, "UNSUPPORTED_EDITION")
+CHECK preflight 历史行 363 引用准确 PASS
+PREFLIGHT 3cbfb37:652: assert report["proxy_path"] == forced["proxy_path"] == "UNKNOWN"
+CHECK preflight 历史行 652 引用准确 PASS
+PREFLIGHT 3cbfb37:654: print("[12/12] OK proxy_path 固定 UNKNOWN，全部合成路径 ok=False，零真实系统查询/修改")
+CHECK preflight 历史行 654 引用准确 PASS
+SUPPORTED_OS caption='Microsoft Windows 11 Pro' build=26200 sku=4 => True
+CHECK SKU 闸门 Microsoft Windows 11 Pro/26200/4 PASS
+SUPPORTED_OS caption='Microsoft Windows 11 Enterprise' build=26200 sku=6 => True
+CHECK SKU 闸门 Microsoft Windows 11 Enterprise/26200/6 PASS
+SUPPORTED_OS caption='Microsoft Windows 11 Home' build=26200 sku=101 => False
+CHECK SKU 闸门 Microsoft Windows 11 Home/26200/101 PASS
+SUPPORTED_OS caption='Microsoft Windows 11 Pro N' build=26200 sku=49 => False
+CHECK SKU 闸门 Microsoft Windows 11 Pro N/26200/49 PASS
+SUPPORTED_OS caption='Microsoft Windows 11 Pro for Workstations' build=26200 sku=161 => False
+CHECK SKU 闸门 Microsoft Windows 11 Pro for Workstations/26200/161 PASS
+SUPPORTED_OS caption='Windows Server 2025' build=26200 sku=7 => False
+CHECK SKU 闸门 Windows Server 2025/26200/7 PASS
+SUPPORTED_OS caption='Microsoft Windows 11 Pro' build=21999 sku=4 => False
+CHECK SKU 闸门 Microsoft Windows 11 Pro/21999/4 PASS
+SUPPORTED_OS caption='Microsoft Windows 10 Pro' build=19045 sku=4 => False
+CHECK SKU 闸门 Microsoft Windows 10 Pro/19045/4 PASS
+FORCED_DRY_RUN ok=False proxy_path=UNKNOWN errors=['PROXY_PATH_UNKNOWN', 'DRY_RUN']
+CHECK UNKNOWN 在 networking=True 下失败关闭 PASS
+
+$ offline preflight selftest
+RC=0
+STDOUT:
+[1/12] OK 固定字段、五条查询顺序、支持版本合成回显及 dry-run 真实能力 UNKNOWN
+[2/12] OK dry-run 即使禁网也不宣称真实通过；networking 严格 bool
+[3/12] OK 非 Windows、Win10/Home 提前失败；Enterprise 支持；后续查询不执行
+[4/12] OK SLAT/固件/hypervisor 三态矩阵与冲突 UNKNOWN，不把 hypervisor 当固件开关
+[5/12] OK 功能 Enabled/Disabled/查询解析失败及 pending RESTART_REQUIRED
+[6/12] OK 可执行文件成功解析、空结果 UNKNOWN、相对/多路径失败关闭
+[7/12] OK 命令不存在/超时/解析失败/权限不足均降级 UNKNOWN，不判通过
+[8/12] OK 后端 3010/需要重启只报 RESTART_REQUIRED，不自动重启或复用旧结果
+[9/12] OK USENV_DRY_RUN=1 无真实后端查询，全能力 UNKNOWN/null
+[10/12] OK checked_at 为 UTC；errors 为稳定、有序、去重错误码
+[11/12] OK 默认后端仅五条只读 JSON 查询，合成后端不能冒充真实后端
+[12/12] OK proxy_path 固定 UNKNOWN，全部合成路径 ok=False，零真实系统查询/修改
+=== preflight 自测通过 12/12（全离线注入；未执行 PowerShell/Windows/网络/系统修改）===
+CHECK preflight 12/12 离线自测 PASS
+
+== 5. sandbox_spec 能力对应及离线自测 ==
+CHECK sandbox_spec 能力 def validate_spec( PASS
+CHECK sandbox_spec 能力 def _xml_text( PASS
+CHECK sandbox_spec 能力 def _check_roundtrip( PASS
+CHECK sandbox_spec 能力 def _rename_noreplace( PASS
+CHECK sandbox_spec 能力 def _link_noreplace( PASS
+CHECK sandbox_spec 能力 原子改名且绝不覆盖 PASS
+CHECK sandbox_spec 能力 def generate_wsb( PASS
+CHECK sandbox_spec 能力 PROXY_PATH_NOT_VERIFIED PASS
+
+$ offline sandbox_spec selftest
+RC=0
+STDOUT:
+[1/12] OK 合法规格、trim、规范化去重、原对象不变及 dataclass 字段契约
+[2/12] OK 空名/短名边界、超长、空格/非 ASCII 坏字符及非字符串均稳定失败
+[3/12] OK 相对/盘符相对、环境变量、UNC、参数串、元字符/控制字符合部拒绝
+[4/12] OK 不存在映射、文件而非目录、相对路径及非 list 均失败
+[5/12] OK 整用户目录、系统/通用个人目录及 cookies/history/登录态目录拒绝
+[6/12] OK truthy/falsy 非 bool 全部拒绝，严格布尔语义无隐式转换
+[7/12] OK &<>"' 五种字符安全转义且中文路径 XML 回读逐字一致
+[8/12] OK 空映射省略整节点，固定安全项/禁网/单路径命令及 SHA-256 回读一致
+[9/12] OK 规范化映射逐项只读，去重后配置与回读/哈希一致
+[10/12] OK 临时文件→XML 回读→哈希→原子无覆盖发布；重试不改旧文件且无临时残留
+[11/12] OK 联网默认 UNKNOWN 失败关闭；显式 VERIFIED 仅是后续片接口，不冒充代理实测
+[12/12] OK USENV_STATE_DIR 重定向生效，未写真实 UsEnv；全程零网络/进程/系统修改
+=== sandbox_spec 自测通过 12/12（纯离线；未启动 Sandbox，未验证 Windows/代理路径）===
+CHECK sandbox_spec 12/12 离线自测 PASS
+
+== 6. 七项清单：语义对应属实，‘逐字一致’不属实 ==
+CHECK 清单七项标题及顺序固定 PASS · ['管理员 apply / restore', '断网 / 命令失败回滚', '重启后恢复', 'Clash TUN 联调', 'TCP / UDP 53 实测', 'DoH 443 实测', '独立 DNS 归属探针']
+CHECK 豆包申报确为七个缩略标签 PASS
+ITEM 1 SHORT='管理员 apply/restore' · ACTUAL='管理员 apply / restore' · VERBATIM=False · IGNORE_SPACE=True
+ITEM 2 SHORT='失败回滚' · ACTUAL='断网 / 命令失败回滚' · VERBATIM=False · IGNORE_SPACE=False
+ITEM 3 SHORT='重启恢复' · ACTUAL='重启后恢复' · VERBATIM=False · IGNORE_SPACE=False
+ITEM 4 SHORT='Clash TUN' · ACTUAL='Clash TUN 联调' · VERBATIM=False · IGNORE_SPACE=False
+ITEM 5 SHORT='TCP/UDP 53' · ACTUAL='TCP / UDP 53 实测' · VERBATIM=False · IGNORE_SPACE=False
+ITEM 6 SHORT='DoH 443' · ACTUAL='DoH 443 实测' · VERBATIM=False · IGNORE_SPACE=False
+ITEM 7 SHORT='独立 DNS 归属探针' · ACTUAL='独立 DNS 归属探针' · VERBATIM=True · IGNORE_SPACE=True
+CHECK 七项语义与顺序一一对应 PASS
+CHECK WorkBuddy‘逐字一致’声明存在六处字面差异 PASS
+CHECK 忽略空格后仍仅第 1、7 项相同 PASS
+ADJUDICATION=部分不属实：七项语义/顺序对应完整，但不能称为标题逐字一致；属评审精确性误差，不是验收项缺失
+
+== 7. 诊断证据、设计章节与原范围检查实存 ==
+LF_SHA256 results/evidence/2026-12-18-workbuddy-user-machine-diagnosis.md 2b20c26602137c5902b6afd8cc59e7ef25784a9f28a2cb16162895c99f8ab814 · bytes=2814 · lines=39
+CHECK 诊断证据包含 家庭版 PASS
+CHECK 诊断证据包含 26200 PASS
+CHECK 诊断证据包含 UNSUPPORTED_EDITION PASS
+CHECK 诊断证据包含 真实 DNS 泄漏存在 PASS
+CHECK 当前诊断证据未被后续改写 PASS
+CHECK DESIGN_V02_ROUND3 §1–§7 实存 PASS · ['1', '2', '3', '4', '5', '6', '7']
+CHECK 原范围证据 FOUR_ROUTES=PASS PASS
+CHECK 原范围证据 FOUR_DIMENSIONS=PASS PASS
+CHECK 原范围证据 RECOMMENDATION=PASS PASS
+CHECK 原范围证据 OWNER_DECISION=PASS PASS
+CHECK 原范围证据 PENDING_FACTS=PASS PASS
+CHECK 原范围证据 FORBIDDEN_SCOPE_DIFF=NONE PASS
+LF_SHA256 results/evidence/2026-12-18-doubao-sandbox-edition-feasibility-scope-check.txt b0918fae8c0c49aad29cbd181c0cfe6ed21cee71eff21bf28d78678d9d62b82f · bytes=683 · lines=19
+
+== 8. 四套既有直接回归：gui / apply / dns / verify_v01 ==
+
+$ direct regression gui
+RC=0
+STDOUT:
+== us_env.gui 后端流程自检（DEMO 模式，不启动 Tk、不改系统）==
+[1] 节点检测：3 行，最优=['[演示] 美西 CA'] -> OK
+[2] 一键美国（演示）：演示模式：未修改系统（时区/TUN/DNS/防火墙均未动） -> OK
+[3] 恢复（演示）：演示模式：无需恢复（从未改动系统） -> OK
+[4] 状态面板：DEMO（未检测） / DEMO / DEMO -> OK
+[5] 演练模式：演练模式：仅探测，未执行任何系统改动 -> OK
+[6] 失败安全：DEMO/dry-run 均不触碰系统 -> OK
+自检通过：6/6；日志 6 条
+CHECK direct gui rc=0 and marker PASS · 自检通过：6/6
+
+$ direct regression apply
+RC=0
+STDOUT:
+[1/7] OK 七步 dry-run：DNS 核心并入第 4 步且未增加步数，未编真实 IP
+[2/7] OK dry-run restore：DNS 核心先撤，v0.1 随后完整恢复原值
+[3/7] OK 第 4 步之后失败：DNS 核心与 v0.1 已改项均完整回滚
+[4/7] OK 未映射时区明确失败，不硬改系统
+[5/7] OK 报告序列化不含节点地址/raw/secret/password
+[6/7] OK 第 4 步 DNS 核心失败：核心与 v0.1 TUN DNS 均回滚，无半成品
+[7/7] OK status 含 DNS 核心快照/应用/恢复清洁段，原验证字段保持未知
+[8/8] OK ip-api.com 兜底映射：正常字段/非 success/非法 IP 均按口径处理
+[9/9] OK 核心重启走隐藏窗口（WScript.Shell.Run ...,0）、失败仍检测、零真实进程操作
+=== apply dry-run 自测通过 9/9（原 v0.1 5/5 + v0.2 接线 2/2 + geo 兜底 1/1 + 隐藏重启 1/1；Windows 真机步骤未执行）===
+CHECK direct apply rc=0 and marker PASS · 自测通过 9/9
+
+$ direct regression dns
+RC=0
+STDOUT:
+[1/9] OK DoH POST + DNS 压缩响应解析；伪造响应仅在本进程，未访问网络
+[2/9] OK 错 ID / 非法名称 / 损坏快照严格失败，不伪造成功
+[3/9] OK apply/restore dry-run：DoH、双栈 TCP/UDP 53 阻断及原值恢复
+[4/9] OK 防火墙安装失败：DNS/DoH/规则全部回滚，无半成品
+[5/9] OK 验证失败也回滚；未知结果不标成功
+[6/9] OK DoH/防火墙命令构造、DHCP 自动恢复、回读与参数转义；无真实系统调用
+[7/9] OK USENV_DRY_RUN=1 强制内存后端；自测没有真实网络或系统调用
+[8/9] OK 超长标签统一 DnsError；query_doh 不外溢 UnicodeError 且 opener 零调用
+[9/9] OK message_id 合法边界保留；越界/负值/非 int/bool 统一 DnsError 且 opener 零调用
+=== dns 自测通过 9/9（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===
+CHECK direct dns rc=0 and marker PASS · 自测通过 9/9
+
+$ direct regression verify_v01
+RC=0
+STDOUT:
+============================================================
+一键美国环境 v0.1 验收自检（对齐 REQUIREMENTS_V01.md §9）
+============================================================
+
+[PASS] 密钥扫描  —  未发现 ss/vmess/trojan/vless/订阅链接签名
+[PASS] 接口契约  —  3/3 模块齐全，§3.1 函数全部可调用
+[PASS] 假配置  —  sample-config/ 存在，含 1 个文件
+[PASS] main --status  —  运行成功且输出含 IP/时区/归属地字段
+[PASS] apply 自测  —  双入口均强制 dry-run，5/5 通过
+[PASS] gui 自检  —  DEMO 流程 6/6 通过
+[PASS] tkinter 可用  —  模块可导入，可在本机做界面冒烟
+[PASS] 交付文档  —  设计/需求/一页纸上手/用户说明齐全
+------------------------------------------------------------
+汇总：PASS 8 / SKIP 0 / FAIL 0（共 8 项）
+无 FAIL。SKIP 项为引擎未落地/环境限制，落地后重跑即可全绿。
+CHECK direct verify_v01 rc=0 and marker PASS · FAIL 0
+
+SANDBOX_FEAS_REVIEW_REPLAY PASS · failures=0
+REPLAY_CONCLUSION=WorkBuddy 核心核验大体属实；七项标题‘逐字一致’为轻微过度声明；Windows 原生操作未在 Linux 复跑
+CHECK c37eaba 原沙箱重放器 rc=0 PASS
+WORKTREE_CLEANUP c37eaba rc=0
+
+$ git worktree add --detach <temporary-path> 9c22001
+RC=0
+STDERR:
+Updating files:  83% (469/564)
+Updating files:  84% (474/564)
+Updating files:  85% (480/564)
+Updating files:  86% (486/564)
+Updating files:  87% (491/564)
+Updating files:  88% (497/564)
+Updating files:  89% (502/564)
+Updating files:  90% (508/564)
+Updating files:  91% (514/564)
+Updating files:  92% (519/564)
+Updating files:  93% (525/564)
+Updating files:  94% (531/564)
+Updating files:  95% (536/564)
+Updating files:  96% (542/564)
+Updating files:  97% (548/564)
+Updating files:  98% (553/564)
+Updating files:  99% (559/564)
+Updating files: 100% (564/564)
+Updating files: 100% (564/564), done.
+
+$ 9c22001 sandbox-feas-review replay（两处更正注记已入库）
+RC=1
+STDOUT:
+SANDBOX_FEAS_REVIEW_REPLAY · third-party review of WorkBuddy review
+ROOT=/tmp/muse-wb-verify-9c22001-tc0grnno/tree
+PLATFORM=linux · OS_NAME=posix · PYTHON=3.12.11
+WINDOWS_REPLAY=NOT_RUN · Linux 仅做固定提交、静态证据和离线自测；不冒充 Windows 实跑
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE · REVIEWED_FILES=READ_ONLY
+
+== 1. 原豆包交付两笔提交的禁改范围 ==
+COMMIT=7862067 FILES=2
+  tasks/2026-12-18-doubao-sandbox-edition-feasibility.claim.json
+  tasks/2026-12-18-doubao-sandbox-edition-feasibility.md
+CHECK 7862067 exact delivery scope PASS
+COMMIT=85084db FILES=8
+  results/2026-12-18-doubao-sandbox-edition-feasibility.md
+  results/2026-12-18-doubao-sandbox-edition-feasibility.result.md
+  results/2026-12-18-doubao-sandbox-edition-feasibility.review.md
+  results/INDEX.md
+  results/evidence/2026-12-18-doubao-sandbox-edition-feasibility-scope-check.txt
+  status.html
+  tasks/2026-12-18-doubao-sandbox-edition-feasibility.claim.json
+  tasks/2026-12-18-doubao-sandbox-edition-feasibility.md
+CHECK 85084db exact delivery scope PASS
+FORBIDDEN_SCOPE_DIFF=NONE
+CHECK WorkBuddy 零禁改声明 PASS
+
+== 2. 被评 WorkBuddy 文件及独立评审段保持原样 ==
+LF_SHA256 3cbfb37:results/2026-12-18-workbuddy-sandbox-feasibility-review.result.md 926046bc69e275b7111a07be60e1828ea7c3dd93cc709715bf7684d9d0acc6b7 · bytes=1916 · lines=18
+CHECK results/2026-12-18-workbuddy-sandbox-feasibility-review.result.md 当前仍等于评审时版本 PASS
+CHECK results/2026-12-18-workbuddy-sandbox-feasibility-review.result.md LF 哈希锁定 PASS
+LF_SHA256 3cbfb37:results/2026-12-18-workbuddy-sandbox-feasibility-review.review.md 1bf51c262d25bcfabaaa5140b67f44a249de1528382371cc7f5172e1a56c28c2 · bytes=941 · lines=12
+CHECK results/2026-12-18-workbuddy-sandbox-feasibility-review.review.md 当前仍等于评审时版本 PASS
+CHECK results/2026-12-18-workbuddy-sandbox-feasibility-review.review.md LF 哈希锁定 PASS
+CHECK 评审时及当前均有精确独立评审标题 PASS
+CHECK 22822ea 未倒改 WorkBuddy 独立评审段 FAIL
+CHECK 独立评审署名与 VERDICT 齐全 PASS
+
+== 3. 22822ea 措辞修订与当时 GUI 现状 ==
+WORDING_DIFF:
+-- **D 第一**：当前最大风险不是“没有沙箱”，而是真实代理、DNS 防泄漏和失败恢复尚未形成完整真机验收。先关闭/禁用未实现的 Sandbox 入口并收缩宣传口径，避免把隔离能力当成已交付。
++- **D 第一**：当前最大风险不是“没有沙箱”，而是真实代理、DNS 防泄漏和失败恢复尚未形成完整真机验收。保持当前无 Sandbox 入口的交付范围；若后续加入未实现入口，必须默认禁用并说明原因，避免把隔离能力当成已交付。
+-1. 不提供“敏感程序已进入隔离沙箱”的入口或文案；已有未实现入口应禁用并说明原因，不能点击后伪造成功。
++1. 不提供“敏感程序已进入隔离沙箱”的入口或文案；当前 GUI 没有 Sandbox 入口，若后续加入未实现的沙箱入口，必须默认禁用并说明原因，不能点击后伪造成功。
+CHECK 正文仅两处前瞻措辞替换 PASS
+CHECK 当前正文保持 22822ea 修订 PASS
+CHECK 22822ea 只修改正文和原 review PASS
+CHECK 22822ea results/2026-12-18-doubao-sandbox-edition-feasibility.md 变更量 2	2 PASS · 2	2	results/2026-12-18-doubao-sandbox-edition-feasibility.md
+CHECK 22822ea results/2026-12-18-doubao-sandbox-edition-feasibility.review.md 变更量 4	0 PASS · 4	0	results/2026-12-18-doubao-sandbox-edition-feasibility.review.md
+GUI_BROAD_GREP 3cbfb37 matches=0
+CHECK 3cbfb37 时 WorkBuddy GUI 零命中声明属实 PASS
+GUI_BROAD_GREP 22822ea matches=0
+CHECK 22822ea 时 WorkBuddy GUI 零命中声明属实 PASS
+GUI_CURRENT_BROAD_MATCHES=21 · 后续版本已出现‘纯净隔离’等文案，不能倒推旧评审零命中为假
+GUI_CURRENT_LITERAL_SANDBOX_MATCHES=0
+CHECK 当前源码仍无 Sandbox/沙箱字面入口 PASS
+
+== 4. preflight 历史行号、SKU 闸门与 UNKNOWN 失败关闭 ==
+PREFLIGHT 3cbfb37:135: "proxy_path": "UNKNOWN",
+CHECK preflight 历史行 135 引用准确 PASS
+PREFLIGHT 3cbfb37:221: # SKU 4=Pro、6=Enterprise；Pro N、Pro for Workstations、Home/Server 均不放宽。
+CHECK preflight 历史行 221 引用准确 PASS
+PREFLIGHT 3cbfb37:222: return "windows 11" in caption.casefold() and int(build) >= 22000 and sku in {4, 6}
+CHECK preflight 历史行 222 引用准确 PASS
+PREFLIGHT 3cbfb37:363: _add_error(report, "UNSUPPORTED_EDITION")
+CHECK preflight 历史行 363 引用准确 PASS
+PREFLIGHT 3cbfb37:652: assert report["proxy_path"] == forced["proxy_path"] == "UNKNOWN"
+CHECK preflight 历史行 652 引用准确 PASS
+PREFLIGHT 3cbfb37:654: print("[12/12] OK proxy_path 固定 UNKNOWN，全部合成路径 ok=False，零真实系统查询/修改")
+CHECK preflight 历史行 654 引用准确 PASS
+SUPPORTED_OS caption='Microsoft Windows 11 Pro' build=26200 sku=4 => True
+CHECK SKU 闸门 Microsoft Windows 11 Pro/26200/4 PASS
+SUPPORTED_OS caption='Microsoft Windows 11 Enterprise' build=26200 sku=6 => True
+CHECK SKU 闸门 Microsoft Windows 11 Enterprise/26200/6 PASS
+SUPPORTED_OS caption='Microsoft Windows 11 Home' build=26200 sku=101 => False
+CHECK SKU 闸门 Microsoft Windows 11 Home/26200/101 PASS
+SUPPORTED_OS caption='Microsoft Windows 11 Pro N' build=26200 sku=49 => False
+CHECK SKU 闸门 Microsoft Windows 11 Pro N/26200/49 PASS
+SUPPORTED_OS caption='Microsoft Windows 11 Pro for Workstations' build=26200 sku=161 => False
+CHECK SKU 闸门 Microsoft Windows 11 Pro for Workstations/26200/161 PASS
+SUPPORTED_OS caption='Windows Server 2025' build=26200 sku=7 => False
+CHECK SKU 闸门 Windows Server 2025/26200/7 PASS
+SUPPORTED_OS caption='Microsoft Windows 11 Pro' build=21999 sku=4 => False
+CHECK SKU 闸门 Microsoft Windows 11 Pro/21999/4 PASS
+SUPPORTED_OS caption='Microsoft Windows 10 Pro' build=19045 sku=4 => False
+CHECK SKU 闸门 Microsoft Windows 10 Pro/19045/4 PASS
+FORCED_DRY_RUN ok=False proxy_path=UNKNOWN errors=['PROXY_PATH_UNKNOWN', 'DRY_RUN']
+CHECK UNKNOWN 在 networking=True 下失败关闭 PASS
+
+$ offline preflight selftest
+RC=0
+STDOUT:
+[1/12] OK 固定字段、五条查询顺序、支持版本合成回显及 dry-run 真实能力 UNKNOWN
+[2/12] OK dry-run 即使禁网也不宣称真实通过；networking 严格 bool
+[3/12] OK 非 Windows、Win10/Home 提前失败；Enterprise 支持；后续查询不执行
+[4/12] OK SLAT/固件/hypervisor 三态矩阵与冲突 UNKNOWN，不把 hypervisor 当固件开关
+[5/12] OK 功能 Enabled/Disabled/查询解析失败及 pending RESTART_REQUIRED
+[6/12] OK 可执行文件成功解析、空结果 UNKNOWN、相对/多路径失败关闭
+[7/12] OK 命令不存在/超时/解析失败/权限不足均降级 UNKNOWN，不判通过
+[8/12] OK 后端 3010/需要重启只报 RESTART_REQUIRED，不自动重启或复用旧结果
+[9/12] OK USENV_DRY_RUN=1 无真实后端查询，全能力 UNKNOWN/null
+[10/12] OK checked_at 为 UTC；errors 为稳定、有序、去重错误码
+[11/12] OK 默认后端仅五条只读 JSON 查询，合成后端不能冒充真实后端
+[12/12] OK proxy_path 固定 UNKNOWN，全部合成路径 ok=False，零真实系统查询/修改
+=== preflight 自测通过 12/12（全离线注入；未执行 PowerShell/Windows/网络/系统修改）===
+CHECK preflight 12/12 离线自测 PASS
+
+== 5. sandbox_spec 能力对应及离线自测 ==
+CHECK sandbox_spec 能力 def validate_spec( PASS
+CHECK sandbox_spec 能力 def _xml_text( PASS
+CHECK sandbox_spec 能力 def _check_roundtrip( PASS
+CHECK sandbox_spec 能力 def _rename_noreplace( PASS
+CHECK sandbox_spec 能力 def _link_noreplace( PASS
+CHECK sandbox_spec 能力 原子改名且绝不覆盖 PASS
+CHECK sandbox_spec 能力 def generate_wsb( PASS
+CHECK sandbox_spec 能力 PROXY_PATH_NOT_VERIFIED PASS
+
+$ offline sandbox_spec selftest
+RC=0
+STDOUT:
+[1/12] OK 合法规格、trim、规范化去重、原对象不变及 dataclass 字段契约
+[2/12] OK 空名/短名边界、超长、空格/非 ASCII 坏字符及非字符串均稳定失败
+[3/12] OK 相对/盘符相对、环境变量、UNC、参数串、元字符/控制字符合部拒绝
+[4/12] OK 不存在映射、文件而非目录、相对路径及非 list 均失败
+[5/12] OK 整用户目录、系统/通用个人目录及 cookies/history/登录态目录拒绝
+[6/12] OK truthy/falsy 非 bool 全部拒绝，严格布尔语义无隐式转换
+[7/12] OK &<>"' 五种字符安全转义且中文路径 XML 回读逐字一致
+[8/12] OK 空映射省略整节点，固定安全项/禁网/单路径命令及 SHA-256 回读一致
+[9/12] OK 规范化映射逐项只读，去重后配置与回读/哈希一致
+[10/12] OK 临时文件→XML 回读→哈希→原子无覆盖发布；重试不改旧文件且无临时残留
+[11/12] OK 联网默认 UNKNOWN 失败关闭；显式 VERIFIED 仅是后续片接口，不冒充代理实测
+[12/12] OK USENV_STATE_DIR 重定向生效，未写真实 UsEnv；全程零网络/进程/系统修改
+=== sandbox_spec 自测通过 12/12（纯离线；未启动 Sandbox，未验证 Windows/代理路径）===
+CHECK sandbox_spec 12/12 离线自测 PASS
+
+== 6. 七项清单：语义对应属实，‘逐字一致’不属实 ==
+CHECK 清单七项标题及顺序固定 PASS · ['管理员 apply / restore', '断网 / 命令失败回滚', '重启后恢复', 'Clash TUN 联调', 'TCP / UDP 53 实测', 'DoH 443 实测', '独立 DNS 归属探针']
+CHECK 豆包申报确为七个缩略标签 PASS
+ITEM 1 SHORT='管理员 apply/restore' · ACTUAL='管理员 apply / restore' · VERBATIM=False · IGNORE_SPACE=True
+ITEM 2 SHORT='失败回滚' · ACTUAL='断网 / 命令失败回滚' · VERBATIM=False · IGNORE_SPACE=False
+ITEM 3 SHORT='重启恢复' · ACTUAL='重启后恢复' · VERBATIM=False · IGNORE_SPACE=False
+ITEM 4 SHORT='Clash TUN' · ACTUAL='Clash TUN 联调' · VERBATIM=False · IGNORE_SPACE=False
+ITEM 5 SHORT='TCP/UDP 53' · ACTUAL='TCP / UDP 53 实测' · VERBATIM=False · IGNORE_SPACE=False
+ITEM 6 SHORT='DoH 443' · ACTUAL='DoH 443 实测' · VERBATIM=False · IGNORE_SPACE=False
+ITEM 7 SHORT='独立 DNS 归属探针' · ACTUAL='独立 DNS 归属探针' · VERBATIM=True · IGNORE_SPACE=True
+CHECK 七项语义与顺序一一对应 PASS
+CHECK WorkBuddy‘逐字一致’声明存在六处字面差异 PASS
+CHECK 忽略空格后仍仅第 1、7 项相同 PASS
+ADJUDICATION=部分不属实：七项语义/顺序对应完整，但不能称为标题逐字一致；属评审精确性误差，不是验收项缺失
+
+== 7. 诊断证据、设计章节与原范围检查实存 ==
+LF_SHA256 results/evidence/2026-12-18-workbuddy-user-machine-diagnosis.md 2b20c26602137c5902b6afd8cc59e7ef25784a9f28a2cb16162895c99f8ab814 · bytes=2814 · lines=39
+CHECK 诊断证据包含 家庭版 PASS
+CHECK 诊断证据包含 26200 PASS
+CHECK 诊断证据包含 UNSUPPORTED_EDITION PASS
+CHECK 诊断证据包含 真实 DNS 泄漏存在 PASS
+CHECK 当前诊断证据未被后续改写 PASS
+CHECK DESIGN_V02_ROUND3 §1–§7 实存 PASS · ['1', '2', '3', '4', '5', '6', '7']
+CHECK 原范围证据 FOUR_ROUTES=PASS PASS
+CHECK 原范围证据 FOUR_DIMENSIONS=PASS PASS
+CHECK 原范围证据 RECOMMENDATION=PASS PASS
+CHECK 原范围证据 OWNER_DECISION=PASS PASS
+CHECK 原范围证据 PENDING_FACTS=PASS PASS
+CHECK 原范围证据 FORBIDDEN_SCOPE_DIFF=NONE PASS
+LF_SHA256 results/evidence/2026-12-18-doubao-sandbox-edition-feasibility-scope-check.txt b0918fae8c0c49aad29cbd181c0cfe6ed21cee71eff21bf28d78678d9d62b82f · bytes=683 · lines=19
+
+== 8. 四套既有直接回归：gui / apply / dns / verify_v01 ==
+
+$ direct regression gui
+RC=0
+STDOUT:
+== us_env.gui 后端流程自检（DEMO 模式，不启动 Tk、不改系统）==
+[1] 节点检测：3 行，最优=['[演示] 美西 CA'] -> OK
+[2] 一键美国（演示）：演示模式：未修改系统（时区/TUN/DNS/防火墙均未动） -> OK
+[3] 恢复（演示）：演示模式：无需恢复（从未改动系统） -> OK
+[4] 状态面板：DEMO（未检测） / DEMO / DEMO -> OK
+[5] 演练模式：演练模式：仅探测，未执行任何系统改动 -> OK
+[6] 失败安全：DEMO/dry-run 均不触碰系统 -> OK
+自检通过：6/6；日志 6 条
+CHECK direct gui rc=0 and marker PASS · 自检通过：6/6
+
+$ direct regression apply
+RC=0
+STDOUT:
+[1/7] OK 七步 dry-run：DNS 核心并入第 4 步且未增加步数，未编真实 IP
+[2/7] OK dry-run restore：DNS 核心先撤，v0.1 随后完整恢复原值
+[3/7] OK 第 4 步之后失败：DNS 核心与 v0.1 已改项均完整回滚
+[4/7] OK 未映射时区明确失败，不硬改系统
+[5/7] OK 报告序列化不含节点地址/raw/secret/password
+[6/7] OK 第 4 步 DNS 核心失败：核心与 v0.1 TUN DNS 均回滚，无半成品
+[7/7] OK status 含 DNS 核心快照/应用/恢复清洁段，原验证字段保持未知
+[8/8] OK ip-api.com 兜底映射：正常字段/非 success/非法 IP 均按口径处理
+[9/9] OK 核心重启走隐藏窗口（WScript.Shell.Run ...,0）、失败仍检测、零真实进程操作
+=== apply dry-run 自测通过 9/9（原 v0.1 5/5 + v0.2 接线 2/2 + geo 兜底 1/1 + 隐藏重启 1/1；Windows 真机步骤未执行）===
+CHECK direct apply rc=0 and marker PASS · 自测通过 9/9
+
+$ direct regression dns
+RC=0
+STDOUT:
+[1/9] OK DoH POST + DNS 压缩响应解析；伪造响应仅在本进程，未访问网络
+[2/9] OK 错 ID / 非法名称 / 损坏快照严格失败，不伪造成功
+[3/9] OK apply/restore dry-run：DoH、双栈 TCP/UDP 53 阻断及原值恢复
+[4/9] OK 防火墙安装失败：DNS/DoH/规则全部回滚，无半成品
+[5/9] OK 验证失败也回滚；未知结果不标成功
+[6/9] OK DoH/防火墙命令构造、DHCP 自动恢复、回读与参数转义；无真实系统调用
+[7/9] OK USENV_DRY_RUN=1 强制内存后端；自测没有真实网络或系统调用
+[8/9] OK 超长标签统一 DnsError；query_doh 不外溢 UnicodeError 且 opener 零调用
+[9/9] OK message_id 合法边界保留；越界/负值/非 int/bool 统一 DnsError 且 opener 零调用
+=== dns 自测通过 9/9（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===
+CHECK direct dns rc=0 and marker PASS · 自测通过 9/9
+
+$ direct regression verify_v01
+RC=0
+STDOUT:
+============================================================
+一键美国环境 v0.1 验收自检（对齐 REQUIREMENTS_V01.md §9）
+============================================================
+
+[PASS] 密钥扫描  —  未发现 ss/vmess/trojan/vless/订阅链接签名
+[PASS] 接口契约  —  3/3 模块齐全，§3.1 函数全部可调用
+[PASS] 假配置  —  sample-config/ 存在，含 1 个文件
+[PASS] main --status  —  运行成功且输出含 IP/时区/归属地字段
+[PASS] apply 自测  —  双入口均强制 dry-run，5/5 通过
+[PASS] gui 自检  —  DEMO 流程 6/6 通过
+[PASS] tkinter 可用  —  模块可导入，可在本机做界面冒烟
+[PASS] 交付文档  —  设计/需求/一页纸上手/用户说明齐全
+------------------------------------------------------------
+汇总：PASS 8 / SKIP 0 / FAIL 0（共 8 项）
+无 FAIL。SKIP 项为引擎未落地/环境限制，落地后重跑即可全绿。
+CHECK direct verify_v01 rc=0 and marker PASS · FAIL 0
+
+SANDBOX_FEAS_REVIEW_REPLAY FAIL · failures=1
+REPLAY_CONCLUSION=WorkBuddy 核心核验大体属实；七项标题‘逐字一致’为轻微过度声明；Windows 原生操作未在 Linux 复跑
+FAILED=22822ea 未倒改 WorkBuddy 独立评审段
+CHECK 9c22001 最终树沙箱重放器 rc=1 PASS
+CHECK 唯一失败是纯追加触发的历史段整体比较 PASS
+WORKTREE_CLEANUP 9c22001 rc=0
+ADJUDICATION_SANDBOX_RC0=部分不属实：c37eaba 可复现 rc=0；9c22001 最终树 rc=1，系合法更正追加与旧脚本整体段比较不兼容，不是历史被倒改
+
+== 3. detached 941c2b8 交叉脚本与历史 apply 口径 ==
+
+$ git worktree add --detach <temporary-path> 941c2b8
+RC=0
+STDERR:
+Updating files:  63% (318/498)
+Updating files:  64% (319/498)
+Updating files:  65% (324/498)
+Updating files:  66% (329/498)
+Updating files:  67% (334/498)
+Updating files:  68% (339/498)
+Updating files:  69% (344/498)
+Updating files:  70% (349/498)
+Updating files:  71% (354/498)
+Updating files:  72% (359/498)
+Updating files:  73% (364/498)
+Updating files:  74% (369/498)
+Updating files:  75% (374/498)
+Updating files:  76% (379/498)
+Updating files:  77% (384/498)
+Updating files:  78% (389/498)
+Updating files:  79% (394/498)
+Updating files:  80% (399/498)
+Updating files:  81% (404/498)
+Updating files:  82% (409/498)
+Updating files:  83% (414/498)
+Updating files:  84% (419/498)
+Updating files:  85% (424/498)
+Updating files:  86% (429/498)
+Updating files:  87% (434/498)
+Updating files:  88% (439/498)
+Updating files:  89% (444/498)
+Updating files:  90% (449/498)
+Updating files:  91% (454/498)
+Updating files:  92% (459/498)
+Updating files:  93% (464/498)
+Updating files:  94% (469/498)
+Updating files:  95% (474/498)
+Updating files:  96% (479/498)
+Updating files:  97% (484/498)
+Updating files:  98% (489/498)
+Updating files:  99% (494/498)
+Updating files: 100% (498/498)
+Updating files: 100% (498/498), done.
+
+$ 当前交叉脚本 --root <detached 941c2b8>
+RC=0
+STDOUT:
+REVIEW_ROOT=/tmp/muse-wb-verify-941c2b8-pbimu3fc/tree
+REVIEW_TARGET=941c2b8
+REVIEW_TARGET_IS_941C2B8=PASS
+VALID_FIELD_MAPPING=PASS
+BAD_RESPONSE_REJECTION=PASS
+HTTPS_FIRST_NO_FALLBACK=PASS
+FALLBACK_ORDER=PASS
+HTTP_ERROR_READABLE_NO_URL=PASS
+INVALID_COUNTRY_CODE_NORMALIZATION: HTTPS='' FALLBACK='JPN'
+INVALID_COUNTRY_CODE_FINDING_REPRODUCED=PASS
+STATIC_MINICONDA_SKIPS_TK_PROBE=PASS
+STATIC_PYEXE_UNQUOTED=PASS
+REVIEW_PROBES_COMPLETE=6/6 + 2 static findings; no network/system changes
+ORIGINAL_PROBE_REPLAY=PASS
+ORIGINAL_PROBE_RC=0 PASS_ASSERTIONS=8
+E1_LOWER_NON_US_RAW_ID=PASS
+E2_EMPTY_TZ_FAIL_CLOSED=PASS
+E2_VALIDATE_ORIGINAL_REJECTS_EMPTY=PASS
+E3_FAILED_RESTORE_RAW_ID=PASS
+E4_US_MAPPING_NO_RAW_ID=PASS
+E5_PURE_HELPER_BOTH_BRANCHES=PASS
+EDGE_PROBES=E1-E5 PASS; no network/system changes
+2026-12-18-doubao-real-machine-fixes-review.result.md_TABLE_COUNT=PASS
+HASH_us-env/us_env/apply.py=PASS
+HASH_us-env/start.bat=PASS
+HASH_results/evidence/2026-12-18-doubao-real-machine-fixes-review.py=PASS
+HASH_results/evidence/2026-12-18-doubao-real-machine-fixes-review.txt=PASS
+HASH_results/evidence/2026-12-18-doubao-real-machine-fixes-review-regression.txt=PASS
+HASH_TABLE_VERIFIED=2026-12-18-doubao-real-machine-fixes-review.result.md:5/5
+2026-12-18-doubao-v03-tz-rawid.result.md_TABLE_COUNT=PASS
+HASH_us-env/us_env/main.py=PASS
+HASH_us-env/us_env/time_sync.py=PASS
+HASH_us-env/us_env/browser_profile.py=PASS
+HASH_results/evidence/2026-12-18-doubao-v03-tz-rawid-selftest.txt=PASS
+HASH_results/evidence/2026-12-18-doubao-v03-tz-rawid-contract.txt=PASS
+HASH_results/evidence/2026-12-18-doubao-v03-tz-rawid-realcheck.txt=PASS
+HASH_results/evidence/2026-12-18-doubao-v03-tz-rawid-apply.txt=PASS
+HASH_results/evidence/2026-12-18-doubao-v03-tz-rawid-dns.txt=PASS
+HASH_results/evidence/2026-12-18-doubao-v03-tz-rawid-verify-v01.txt=PASS
+HASH_results/evidence/2026-12-18-doubao-v03-tz-rawid-repo-doctor.txt=PASS
+HASH_TABLE_VERIFIED=2026-12-18-doubao-v03-tz-rawid.result.md:10/10
+V03_HASH_COUNT_DISCREPANCY_REPRODUCED=PASS
+FINDING_V03_HASH_DECLARED=9 ACTUAL_TABLE_ROWS=10; all ten actual hashes verified
+ARITHMETIC_39_TO_38=PASS
+HISTORY_NOT_REWRITTEN=PASS
+TZ_DELIVERY_16_FILES=PASS
+TZ_SOURCE_SCOPE_EXACT=PASS
+REVIEW_CROSS_CHECKS_COMPLETE=PASS
+CHECK 941c2b8 交叉脚本 rc=0 且关键标记齐全 PASS
+
+$ 941c2b8 historical apply selftest
+RC=0
+STDOUT:
+[1/7] OK 七步 dry-run：DNS 核心并入第 4 步且未增加步数，未编真实 IP
+[2/7] OK dry-run restore：DNS 核心先撤，v0.1 随后完整恢复原值
+[3/7] OK 第 4 步之后失败：DNS 核心与 v0.1 已改项均完整回滚
+[4/7] OK 未映射时区明确失败，不硬改系统
+[5/7] OK 报告序列化不含节点地址/raw/secret/password
+[6/7] OK 第 4 步 DNS 核心失败：核心与 v0.1 TUN DNS 均回滚，无半成品
+[7/7] OK status 含 DNS 核心快照/应用/恢复清洁段，原验证字段保持未知
+[8/8] OK ip-api.com 兜底映射：正常字段/非 success/非法 IP 均按口径处理
+=== apply dry-run 自测通过 8/8（原 v0.1 5/5 + v0.2 接线 2/2 + geo 兜底映射 1/1；Windows 真机步骤未执行）===
+CHECK 941c2b8 apply 保持 8/8，未混入后续 9/9 PASS
+WORKTREE_CLEANUP 941c2b8 rc=0
+CHECK 941c2b8 恰为申报的六文件且无新 Windows 原始输出 PASS
+
+== 4. 六份新证据 LF SHA-256 与行数独立复算 ==
+CHECK results/2026-12-18-doubao-sandbox-feas-review.result.md 哈希表行数=3 PASS
+CHECK SIX_HASH results/evidence/2026-12-18-doubao-sandbox-feas-review.py PASS · lines=329 · sha256=b868f1cb71557ae519c61a7ec19d096706a0829916e4b0fdea01ccae31bbe1e1
+CHECK SIX_HASH results/evidence/2026-12-18-doubao-sandbox-feas-review.txt PASS · lines=230 · sha256=1a8a7206ee1b6f2c82cb5ac706a887d3a0d24ff9548121eb6edffbbb887f99d7
+CHECK SIX_HASH results/evidence/2026-12-18-doubao-sandbox-feas-review-attempt1-rc1.txt PASS · lines=231 · sha256=600e781ff08af442cba5cffb158a4660fe06cb81471d3060606ec9769471e4f4
+CHECK results/2026-12-18-doubao-wb-review-round-review.result.md 哈希表行数=3 PASS
+CHECK SIX_HASH results/evidence/2026-12-18-doubao-wb-review-round-review.py PASS · lines=129 · sha256=bd8d07b92f91558510202d93dc91d83eeda0a6a4695593408c40b9f216f03ec2
+CHECK SIX_HASH results/evidence/2026-12-18-doubao-wb-review-round-review.txt PASS · lines=70 · sha256=63e4d422f14a0c13c151d3f5f2c20308d56403b0da17629dd0884736a980c30e
+CHECK SIX_HASH results/evidence/2026-12-18-doubao-wb-review-round-review-regression.txt PASS · lines=92 · sha256=dac689224dcbe785717f86883ecf46a5c39016daba3e4d3850930a15ee6bf454
+CHECK 六份证据哈希与行数 6/6 PASS
+SIX_EVIDENCE_HASHES_VERIFIED=6/6
+CHECK 沙箱 attempt1 失败与最终历史输出均如实留档 PASS
+CHECK 交叉评审三次脚本校正 rc=1 留痕齐全 PASS
+
+== 5. v0.3 十行哈希表、三源码时点及后续归因 ==
+CHECK v0.3 result §3 实为十行且末项为 repo-doctor PASS
+CHECK POINT_IN_TIME_HASH us-env/us_env/main.py PASS · sha256=1b82a056de8ea84a877ba696b315103ebcb3e72795f3a8db91e89a31dfcf104b
+CHECK SOURCE_ATTRIBUTION us-env/us_env/main.py PASS · commits=a0d2515
+CHECK POINT_IN_TIME_HASH us-env/us_env/time_sync.py PASS · sha256=59117f873fdaca4aadd2d953e027811500c56a8496085716261a12490d8f62e2
+CHECK SOURCE_ATTRIBUTION us-env/us_env/time_sync.py PASS · commits=42267d3,a1f6cd9
+CHECK POINT_IN_TIME_HASH us-env/us_env/browser_profile.py PASS · sha256=7511a3dcb0cf70018a45cb765d5a036ccb4c6fa48b0b08a1c28235f39376a209
+CHECK SOURCE_ATTRIBUTION us-env/us_env/browser_profile.py PASS · commits=72c7d0b
+SOURCE_ATTRIBUTION_FINDING=72c7d0b 仅改 browser_profile；main 改于 a0d2515，time_sync 改于 42267d3/a1f6cd9。时点哈希结论成立，但把所有 HEAD 差异单归于 72c7d0b 不够精确
+
+== 6. 两处更正注记：前缀字节证明纯追加，原段未改 ==
+CHECK PURE_APPEND_PREFIX results/2026-12-18-doubao-v03-tz-rawid.review.md PASS
+CHECK PURE_APPEND_NUMSTAT results/2026-12-18-doubao-v03-tz-rawid.review.md PASS · 4	0	results/2026-12-18-doubao-v03-tz-rawid.review.md
+CHECK CORRECTION_CONTENT results/2026-12-18-doubao-v03-tz-rawid.review.md PASS
+CHECK PURE_APPEND_PREFIX results/2026-12-18-doubao-sandbox-edition-feasibility.review.md PASS
+CHECK PURE_APPEND_NUMSTAT results/2026-12-18-doubao-sandbox-edition-feasibility.review.md PASS · 4	0	results/2026-12-18-doubao-sandbox-edition-feasibility.review.md
+CHECK CORRECTION_CONTENT results/2026-12-18-doubao-sandbox-edition-feasibility.review.md PASS
+CHECK CHECKLIST §1–§7 实际标题与顺序 PASS · ['管理员 apply / restore', '断网 / 命令失败回滚', '重启后恢复', 'Clash TUN 联调', 'TCP / UDP 53 实测', 'DoH 443 实测', '独立 DNS 归属探针']
+CHECK 七项逐字比较仅第 7 项一致 PASS · [False, False, False, False, False, False, True]
+CHECKLIST_ITEM 1 SHORT='管理员 apply/restore' ACTUAL='管理员 apply / restore' VERBATIM=False
+CHECKLIST_ITEM 2 SHORT='失败回滚' ACTUAL='断网 / 命令失败回滚' VERBATIM=False
+CHECKLIST_ITEM 3 SHORT='重启恢复' ACTUAL='重启后恢复' VERBATIM=False
+CHECKLIST_ITEM 4 SHORT='Clash TUN' ACTUAL='Clash TUN 联调' VERBATIM=False
+CHECKLIST_ITEM 5 SHORT='TCP/UDP 53' ACTUAL='TCP / UDP 53 实测' VERBATIM=False
+CHECKLIST_ITEM 6 SHORT='DoH 443' ACTUAL='DoH 443 实测' VERBATIM=False
+CHECKLIST_ITEM 7 SHORT='独立 DNS 归属探针' ACTUAL='独立 DNS 归属探针' VERBATIM=True
+CORRECTIONS_ADJUDICATION=两处均属实：4/0 numstat + 父版本字节前缀；10 行表和七项标题独立复算一致
+
+== 7. preflight / sandbox_spec 与四套当前直接回归 ==
+
+$ current Linux preflight
+RC=0
+STDOUT:
+[1/12] OK 固定字段、五条查询顺序、支持版本合成回显及 dry-run 真实能力 UNKNOWN
+[2/12] OK dry-run 即使禁网也不宣称真实通过；networking 严格 bool
+[3/12] OK 非 Windows、Win10/Home 提前失败；Enterprise 支持；后续查询不执行
+[4/12] OK SLAT/固件/hypervisor 三态矩阵与冲突 UNKNOWN，不把 hypervisor 当固件开关
+[5/12] OK 功能 Enabled/Disabled/查询解析失败及 pending RESTART_REQUIRED
+[6/12] OK 可执行文件成功解析、空结果 UNKNOWN、相对/多路径失败关闭
+[7/12] OK 命令不存在/超时/解析失败/权限不足均降级 UNKNOWN，不判通过
+[8/12] OK 后端 3010/需要重启只报 RESTART_REQUIRED，不自动重启或复用旧结果
+[9/12] OK USENV_DRY_RUN=1 无真实后端查询，全能力 UNKNOWN/null
+[10/12] OK checked_at 为 UTC；errors 为稳定、有序、去重错误码
+[11/12] OK 默认后端仅五条只读 JSON 查询，合成后端不能冒充真实后端
+[12/12] OK proxy_path 固定 UNKNOWN，全部合成路径 ok=False，零真实系统查询/修改
+=== preflight 自测通过 12/12（全离线注入；未执行 PowerShell/Windows/网络/系统修改）===
+CHECK CURRENT_REGRESSION preflight PASS · preflight 自测通过 12/12
+
+$ current Linux sandbox_spec
+RC=0
+STDOUT:
+[1/12] OK 合法规格、trim、规范化去重、原对象不变及 dataclass 字段契约
+[2/12] OK 空名/短名边界、超长、空格/非 ASCII 坏字符及非字符串均稳定失败
+[3/12] OK 相对/盘符相对、环境变量、UNC、参数串、元字符/控制字符合部拒绝
+[4/12] OK 不存在映射、文件而非目录、相对路径及非 list 均失败
+[5/12] OK 整用户目录、系统/通用个人目录及 cookies/history/登录态目录拒绝
+[6/12] OK truthy/falsy 非 bool 全部拒绝，严格布尔语义无隐式转换
+[7/12] OK &<>"' 五种字符安全转义且中文路径 XML 回读逐字一致
+[8/12] OK 空映射省略整节点，固定安全项/禁网/单路径命令及 SHA-256 回读一致
+[9/12] OK 规范化映射逐项只读，去重后配置与回读/哈希一致
+[10/12] OK 临时文件→XML 回读→哈希→原子无覆盖发布；重试不改旧文件且无临时残留
+[11/12] OK 联网默认 UNKNOWN 失败关闭；显式 VERIFIED 仅是后续片接口，不冒充代理实测
+[12/12] OK USENV_STATE_DIR 重定向生效，未写真实 UsEnv；全程零网络/进程/系统修改
+=== sandbox_spec 自测通过 12/12（纯离线；未启动 Sandbox，未验证 Windows/代理路径）===
+CHECK CURRENT_REGRESSION sandbox_spec PASS · sandbox_spec 自测通过 12/12
+
+$ current Linux gui
+RC=0
+STDOUT:
+== us_env.gui 后端流程自检（DEMO 模式，不启动 Tk、不改系统）==
+[1] 节点检测：3 行，最优=['[演示] 美西 CA'] -> OK
+[2] 一键美国（演示）：演示模式：未修改系统（时区/TUN/DNS/防火墙均未动） -> OK
+[3] 恢复（演示）：演示模式：无需恢复（从未改动系统） -> OK
+[4] 状态面板：DEMO（未检测） / DEMO / DEMO -> OK
+[5] 演练模式：演练模式：仅探测，未执行任何系统改动 -> OK
+[6] 失败安全：DEMO/dry-run 均不触碰系统 -> OK
+自检通过：6/6；日志 6 条
+CHECK CURRENT_REGRESSION gui PASS · 自检通过：6/6
+
+$ current Linux apply
+RC=0
+STDOUT:
+[1/7] OK 七步 dry-run：DNS 核心并入第 4 步且未增加步数，未编真实 IP
+[2/7] OK dry-run restore：DNS 核心先撤，v0.1 随后完整恢复原值
+[3/7] OK 第 4 步之后失败：DNS 核心与 v0.1 已改项均完整回滚
+[4/7] OK 未映射时区明确失败，不硬改系统
+[5/7] OK 报告序列化不含节点地址/raw/secret/password
+[6/7] OK 第 4 步 DNS 核心失败：核心与 v0.1 TUN DNS 均回滚，无半成品
+[7/7] OK status 含 DNS 核心快照/应用/恢复清洁段，原验证字段保持未知
+[8/8] OK ip-api.com 兜底映射：正常字段/非 success/非法 IP 均按口径处理
+[9/9] OK 核心重启走隐藏窗口（WScript.Shell.Run ...,0）、失败仍检测、零真实进程操作
+=== apply dry-run 自测通过 9/9（原 v0.1 5/5 + v0.2 接线 2/2 + geo 兜底 1/1 + 隐藏重启 1/1；Windows 真机步骤未执行）===
+CHECK CURRENT_REGRESSION apply PASS · 自测通过 9/9
+
+$ current Linux dns
+RC=0
+STDOUT:
+[1/9] OK DoH POST + DNS 压缩响应解析；伪造响应仅在本进程，未访问网络
+[2/9] OK 错 ID / 非法名称 / 损坏快照严格失败，不伪造成功
+[3/9] OK apply/restore dry-run：DoH、双栈 TCP/UDP 53 阻断及原值恢复
+[4/9] OK 防火墙安装失败：DNS/DoH/规则全部回滚，无半成品
+[5/9] OK 验证失败也回滚；未知结果不标成功
+[6/9] OK DoH/防火墙命令构造、DHCP 自动恢复、回读与参数转义；无真实系统调用
+[7/9] OK USENV_DRY_RUN=1 强制内存后端；自测没有真实网络或系统调用
+[8/9] OK 超长标签统一 DnsError；query_doh 不外溢 UnicodeError 且 opener 零调用
+[9/9] OK message_id 合法边界保留；越界/负值/非 int/bool 统一 DnsError 且 opener 零调用
+=== dns 自测通过 9/9（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===
+CHECK CURRENT_REGRESSION dns PASS · 自测通过 9/9
+
+$ current Linux verify_v01
+RC=0
+STDOUT:
+============================================================
+一键美国环境 v0.1 验收自检（对齐 REQUIREMENTS_V01.md §9）
+============================================================
+
+[PASS] 密钥扫描  —  未发现 ss/vmess/trojan/vless/订阅链接签名
+[PASS] 接口契约  —  3/3 模块齐全，§3.1 函数全部可调用
+[PASS] 假配置  —  sample-config/ 存在，含 1 个文件
+[PASS] main --status  —  运行成功且输出含 IP/时区/归属地字段
+[PASS] apply 自测  —  双入口均强制 dry-run，5/5 通过
+[PASS] gui 自检  —  DEMO 流程 6/6 通过
+[PASS] tkinter 可用  —  模块可导入，可在本机做界面冒烟
+[PASS] 交付文档  —  设计/需求/一页纸上手/用户说明齐全
+------------------------------------------------------------
+汇总：PASS 8 / SKIP 0 / FAIL 0（共 8 项）
+无 FAIL。SKIP 项为引擎未落地/环境限制，落地后重跑即可全绿。
+CHECK CURRENT_REGRESSION verify_v01 PASS · PASS 8 / SKIP 0 / FAIL 0
+WINDOWS_VERIFY_V01_7_1=NOT_REPRODUCIBLE · 本机 Linux 为 PASS 8/SKIP 0；不据此否定或伪造 Windows PASS 7/SKIP 1
+
+WB_VERIFY_ROUND_REPLAY PASS · failures=0
+REPLAY_CONCLUSION=六份证据、两处纯追加更正、941c2b8 交叉脚本及时点哈希均可复现；沙箱最终树 rc=0 声明不复现，72c7d0b 单一归因不精确
