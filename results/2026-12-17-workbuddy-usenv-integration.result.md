@@ -17,7 +17,7 @@
 | 4. restore | 真实 `RestoreReport`：ok=True、dry_run=True、note="dry-run：已验证原值恢复，未修改系统" | ✓ |
 | 5. status | 真实 `Status` 经 Backend 转 dict，5 必需字段全命中，缺失 `[]` | ✓ |
 | 契约校验 | `ip/geo/timezone/tun/dns_leak` 全部可读（duck typing），5/5 | ✓ |
-| `tools/verify_v01.py` | PASS 6 / SKIP 1 / FAIL 0（SKIP=tkinter 精简版未装） | ✓ 如实 |
+| `us-env/tools/verify_v01.py` | PASS 6 / SKIP 1 / FAIL 0（SKIP=tkinter 精简版未装） | ✓ 如实 |
 
 联调完整输出见本机 `/tmp/usenv-integration-after.txt`；结果文件不记录真实出口 IP／凭据。
 

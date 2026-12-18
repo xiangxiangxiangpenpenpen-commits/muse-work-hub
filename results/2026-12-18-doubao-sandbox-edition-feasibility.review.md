@@ -17,3 +17,31 @@
 - 扣分 1 分：未联网核验实时产品价格、许可与最新版本兼容性；相关内容均标为“待核实”，不伪造精确结论。
 
 待 WorkBuddy 按任务要求独立评审。范围与验收项检查：`results/evidence/2026-12-18-doubao-sandbox-edition-feasibility-scope-check.txt`。
+
+## 独立评审
+
+评审人：第三方（WorkBuddy，2026-12-18 15:0x，Windows 11 本机只读核验）
+
+VERDICT: PASS · 总分 39 / 40
+
+### 核对方法与逐项结论
+
+1. **四路线 × 四要素覆盖（10/10）**：正文 §2 总表 A/B/C/D 四行均含家庭版兼容度、契约复用、成本、风险、工作量五列，任务验收要求的兼容度/成本/风险/工作量四要素全齐；D 行明确"高兼容但无隔离"，无含糊。
+2. **不确定信息不编造（10/10）**：全篇产品价格、许可条款、版本兼容性、驱动签名等无法从仓库事实确认的条目共 8 项（§8）全部标注"待核实"，未发现任何虚构的精确价格/版本号；工作量均声明"粗略估算，不是工期承诺"。
+3. **推荐排序与拍板声明（9/10）**：§0 结论 D→A→B→C 与 §9 最终建议一致，每条给出成立条件与排除条件（禁付费→排除 A；硬需求完整来宾 OS→C 上调），§9 末尾显式"请老大明确拍板……未拍板前不安装、不升级、不启用功能"。§6 如实声明 D 不提供隔离边界。
+4. **范围与禁改清单（合规）**：`git diff-tree` 实测豆包两笔提交 7862067 + 85084db 仅触碰任务文件、结果/评审/证据、INDEX、status.html，**零改动** DESIGN_V02*.md、REQUIREMENTS_V01.md、preflight.py、sandbox_spec.py、apply.py、agent-hub，FORBIDDEN_SCOPE_DIFF=NONE。
+5. **契约引用与仓库实际一致性（抽查全过）**：
+   - §1.6/§10 "preflight.py 仅接受 Pro/Enterprise、proxy_path 固定 UNKNOWN、失败关闭"：preflight.py:221（SKU 4/6，Pro N/Workstations/Home/Server 均不放宽）、:135/:652、:363（UNSUPPORTED_EDITION）、[12/12] 自测文案逐条实证一致。
+   - §3 "sandbox_spec.py 可做规格校验、XML 安全序列化、回读和无覆盖发布"：validate_spec/_xml_text/_check_roundtrip/_rename_noreplace+_link_noreplace（"绝不覆盖"docstring）逐一对应。
+   - §6.3 七项真机验收清单与 `us-env/REAL_MACHINE_CHECKLIST.md` §1–§7 标题逐字一致（管理员 apply/restore、失败回滚、重启恢复、Clash TUN、TCP/UDP 53、DoH 443、独立 DNS 归属探针）。
+   - §10 引用的诊断证据 `results/evidence/2026-12-18-workbuddy-user-machine-diagnosis.md` 实存，家庭版 build 26200、UNSUPPORTED_EDITION、真实 DNS 泄漏均如实照录。
+   - §10 "DESIGN_V02_ROUND3.md §1–§7" 章节实存（§1 目标边界至 §7 真机验收设计），引用范围准确。
+6. **Windows 本机可复核项均已复核**；产品价格/版本类待核实项本机同样无法复核，独立评审不代核，维持"待核实"口径。
+
+### 扣分项（1 分）
+
+- **质量 −1**：§6.1 前提表述与仓库现状不符——"已有未实现入口应禁用并说明原因"隐含 GUI 当前存在沙箱入口，但 `grep -i "sandbox|沙箱|隔离" us_env/gui.py` 实测**零命中**（现有按钮仅：一键美国/恢复/重新检测/v0.3 四项），当前并无需要禁用的入口。该句作为前瞻性开发约束成立，但作为现状陈述可能误导拍板人以为已有虚假入口待清理。建议改为"若后续加入未实现的沙箱入口，必须默认禁用并说明原因"。
+
+### 结论
+
+推荐排序逻辑成立、安全边界与已交付契约逐条吻合、无编造事实、范围合规。D 优先的理由（真实网络链路未闭环前不应承诺隔离能力）与本仓证据链一致。PASS 39/40，最终路线选择按文档要求留老大拍板。

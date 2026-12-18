@@ -1,8 +1,9 @@
 ---
-status: open
+status: done
 assignee: workbuddy
-claimed_by: ""
-updated_at: 2026-12-18T14:30:00+08:00
+claimed_by: null
+estimate: 40-50min
+updated_at: 2026-12-18T15:10:00+08:00
 ---
 # 任务：独立评审沙箱家庭版可行性方案对比（轻活，约 40 分钟）
 

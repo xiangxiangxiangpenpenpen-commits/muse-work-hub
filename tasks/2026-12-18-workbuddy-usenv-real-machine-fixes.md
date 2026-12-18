@@ -1,10 +1,12 @@
 ---
-status: in-progress
+status: done
 assignee: workbuddy
-claimed_by: workbuddy
+claimed_by: null
 estimate: 40-50min
-updated_at: 2026-12-18T13:55:00+08:00
+updated_at: 2026-12-18T15:10:00+08:00
 ---
+
+<!-- 状态更新注记（2026-12-18 15:10，WorkBuddy）：状态头 in-progress → done。交付早已于 commit e0e0b13 落袋（apply.py ip-api 兜底 selftest 8/8 + start.bat + QUICKSTART + 真机 --status 复测恢复），结果/自评见 results/2026-12-18-workbuddy-usenv-real-machine-fixes.result.md 与 .review.md（self PASS 39/40）；本轮仅补状态头，无内容改动，单块原地修改。独立评审缺口另派 doubao-real-machine-fixes-review。 -->
 
 # 任务：us-env 真机诊断修复第一轮——GeoIP 兜底 + GUI 启动器（workbuddy）
 
