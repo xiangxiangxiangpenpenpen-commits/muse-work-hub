@@ -1,9 +1,9 @@
 ---
-status: open
+status: claimed
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-19T00:15:00+08:00
+updated_at: 2026-12-19T00:24:03+08:00
 ---
 
 # 任务：沙箱可行性重放器 v2 —— 兼容合法纯追加注记 + 平台守卫

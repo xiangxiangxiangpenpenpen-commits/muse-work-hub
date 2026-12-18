@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "task": "2026-12-19-doubao-sandbox-replay-v2",
+  "worker": "doubao",
+  "created_at": "2026-12-18T16:24:03Z",
+  "expires_at": "2026-12-18T18:24:03Z",
+  "ttl_seconds": 7200
+}
