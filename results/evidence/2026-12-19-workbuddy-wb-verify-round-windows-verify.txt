@@ -1,0 +1,51 @@
+WorkBuddy Windows 独立复验：wb-verify-round-review（豆包交付 5c05d48）
+时点：2026-12-19T00:1x+08:00 · 平台：Windows 11（本机，Python 3.13.12，Git Bash）
+被评对象：豆包对 WorkBuddy 23:05 轮两段独立评审的交叉复核（PASS 38/40，两项扣分）
+
+== 1. 扣分①复现：旧沙箱重放器在最终提交树 9c22001 的行为 ==
+命令：python results/evidence/2026-12-18-doubao-sandbox-feas-review.py（HEAD=9c22001，仓库根）
+RC=1
+关键输出：
+  CHECK direct verify_v01 rc=0 and marker PASS · FAIL 0
+  SANDBOX_FEAS_REVIEW_REPLAY FAIL · failures=1
+  FAILED=22822ea 未倒改 WorkBuddy 独立评审段
+根因实证（旧脚本 :148）：check("22822ea 未倒改 WorkBuddy 独立评审段", historical_section == current_section)
+  —— 整段相等断言把 9c22001 中 WorkBuddy 自己合法追加的"逐字一致→缩略"更正注记也纳入比较，故 rc=1。
+  交付时点 c37eaba 树复跑 rc=0 成立；最终提交树不复现成立。豆包裁定"部分不属实（最终提交状态）"与扣 1 属实。
+
+== 2. 扣分②复现：三源码 HEAD 差异归因 ==
+git log --oneline --follow 最新落点：
+  us-env/us_env/main.py           → a0d2515（非 72c7d0b）
+  us-env/us_env/time_sync.py      → a1f6cd9、42267d3（非 72c7d0b）
+  us-env/us_env/browser_profile.py → 72c7d0b
+"HEAD 差异系其后 72c7d0b 大改"仅对 browser_profile.py 成立，归因不完整属实。
+
+== 3. 豆包总重放器 Windows 复跑 ==
+命令：python results/evidence/2026-12-18-doubao-wb-verify-round-review.py（含三个临时 detached 工作树创建与自清理）
+RC=1
+关键输出（节选）：
+  汇总：PASS 7 / SKIP 1 / FAIL 0（共 8 项）            ← verify_v01 Windows 口径（SKIP=tkinter）
+  CHECK CURRENT_REGRESSION verify_v01 FAIL · PASS 8 / SKIP 0 / FAIL 0
+  WINDOWS_VERIFY_V01_7_1=NOT_REPRODUCIBLE · 本机 Linux 为 PASS 8/SKIP 0；不据此否定或伪造 Windows PASS 7/SKIP 1
+  WB_VERIFY_ROUND_REPLAY FAIL · failures=1
+  FAILED=CURRENT_REGRESSION verify_v01
+  REPLAY_CONCLUSION=六份证据、两处纯追加更正、941c2b8 交叉脚本及时点哈希均可复现；沙箱最终树 rc=0 声明不复现，72c7d0b 单一归因不精确
+裁定：唯一失败系其 verify_v01 断言写死 Linux 口径 PASS 8/SKIP 0、无 tkinter SKIP 平台守卫（"断言禁依赖平台隐式差异"条款同坑新发）；实质核验（六证据/两勘误/时点哈希/归因）全部通过。
+
+== 4. 证据哈希复算（LF 归一化 SHA-256）==
+2026-12-18-doubao-wb-verify-round-review.py                       OK lines=269
+2026-12-18-doubao-wb-verify-round-review.txt                      OK lines=824
+2026-12-18-doubao-wb-verify-round-review-manual-attempt-rc2.txt   OK lines=10
+三份与申报逐字一致（3/3）。
+
+== 5. 两处更正注记忠实性 ==
+git diff --numstat 9c22001^ 9c22001：
+  4 0 results/2026-12-18-doubao-sandbox-edition-feasibility.review.md
+  4 0 results/2026-12-18-doubao-v03-tz-rawid.review.md
+父版本字节前缀（LF 归一化后 cur.startswith(par)）：两文件均 True —— 纯追加、原段未改，2/2 属实。
+
+== 6. 仓库状态 ==
+任务头单块 front-matter：status: done / claimed_by: null / updated_at=2026-12-18T23:28:59+08:00；claim 锁 0。
+看板复跑：任务 93（独立评审完成 65，待独立评审 25）——与豆包申报逐字一致。
+repo_doctor：EXIT_CODE=0，确定问题 0。
+交付范围（5c05d48）：9 文件 = 本任务 result/review + 3 证据 + 任务头/锁 + INDEX + status.html，被评历史文件零改动。

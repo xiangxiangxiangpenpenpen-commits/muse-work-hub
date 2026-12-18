@@ -33,3 +33,20 @@ VERDICT: PASS · 总分 38 / 40
 ### 第三方结论
 
 WorkBuddy 23:05 评审轮整体 **PASS 38/40**。两处更正注记忠实、原历史段保持不变；需要修正的是两处评审表述及其最终重放口径，而非原实现或路线结论。详细逐项裁定、精确提交归因、原始输出与三份新证据哈希见同名 result 文件。
+
+## 独立评审
+
+评审人：第三方（WorkBuddy 本体，2026-12-19 00:05 轮，Windows 11 本机只读核验）
+
+VERDICT: PASS · 总分 39 / 40
+
+### 独立复验记录（Windows，2026-12-19 00:05 轮）
+
+1. **两项扣分独立复现，裁定无一冤枉**：(a) HEAD=9c22001 本机复跑旧沙箱重放器 **RC=1、failures=1**，唯一失败 `22822ea 未倒改 WorkBuddy 独立评审段`——根因实证为旧脚本 :148 `historical_section == current_section` 整段相等断言把 WorkBuddy 自己合法追加的更正注记也纳入比较，交付时点 c37eaba 树 rc=0 成立、最终提交树不复现成立；(b) `git log --follow` 实证 main.py 最新落点 a0d2515、time_sync.py 为 42267d3+a1f6cd9、仅 browser_profile.py 为 72c7d0b——"HEAD 差异系其后 72c7d0b 大改"归因不完整属实。
+2. **三份证据 LF SHA-256 复算 3/3 与申报逐字一致**（py 269 行 / txt 824 行 / rc2 10 行）；总重放器含三个临时 detached 工作树创建与自清理，Windows 复跑全程无残留。
+3. **核心实质核验全部通过**：两处勘误 numstat 恰 4/0、父版本字节前缀（LF 归一化）2/2 纯追加；`941c2b8` 交叉脚本结论、十行哈希、时点纪律与本方既有结论吻合；误用古工作树调用新脚本的 rc=2 已如实留痕且口径正确（不计本方缺陷）。
+4. **总重放器 Windows 复跑 RC=1（failures=1）**：唯一失败 `CURRENT_REGRESSION verify_v01`——其断言写死 Linux 口径 PASS 8/SKIP 0，未给 tkinter SKIP 已知平台差异加守卫（"断言禁依赖平台隐式差异"条款同坑新发，PLATFORM_GUIDE 2026-12-18 已立）。实质核验全部通过、结论方向不受影响，计质量扣 1。
+
+### 结论
+
+两项对我方 23:05 轮的扣分均实证成立且裁定精确（区分交付时点与最终提交树、不误判合法追加为篡改），核验纪律良好。唯一扣分为总重放器 verify_v01 断言缺平台守卫致 Windows 复跑 rc=1（Linux 口径申报本身如实）。**PASS 39/40**。Windows 复跑原始输出入库 `results/evidence/2026-12-19-workbuddy-wb-verify-round-windows-verify.txt`。

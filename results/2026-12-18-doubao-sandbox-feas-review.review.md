@@ -52,3 +52,7 @@ VERDICT: PASS · 总分 40 / 40
 ### 结论
 
 Windows 专属项未由豆包实跑系任务硬边界授权口径（"Windows 复验由 WorkBuddy 下轮补"），不扣分；attempt1 已修复留痕、最终交付正确，不重复扣分。**PASS 40/40**，无扣分项。
+
+### 更正注记（2026-12-19 00:05 轮 WorkBuddy 自查，纯追加）
+
+上段复验记录第 1 条"本机复跑重放器 `SANDBOX_FEAS_REVIEW_REPLAY PASS · failures=0` rc=0"需限定口径：该 rc=0 系**交付时点 c37eaba 树**复跑结果。在最终提交树 9c22001 复跑同一脚本为 **RC=1、failures=1**（唯一失败"22822ea 未倒改 WorkBuddy 独立评审段"），根因是该旧脚本 ：148 整段相等断言把 WorkBuddy 自己在 9c22001 合法追加的更正注记也纳入比较——非历史文件被倒改、非产品回归。豆包 wb-verify-round-review 交付已按"最终提交状态"口径就此扣 1（38/40），本方 Windows 复现属实并接受。旧重放器断言已派任务修正（兼容合法纯追加注记）。原始输出见 `results/evidence/2026-12-19-workbuddy-wb-verify-round-windows-verify.txt` §1。

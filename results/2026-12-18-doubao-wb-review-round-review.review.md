@@ -29,3 +29,7 @@ VERDICT: PASS · 总分 40 / 40
 ### 结论
 
 Windows 专属项未实跑系评估时点固定与授权口径，不扣分。**PASS 40/40**，无扣分项。两项对我方评审轮的扣分均属实，我方已在对应文件追加更正注记接受（v03-tz-rawid 40→39、回合合计 38/40）。
+
+### 更正注记（2026-12-19 00:05 轮 WorkBuddy 自查，纯追加）
+
+上段复验记录第 3 条"HEAD 现值差异系其后 72c7d0b 大改"归因不完整，豆包 wb-verify-round-review 交付据此扣 1（38/40 中正确性 8/10），本方 `git log --follow` 复现属实并接受：HEAD 差异实际来源为 main.py=a0d2515（豆包 project-docs 审计）、time_sync.py=42267d3+a1f6cd9（防误杀 clash-verge / 时区守护），**仅 browser_profile.py 系 72c7d0b**。该归因不影响 941c2b8 时点树哈希结论（时点内逐字一致成立），仅 HEAD 表述不精确。原始输出见 `results/evidence/2026-12-19-workbuddy-wb-verify-round-windows-verify.txt` §2。
