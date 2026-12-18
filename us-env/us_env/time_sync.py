@@ -225,10 +225,11 @@ class WindowsTimeBackend:
         self._running: bool | None = None
 
     def _run(self, args: list[str], failure: str, timeout: float = 15.0) -> str:
+        no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
         try:
             completed = subprocess.run(
                 args, capture_output=True, text=True, encoding="utf-8", errors="strict",
-                timeout=timeout, check=False,
+                timeout=timeout, check=False, creationflags=no_window,
             )
         except FileNotFoundError as exc:
             raise TimeError("TIME_COMMAND_NOT_FOUND") from exc

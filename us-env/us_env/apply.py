@@ -122,7 +122,8 @@ def _iana_to_windows_tz(iana_tz: str) -> str | None:
             )
             proc = subprocess.run(
                 ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-                capture_output=True, text=True, timeout=8, check=False,
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=8, check=False, creationflags=_NO_WINDOW,
             )
             win_id = proc.stdout.strip()
             if proc.returncode == 0 and win_id:
@@ -133,6 +134,7 @@ def _iana_to_windows_tz(iana_tz: str) -> str | None:
 KILL_GROUP = "UsEnv_v0.1_KillSwitch"
 STATE_VERSION = 1
 _DRY_BACKEND: "DryRunBackend | None" = None
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 
 
 def _utc_now() -> str:
@@ -399,13 +401,18 @@ class WindowsBackend:
         return base / "apply-state.json"
 
     def _ps(self, script: str, timeout: int = 45) -> str:
+        wrapped = (
+            "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); "
+            + script
+        )
         command = ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                   "-Command", script]
-        proc = subprocess.run(command, capture_output=True, text=True, errors="replace",
-                              timeout=timeout, check=False)
+                   "-Command", wrapped]
+        proc = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=timeout, check=False,
+                              creationflags=_NO_WINDOW)
         if proc.returncode != 0:
             # 不打印节点、配置、secret 或命令行，只保留 PowerShell 自身错误摘要。
-            detail = (proc.stderr or proc.stdout).strip()[:500]
+            detail = (proc.stderr or proc.stdout).strip()[:500] or f"exit={proc.returncode}"
             raise ApplyError("Windows 命令失败：" + detail)
         return proc.stdout.strip()
 
@@ -433,7 +440,7 @@ class WindowsBackend:
         script = r"""
 $interfaces = @(Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -ne $null -and $_.NetAdapter.Status -eq 'Up' } | ForEach-Object { $_.InterfaceAlias })
 $dns = @(Get-DnsClientServerAddress -AddressFamily IPv4 | ForEach-Object { @{ interface=$_.InterfaceAlias; servers=@($_.ServerAddresses) } })
-$core = Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(verge-mihomo|mihomo|clash-meta|clash|clash-verge)(\.exe)?$' } | Select-Object -First 1 -ExpandProperty ExecutablePath
+$core = Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(verge-mihomo|mihomo|clash-meta|clash)(\.exe)?$' } | Select-Object -First 1 -ExpandProperty ExecutablePath
 @{ timezone=(Get-TimeZone).Id; culture=(Get-Culture).Name; home_location=(Get-WinHomeLocation).GeoId; physical_interfaces=$interfaces; dns=$dns; core_program=$core } | ConvertTo-Json -Depth 5 -Compress
 """
         data = self._ps_json(script)
@@ -457,8 +464,13 @@ $core = Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(verge-m
     def _capture_restart(self) -> None:
         core = self.snapshot_data.get("core_program") if hasattr(self, "snapshot_data") else None
         core = core or getattr(self, "_core_program", "")
+        # 绝不杀掉 clash-verge.exe 图形前端进程（会导致 WebView2/GPU 闪屏或黑屏）；只定位核心守护进程。
+        if core and Path(core).name.lower() == "clash-verge.exe":
+            core = ""
         if not core:
-            raise ApplyError("未找到运行中的 Clash/mihomo 核心，无法安全重启")
+            core = self._ps("Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(verge-mihomo|mihomo|clash-meta|clash)(\\.exe)?$' } | Select-Object -First 1 -ExpandProperty ExecutablePath")
+        if not core:
+            raise ApplyError("未找到运行中的 Clash/mihomo 核心进程（verge-mihomo/mihomo），无法安全重启")
         script = f"$p=Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -eq {_ps_quote(core)} }} | Select-Object -First 1; if ($p) {{ $p.CommandLine }}"
         command = self._ps(script)
         if not command:
@@ -783,7 +795,8 @@ def sync_timezone_to_exit() -> dict[str, Any]:
         script += "; Set-Culture -Name 'en-US'; Set-WinHomeLocation -GeoId 244"
     proc = subprocess.run(
         ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
-        capture_output=True, text=True, errors="replace", timeout=20, check=False,
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        timeout=20, check=False, creationflags=_NO_WINDOW,
     )
     if proc.returncode != 0:
         raise ApplyError("Windows 时区设置失败：" + (proc.stderr or proc.stdout).strip()[:300])
@@ -920,7 +933,8 @@ def _system_timezone() -> str:
     if os.name == "nt":
         try:
             proc = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-TimeZone).Id"],
-                                  capture_output=True, text=True, timeout=10)
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                  timeout=10, creationflags=_NO_WINDOW)
             if proc.returncode == 0 and proc.stdout.strip():
                 return proc.stdout.strip()
         except OSError:
@@ -940,7 +954,8 @@ def _tun_status() -> bool | None:
         try:
             proc = subprocess.run(["powershell", "-NoProfile", "-Command",
                                    "@(Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and $_.InterfaceDescription -match 'TUN|TAP|Mihomo|Clash|Wintun' }).Count"],
-                                  capture_output=True, text=True, timeout=10)
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                  timeout=10, creationflags=_NO_WINDOW)
             if proc.returncode == 0:
                 return int(proc.stdout.strip() or "0") > 0
         except (OSError, ValueError):
