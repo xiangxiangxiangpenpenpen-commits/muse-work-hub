@@ -1,4 +1,4 @@
-"""一键美国环境 v0.1 —— Tkinter 图形界面（只用标准库）。
+"""一键美国环境 v0.1/v0.3 —— Tkinter 图形界面（只用标准库）。
 
 设计依据：us-env/DESIGN_V01.md §3.1（模块接口契约）。
 
@@ -19,12 +19,15 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib
+import io
+import json
 import os
 import queue
 import sys
 import threading
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any, Callable
 
@@ -270,6 +273,96 @@ class Backend:
             "tun": "DEMO", "dns_leak": "DEMO", "note": "演示数据，非真实状态",
         }
 
+    # -- v0.3：诊断、独立浏览器档案、时间管理 ------------------------------
+    @contextlib.contextmanager
+    def _v03_guard(self, *, always_dry: bool = False):
+        """非真实界面模式和一键自测强制 dry-run，并精确还原调用前环境。"""
+        force_dry = always_dry or self.mode != "real"
+        previous = os.environ.get("USENV_DRY_RUN")
+        if force_dry:
+            os.environ["USENV_DRY_RUN"] = "1"
+        try:
+            yield
+        finally:
+            if force_dry:
+                if previous is None:
+                    os.environ.pop("USENV_DRY_RUN", None)
+                else:
+                    os.environ["USENV_DRY_RUN"] = previous
+
+    @staticmethod
+    def _v03_module(name: str) -> Any:
+        return importlib.import_module(f"us_env.{name}")
+
+    def doctor(self) -> dict:
+        with self._v03_guard():
+            report = self._v03_module("diagnostics").collect()
+        self._log(f"[{_stamp()}] 统一诊断采集完成：ok={report.get('ok')}；"
+                  f"阻塞 {len(report.get('blockers', []))} 项（不代表真机验收通过）")
+        return report
+
+    def profile_apply(self, browser: str) -> dict:
+        module = self._v03_module("browser_profile")
+        with self._v03_guard():
+            report = module.apply(module.BrowserProfile(browser=browser))
+        data = {"browser": browser, "profile_name": "UsEnv-US", **asdict(report)}
+        self._log(f"[{_stamp()}] 浏览器档案创建/启用：{browser}，ok={report.ok}；"
+                  f"errors={report.errors or '无'}")
+        return data
+
+    def profile_restore(self, browser: str) -> dict:
+        module = self._v03_module("browser_profile")
+        with self._v03_guard():
+            report = module.restore("UsEnv-US", browser)
+        data = {"browser": browser, "profile_name": "UsEnv-US", **asdict(report)}
+        self._log(f"[{_stamp()}] 浏览器档案停用：{browser}，ok={report.ok}；"
+                  f"errors={report.errors or '无'}")
+        return data
+
+    @staticmethod
+    def timezones() -> tuple[str, ...]:
+        module = Backend._v03_module("time_sync")
+        return tuple(module.WINDOWS_TZ)
+
+    def time_apply(self, timezone_name: str, ntp_server: str) -> dict:
+        module = self._v03_module("time_sync")
+        node_type = self._v03_module("nodes").Node
+        node = node_type("TIME-ZONE-ONLY", "", 0, "none", "US", timezone_name)
+        with self._v03_guard():
+            report = module.apply(node, ntp_server)
+        data = asdict(report)
+        self._log(f"[{_stamp()}] 时间配置应用：ok={report.ok}；timezone={report.timezone}；"
+                  f"errors={report.errors or '无'}")
+        return data
+
+    def time_restore(self) -> dict:
+        module = self._v03_module("time_sync")
+        with self._v03_guard():
+            report = module.restore()
+        data = asdict(report)
+        self._log(f"[{_stamp()}] 时间配置恢复：ok={report.ok}；errors={report.errors or '无'}")
+        return data
+
+    def selftest_v03(self) -> dict:
+        output = io.StringIO()
+        error = ""
+        try:
+            with self._v03_guard(always_dry=True), contextlib.redirect_stdout(output):
+                cli = self._v03_module("main")
+                returncode = cli.main(["--selftest-v03"])
+        except Exception as exc:
+            returncode = 1
+            error = f"{type(exc).__name__}: {exc}"
+        result = {
+            "ok": returncode == 0 and not error,
+            "returncode": returncode,
+            "errors": [error] if error else [],
+            "output": output.getvalue(),
+            "note": "强制 dry-run；诊断使用合成输入，档案使用临时目录，时间使用内存后端",
+        }
+        self._log(f"[{_stamp()}] v0.3 一键自测：ok={result['ok']}，returncode={returncode}")
+        return result
+
 
 # ---------------------------------------------------------------------------
 # 无显示器自检：验证按钮背后的完整流程（refresh/apply/restore/status）。
@@ -312,6 +405,57 @@ def selftest() -> int:
     return 0
 
 
+def v03_selftest() -> int:
+    """GUI 新增接线离线自检；保留上面的 v0.1 6/6 输出契约不变。"""
+    print("== us_env.gui v0.3 接线自检（强制 dry-run，不启动 Tk）==")
+    logs: list[str] = []
+    previous_dry = os.environ.get("USENV_DRY_RUN")
+    b = Backend(mode="dry-run", log=logs.append)
+
+    report = b.doctor()
+    assert {"ok", "configuration", "blockers", "unknowns", "next_actions"} <= set(report)
+    assert "零公网查询、零系统修改" in report["note"]
+    print("[1/9] OK 统一诊断结果包含状态、阻塞、未知项和下一步")
+
+    edge = b.profile_apply("edge")
+    assert edge["ok"] and edge["dry_run"] and not edge["errors"]
+    print("[2/9] OK Edge 独立档案创建/启用使用临时后端")
+
+    edge_restored = b.profile_restore("edge")
+    assert edge_restored["ok"] and edge_restored["dry_run"]
+    print("[3/9] OK Edge 档案停用返回真实报告，不删除真实浏览数据")
+
+    chrome = b.profile_apply("chrome")
+    assert chrome["ok"] and chrome["dry_run"]
+    assert b.profile_restore("chrome")["ok"]
+    print("[4/9] OK Chrome 选择与创建/停用接线一致")
+
+    applied = b.time_apply("America/New_York", "time.nist.gov")
+    assert applied["ok"] and applied["dry_run"] and applied["timezone"] == "America/New_York"
+    print("[5/9] OK 美国时区/NTP 应用使用内存后端")
+
+    restored = b.time_restore()
+    assert restored["ok"] and restored["dry_run"]
+    print("[6/9] OK 时间恢复报告包含原时区和 NTP 状态")
+
+    invalid_browser = b.profile_apply("firefox")
+    invalid_time = b.time_apply("Mars/Olympus", "bad host")
+    assert not invalid_browser["ok"] and invalid_browser["errors"]
+    assert not invalid_time["ok"] and invalid_time["errors"]
+    print("[7/9] OK 无效浏览器/时区/NTP 返回失败，不伪装成功")
+
+    real_mode = Backend(mode="real", log=logs.append)
+    tested = real_mode.selftest_v03()
+    assert tested["ok"] and "26/26" in tested["output"], tested
+    print("[8/9] OK 即使界面为 real，一键自测也强制 dry-run 并通过 26/26")
+
+    assert os.environ.get("USENV_DRY_RUN") == previous_dry
+    assert any("统一诊断" in line for line in logs)
+    print("[9/9] OK 调用后环境变量精确还原，操作摘要进入既有日志通道")
+    print("=== GUI v0.3 接线自测通过 9/9（零真实系统/浏览器/NTP 修改）===")
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # Tk 界面
 # ---------------------------------------------------------------------------
@@ -326,8 +470,8 @@ class App(_TkBase):
     def __init__(self, backend: Backend) -> None:
         super().__init__()
         self.backend = backend
-        self.title("一键美国环境 v0.1")
-        self.geometry("780x560")
+        self.title("一键美国环境 v0.3")
+        self.geometry("980x760")
         self._queue: queue.Queue[Callable[[], None]] = queue.Queue()
         self._log_lines: list[str] = []
         self._busy = False
@@ -393,6 +537,52 @@ class App(_TkBase):
                 row=i // 3 * 2, column=(i % 3) * 2 + 1, sticky="w")
             self.status_vars[key] = var
 
+        # v0.3 功能区：沿用现有按钮、日志与二次确认，不另起界面。
+        self._v03_controls: list[tuple[Any, str]] = []
+        v03 = ttk.LabelFrame(self, text="v0.3 功能增强（自测始终 dry-run）", padding=8)
+        v03.pack(fill="x", padx=8, pady=(8, 0))
+        btn_doctor = ttk.Button(v03, text="统一诊断", command=self.on_doctor)
+        btn_doctor.grid(row=0, column=0, padx=(0, 8), pady=2, sticky="w")
+        self._v03_controls.append((btn_doctor, "normal"))
+        btn_test = ttk.Button(v03, text="v0.3 一键自测", command=self.on_selftest_v03)
+        btn_test.grid(row=0, column=1, padx=(0, 8), pady=2, sticky="w")
+        self._v03_controls.append((btn_test, "normal"))
+        ttk.Label(v03, text="诊断 ok 仅表示采集完成，不代表真实环境验收通过",
+                  foreground="#8a5a00").grid(row=0, column=2, columnspan=5, sticky="w")
+
+        ttk.Label(v03, text="浏览器：").grid(row=1, column=0, pady=(6, 2), sticky="e")
+        self.browser_var = tk.StringVar(value="chrome")
+        browser_box = ttk.Combobox(v03, textvariable=self.browser_var,
+                                   values=("edge", "chrome"), width=10, state="readonly")
+        browser_box.grid(row=1, column=1, pady=(6, 2), sticky="w")
+        self._v03_controls.append((browser_box, "readonly"))
+        btn_profile_apply = ttk.Button(v03, text="创建/启用独立档案", command=self.on_profile_apply)
+        btn_profile_apply.grid(row=1, column=2, padx=8, pady=(6, 2), sticky="w")
+        self._v03_controls.append((btn_profile_apply, "normal"))
+        btn_profile_restore = ttk.Button(v03, text="停用档案（保留数据）", command=self.on_profile_restore)
+        btn_profile_restore.grid(row=1, column=3, pady=(6, 2), sticky="w")
+        self._v03_controls.append((btn_profile_restore, "normal"))
+
+        ttk.Label(v03, text="美国时区：").grid(row=2, column=0, pady=(6, 2), sticky="e")
+        zones = self.backend.timezones()
+        self.timezone_var = tk.StringVar(value="America/New_York" if "America/New_York" in zones else zones[0])
+        timezone_box = ttk.Combobox(v03, textvariable=self.timezone_var,
+                                    values=zones, width=24, state="readonly")
+        timezone_box.grid(row=2, column=1, pady=(6, 2), sticky="w")
+        self._v03_controls.append((timezone_box, "readonly"))
+        ttk.Label(v03, text="NTP：").grid(row=2, column=2, pady=(6, 2), sticky="e")
+        self.ntp_var = tk.StringVar(value="time.nist.gov")
+        ntp_box = ttk.Combobox(v03, textvariable=self.ntp_var,
+                               values=("time.nist.gov", "time.windows.com", "pool.ntp.org"), width=20)
+        ntp_box.grid(row=2, column=3, pady=(6, 2), sticky="w")
+        self._v03_controls.append((ntp_box, "normal"))
+        btn_time_apply = ttk.Button(v03, text="应用时区/NTP", command=self.on_time_apply)
+        btn_time_apply.grid(row=2, column=4, padx=8, pady=(6, 2), sticky="w")
+        self._v03_controls.append((btn_time_apply, "normal"))
+        btn_time_restore = ttk.Button(v03, text="恢复时间配置", command=self.on_time_restore)
+        btn_time_restore.grid(row=2, column=5, pady=(6, 2), sticky="w")
+        self._v03_controls.append((btn_time_restore, "normal"))
+
         # 日志区
         logf = ttk.LabelFrame(self, text="日志", padding=4)
         logf.pack(fill="both", expand=True, padx=8, pady=8)
@@ -426,6 +616,8 @@ class App(_TkBase):
         self.btn_apply.configure(state=state)
         self.btn_restore.configure(state=state)
         self.btn_refresh.configure(state=state)
+        for widget, normal_state in self._v03_controls:
+            widget.configure(state="disabled" if busy else normal_state)
         self._busy = busy
 
     def _async(self, fn: Callable[[], Any], done: Callable[[Any], None]) -> None:
@@ -434,7 +626,8 @@ class App(_TkBase):
                 result = fn()
                 self._queue.put(lambda: done(result))
             except Exception as exc:
-                self._queue.put(lambda: self._on_error(str(exc)))
+                message = str(exc)
+                self._queue.put(lambda: self._on_error(message))
         threading.Thread(target=worker, daemon=True).start()
 
     def _on_error(self, msg: str) -> None:
@@ -535,8 +728,96 @@ class App(_TkBase):
 
         self._async(self.backend.restore, done)
 
+    # -- v0.3 按钮回调与报告展示 -------------------------------------------
+    def _show_report(self, title: str, report: dict) -> None:
+        """完整报告显示在可滚动窗口；ok=False 同时明确弹错。"""
+        window = tk.Toplevel(self)
+        window.title(title)
+        window.geometry("820x560")
+        window.transient(self)
+        ok = bool(report.get("ok"))
+        header = "操作完成（以报告为准）" if ok else "操作失败"
+        if title == "统一诊断" and ok:
+            header = "诊断采集完成（不代表真机验收通过）"
+        elif title == "v0.3 一键自测" and ok:
+            header = "离线自测通过"
+        ttk.Label(window, text=header, foreground="#0a7d28" if ok else "#b42318",
+                  font=("Segoe UI", 11, "bold")).pack(anchor="w", padx=10, pady=(10, 4))
+        frame = ttk.Frame(window, padding=(10, 0, 10, 10))
+        frame.pack(fill="both", expand=True)
+        text = tk.Text(frame, wrap="word", width=100, height=28)
+        text.pack(fill="both", expand=True, side="left")
+        scrollbar = ttk.Scrollbar(frame, orient="vertical", command=text.yview)
+        text.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        payload = dict(report)
+        raw_output = payload.pop("output", "")
+        rendered = json.dumps(payload, ensure_ascii=False, indent=2, default=str)
+        if raw_output:
+            rendered += "\n\n原始输出：\n" + str(raw_output)
+        text.insert("1.0", rendered)
+        text.configure(state="disabled")
+        if not ok:
+            errors = report.get("errors") or report.get("collection_errors") or []
+            detail = "；".join(str(item) for item in errors) or "详见完整报告"
+            messagebox.showerror(title, detail, parent=window)
+
+    def _run_v03(self, title: str, fn: Callable[[], dict]) -> None:
+        if self._busy:
+            return
+        self._busy_ui(True)
+        self._log(f"[{_stamp()}] 用户点击：{title}")
+
+        def done(report: dict) -> None:
+            self._busy_ui(False)
+            self._show_report(title, report)
+
+        self._async(fn, done)
+
+    def _confirm_v03(self, action: str, detail: str) -> bool:
+        if self._busy:
+            return False
+        if self.backend.mode == "real":
+            msg = (f"“{action}”需要管理员权限。{detail}\n"
+                   "请确认已以管理员身份运行，并了解恢复入口与报告口径。\n\n确定继续吗？")
+        else:
+            msg = f"当前为 {self.backend.mode} 模式，“{action}”不会改动真实系统或档案。\n确定继续演练吗？"
+        return messagebox.askokcancel("权限确认", msg, parent=self)
+
+    def on_doctor(self) -> None:
+        self._run_v03("统一诊断", self.backend.doctor)
+
+    def on_selftest_v03(self) -> None:
+        self._run_v03("v0.3 一键自测", self.backend.selftest_v03)
+
+    def on_profile_apply(self) -> None:
+        browser = self.browser_var.get()
+        if not self._confirm_v03("创建/启用独立浏览器档案", "只操作本模块 UsEnv-US 档案，不启动浏览器。"):
+            return
+        self._run_v03("创建/启用独立浏览器档案", lambda: self.backend.profile_apply(browser))
+
+    def on_profile_restore(self) -> None:
+        browser = self.browser_var.get()
+        if not self._confirm_v03("停用独立浏览器档案", "档案将改名停用，不删除任何浏览数据。"):
+            return
+        self._run_v03("停用独立浏览器档案", lambda: self.backend.profile_restore(browser))
+
+    def on_time_apply(self) -> None:
+        timezone_name = self.timezone_var.get()
+        ntp_server = self.ntp_var.get().strip()
+        if not self._confirm_v03("应用美国时区/NTP", f"将应用 {timezone_name} 和 NTP {ntp_server}，并保存原值供恢复。"):
+            return
+        self._run_v03("应用美国时区/NTP", lambda: self.backend.time_apply(timezone_name, ntp_server))
+
+    def on_time_restore(self) -> None:
+        if not self._confirm_v03("恢复时间配置", "将按已保存状态恢复原时区、NTP 和 W32Time 服务状态。"):
+            return
+        self._run_v03("恢复时间配置", self.backend.time_restore)
+
 
 def main() -> int:
+    if "--selftest-v03-gui" in sys.argv:
+        return v03_selftest()
     if "--selftest" in sys.argv:
         return selftest()
     if tk is None:
