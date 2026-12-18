@@ -92,13 +92,14 @@ def print_hash(label: str, data: bytes) -> None:
 
 
 def is_lf_append_only(historical: str, current: str) -> bool:
-    """严格行级追加：余量为空、以 LF 开头，或历史段为空时才通过。"""
+    """严格行级追加：等值、空历史、换行开头追加或历史以 LF 结尾时通过。"""
     historical_lf = lf(historical.encode("utf-8"))
     current_lf = lf(current.encode("utf-8"))
     if not current_lf.startswith(historical_lf):
         return False
     remainder = current_lf[len(historical_lf):]
-    return not historical_lf or not remainder or remainder.startswith(b"\n")
+    return (not historical_lf or not remainder or remainder.startswith(b"\n")
+            or historical_lf.endswith(b"\n"))
 
 
 def expected_verify_v01(system: str) -> tuple[int, int, int] | None:
@@ -129,7 +130,7 @@ print("WINDOWS_REPLAY=NOT_CLAIMED · 当前进程只申报实际平台；mock �
 print("NETWORK=NOT_USED · SYSTEM_CHANGES=NONE · REVIEWED_FILES=READ_ONLY")
 print("HASH_POLICY=所有 SHA-256 均先执行 CRLF/CR -> LF 归一化")
 
-print("\n== 0. 十项边界夹具：严格行级纯追加与平台守卫 ==")
+print("\n== 0. 十二项边界夹具：严格行级纯追加与平台守卫 ==")
 base_section = "评审人：第三方（WorkBuddy）\nVERDICT: PASS · 总分 39 / 40\n结论：原评审段。\n"
 correction_note = "\n### 更正注记\n接受评分 39→38，原段不变。\n"
 legal_append_crlf = base_section.replace("\n", "\r\n") + correction_note
@@ -170,6 +171,14 @@ mixed_inline = "评审人：第三方（WorkBuddy）\nVERDICT: PASS · 总分 39
 check("FIXTURE 10 CRLF/LF 混合行为不回归",
       is_lf_append_only(mixed_history, mixed_legal)
       and not is_lf_append_only(mixed_history, mixed_inline))
+trailing_lf_history = "评审人：第三方\nVERDICT: PASS · 总分 39 / 40\n"
+trailing_lf_append = trailing_lf_history + "### 更正注记\n接受评分调整，原段不变。\n"
+trailing_lf_inline = trailing_lf_history.replace(
+    "总分 39 / 40\n", "总分 39 / 40，行内续写\n")
+check("FIXTURE 11 历史带尾换行直接追加新行通过",
+      is_lf_append_only(trailing_lf_history, trailing_lf_append))
+check("FIXTURE 12 尾换行历史末行行内续写拒绝",
+      not is_lf_append_only(trailing_lf_history, trailing_lf_inline))
 print(f"EXPECTED_CURRENT_PLATFORM={expected_verify_v01(platform.system())}")
 
 print("\n== 1. 原豆包交付两笔提交的禁改范围 ==")
@@ -240,7 +249,7 @@ check("22822ea 未倒改 WorkBuddy 独立评审段（LF 前缀比较）", append
 check("独立评审署名与 VERDICT 齐全",
       "评审人：第三方（WorkBuddy" in historical_section
       and "VERDICT: PASS · 总分 39 / 40" in historical_section)
-print("HISTORY_POLICY=历史段须为当前段 LF 前缀；追加余量仅允许为空、以换行开头或历史段为空，行内续写/删改/倒写均失败")
+print("HISTORY_POLICY=历史段须为当前段 LF 前缀；余量为空/以换行开头、历史为空或以换行结尾时合法，历史行内续写/删改/倒写均失败")
 
 print("\n== 3. 22822ea 措辞修订与当时 GUI 现状 ==")
 body_path = "results/2026-12-18-doubao-sandbox-edition-feasibility.md"
