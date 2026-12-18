@@ -1,0 +1,474 @@
+== 1. 六项声明的当前代码落点 ==
+CHECK apply.py:251: PASS · def set_region(self, node: Node) -> None:
+CHECK apply.py:531: PASS · self._mutate_file_and_restart(mutate)
+CHECK apply.py:542: PASS · self._mutate_file_and_restart(mutate)
+CHECK apply.py:557: PASS · self._mutate_file_and_restart(mutate)
+CHECK apply.py:559: PASS · def set_region(self, node: Node, target_tz: str | None = None) -> None:
+CHECK apply.py:567: PASS · def flush_dns_cache(self) -> None:
+CHECK apply.py:729: PASS · ("set_region", lambda: backend.set_region(node)),
+CHECK apply.py:730: PASS · ("enable_kill_switch", backend.enable_kill_switch)]
+CHECK apply.py:737: PASS · if hasattr(backend, "flush_dns_cache"):
+CHECK apply.py:738: PASS · backend.flush_dns_cache()
+CHECK apply.py:912: PASS · if hasattr(backend, "flush_dns_cache"):
+CHECK apply.py:913: PASS · backend.flush_dns_cache()
+CHECK set_region outside restart fallback: PASS
+CHECK failure rollback has no flush: PASS
+CHECK GAP-1 set_region precedes kill switch: PASS
+CHECK docs order differs from implementation: PASS
+CHECK rollback flush wording is section 4.3 not 4.1: PASS · ### 4.3 防泄漏与回滚安全边界
+CHECK production flush occurrence count is five: PASS · 567: def flush_dns_cache(self) -> None:；737: if hasattr(backend, "flush_dns_cache"):；738: backend.flush_dns_cache()；912: if hasattr(backend, "flush_dns_cache"):；913: backend.flush_dns_cache()
+CHECK whole-repository count exceeds four: PASS · 48b9ec1 Python 文本落点=12；故‘全仓仅4处’不准确，核心回滚结论不受影响
+CHECK dispatch line 22 gui pointer typo: PASS
+CHECK actual hidden launch locations: PASS
+
+== 2. 六份证据：LF 归一化 SHA-256 与 CRLF 机制 ==
+CHECK LF sha256 2026-12-18-doubao-wb-quiet-reviews.py: PASS · LF=7e1c06c55293b71d4798f48721abf3cc6d5284d52f282d60b3f4de63f6f55a70 CRLF_raw=706d92e3152e3629153c2078f24a8aa09112de826f1750f3f50d3a6e4f6ac162 CRLF_roundtrip=7e1c06c55293b71d4798f48721abf3cc6d5284d52f282d60b3f4de63f6f55a70
+CHECK LF sha256 2026-12-18-doubao-wb-quiet-reviews.txt: PASS · LF=c315345c25460d429cb41947f0e5a4b0946385bb39498ad12d7737332548e2c4 CRLF_raw=80afa7067a6faa28b2a704ded3c1dd76d594af5d271df6b61d99deb9f601f750 CRLF_roundtrip=c315345c25460d429cb41947f0e5a4b0946385bb39498ad12d7737332548e2c4
+CHECK LF sha256 2026-12-18-doubao-wb-quiet-reviews-attempt1-rc1.txt: PASS · LF=45392f0e5503e97cf6f5a950de04ff13161820d413aecd7cd67517a3e9335eec CRLF_raw=6384ab8718ba65bb4625c159baaca2c7dda352b05ba03f4a7b5c12dfd644a7c8 CRLF_roundtrip=45392f0e5503e97cf6f5a950de04ff13161820d413aecd7cd67517a3e9335eec
+CHECK LF sha256 2026-12-18-doubao-project-docs-audit-selftests-final.txt: PASS · LF=bfa81626eb32ba38c73ec370da5a54827722054b587b42e1d9662ed2a5c7f8ef CRLF_raw=e03c4e1cc6818c8e12d9cb4eca35d3a9e487d8c69bd552ebd043210343decac4 CRLF_roundtrip=bfa81626eb32ba38c73ec370da5a54827722054b587b42e1d9662ed2a5c7f8ef
+CHECK LF sha256 2026-12-18-doubao-project-docs-audit-probe.py: PASS · LF=4a290a12eda699f1c093c991efbef76e6eadaad7287eee32505e05963a1a41f2 CRLF_raw=70a4e6cdb8a7a180211d766c2a813b193e3ccd892e1a9ba2ccf1a1aecd6383d4 CRLF_roundtrip=4a290a12eda699f1c093c991efbef76e6eadaad7287eee32505e05963a1a41f2
+CHECK LF sha256 2026-12-18-doubao-project-docs-audit-board-regression.py: PASS · LF=ec2a0d06eb926e54757ef64f22cf461534da8e457307a4fa455eec314621d9b7 CRLF_raw=d5fc04286803ac1021e60cebc15ef2bb5817eba0e471730ec2de8f304c87833d CRLF_roundtrip=ec2a0d06eb926e54757ef64f22cf461534da8e457307a4fa455eec314621d9b7
+
+== git ls-files --eol（本 Linux 工作树） ==
+RC=0
+--- STDOUT ---
+i/lf    w/lf    attr/                 	results/evidence/2026-12-18-doubao-project-docs-audit-board-regression.py
+i/lf    w/lf    attr/                 	results/evidence/2026-12-18-doubao-project-docs-audit-probe.py
+i/lf    w/lf    attr/                 	results/evidence/2026-12-18-doubao-project-docs-audit-selftests-final.txt
+i/lf    w/lf    attr/                 	results/evidence/2026-12-18-doubao-wb-quiet-reviews-attempt1-rc1.txt
+i/lf    w/lf    attr/                 	results/evidence/2026-12-18-doubao-wb-quiet-reviews.py
+i/lf    w/lf    attr/                 	results/evidence/2026-12-18-doubao-wb-quiet-reviews.txt
+--- STDERR ---
+
+CHECK Linux checkout evidence is LF: PASS
+
+== 3. WorkBuddy 20:05 轮纯追加与评分勘误 ==
+
+== git diff --numstat ddef3dc..48b9ec1 ==
+RC=0
+--- STDOUT ---
+19	0	results/2026-12-18-doubao-wb-quiet-reviews.review.md
+4	0	results/2026-12-18-workbuddy-mihomo-console-popup.result.md
+9	0	results/2026-12-18-workbuddy-oneclick-clean-review.md
+--- STDERR ---
+
+CHECK append-only 2026-12-18-doubao-wb-quiet-reviews.review.md: PASS · numstat=(19, 0) expected=(19, 0) old_bytes=1340 new_bytes=4367
+CHECK append-only 2026-12-18-workbuddy-mihomo-console-popup.result.md: PASS · numstat=(4, 0) expected=(4, 0) old_bytes=2733 new_bytes=3513
+CHECK append-only 2026-12-18-workbuddy-oneclick-clean-review.md: PASS · numstat=(9, 0) expected=(9, 0) old_bytes=5927 new_bytes=6976
+CHECK 36/40 accepted without rewriting historical verdicts: PASS
+
+== 4. 原重放器：当前 Linux LF 工作树复跑 ==
+
+== original wb-quiet-reviews replay ==
+RC=0
+--- STDOUT ---
+== 1. mihomo 隐藏重启：72c7d0b 与当前 HEAD ==
+STATIC 72c7d0b hidden WScript launch: PASS
+STATIC 72c7d0b no WMI visible create: PASS
+STATIC 72c7d0b stop/wait/launch/readback: PASS
+STATIC HEAD hidden WScript launch: PASS
+STATIC HEAD no WMI visible create: PASS
+STATIC HEAD stop/wait/launch/readback: PASS
+STATIC HEAD rejects GUI frontend as core: PASS
+STATIC HEAD PowerShell hidden: PASS
+STATIC HEAD direct core hidden: PASS
+STATIC 72c7d0b set_region is outside core restart fallback: PASS · 结果文件把 set_region 一并写入 Clash 降级重启链，表述过宽
+STATIC HEAD set_region is outside core restart fallback: PASS · 结果文件把 set_region 一并写入 Clash 降级重启链，表述过宽
+STATIC task gui.py pointer is not where restart fix lives: PASS · 实际修复位于 apply.py；后续直连启动位于 subscription.py
+
+== 2. 72c7d0b 评审漏项与已确认 GAP 对照 ==
+STATIC GAP-1 docs/order mismatch existed: PASS · 原评审“文档与代码一致”过度概括
+STATIC GAP-2 failure rollback had no DNS flush: PASS · 原评审未记录该事务差异
+STATIC GAP-3 original deduction was valid: PASS
+STATIC GAP-3 is fixed at HEAD: PASS
+
+== 3. 后续审计证据 SHA-256 抽 3 项复算 ==
+STATIC sha256 2026-12-18-doubao-project-docs-audit-selftests-final.txt: PASS · bfa81626eb32ba38c73ec370da5a54827722054b587b42e1d9662ed2a5c7f8ef
+STATIC sha256 2026-12-18-doubao-project-docs-audit-probe.py: PASS · 4a290a12eda699f1c093c991efbef76e6eadaad7287eee32505e05963a1a41f2
+STATIC sha256 2026-12-18-doubao-project-docs-audit-board-regression.py: PASS · ec2a0d06eb926e54757ef64f22cf461534da8e457307a4fa455eec314621d9b7
+ORIGINAL_EVIDENCE_NOTE: oneclick-clean-review 与 preverify 未申报 SHA-256；上述 3 项复算对象是用于判断漏项的后续审计证据，不冒充原评审哈希。
+PREVERIFY_CURRENT_SHA256=5dff2540c15bb02402dbf97bd2465f63146683297bea0d830d1e20a60e978499
+PREVERIFY_LIMIT=仅有汇总表；无逐命令原始 stdout/stderr、63 节点原始快照或 pythonw/快捷方式原始输出。
+
+== 4. 当前 HEAD Linux dry-run 11 项回归 ==
+
+========================================================================
+CASE=nodes
+COMMAND=python -m us_env.nodes
+--- STDOUT ---
+== nodes 自测 ==
+PyYAML: 可用
+[1] discover_configs() -> 0 个配置源（本机实测；找不到属正常）
+[2] load_nodes(假配置) -> 3 个美国节点，全部 region=US-*、有 timezone
+[3] 内置子集解析器 -> 2 条 proxy，字段解析正确
+[4] 凭据只在内存：自测输出不含 password/secret
+[5] flow-style：block + flow 混合解析，name/server/type/port/region 完整
+[6] flow-style：双/单引号内逗号保留，未拆错字段
+[7] flow-style：3 条坏行跳过，后续 1 条好节点保留
+[8] flow-style：行内注释剥离，port 可转 int，引号内 # 保留
+[9] flow-style：单引号双写还原为一个字面单引号
+[10] flow-style：双引号转义与反斜杠转义均正确还原
+nodes 自测通过：10/10
+--- STDERR ---
+
+CASE_RESULT=nodes rc=0 expected='自测通过：10/10' PASS
+
+========================================================================
+CASE=health
+COMMAND=python -m us_env.health
+--- STDOUT ---
+== health 自测 ==
+模式：dry-run（不真连，不编数字）
+[1] probe(dry-run) -> ok=False, latency/speed=None（不编数字）
+[2] rank() -> CA > OR > VA（延迟低+速度高在前），best()=CA
+[3] 打分依据：最优 total=1.0（延迟60%+速度40%+纯净度），有据可查
+[4] 全失败 -> best()=None，rank() 仍返回 3 条（失败标 ok=False）
+health 自测通过：4/4
+--- STDERR ---
+
+CASE_RESULT=health rc=0 expected='自测通过：4/4' PASS
+
+========================================================================
+CASE=apply
+COMMAND=python -m us_env.apply --selftest
+--- STDOUT ---
+[1/7] OK 七步 dry-run：DNS 核心并入第 4 步且未增加步数，未编真实 IP
+[2/7] OK dry-run restore：DNS 核心先撤，v0.1 随后完整恢复原值
+[3/7] OK 第 4 步之后失败：DNS 核心与 v0.1 已改项均完整回滚
+[4/7] OK 未映射时区明确失败，不硬改系统
+[5/7] OK 报告序列化不含节点地址/raw/secret/password
+[6/7] OK 第 4 步 DNS 核心失败：核心与 v0.1 TUN DNS 均回滚，无半成品
+[7/7] OK status 含 DNS 核心快照/应用/恢复清洁段，原验证字段保持未知
+[8/8] OK ip-api.com 兜底映射：正常字段/非 success/非法 IP 均按口径处理
+[9/9] OK 核心重启走隐藏窗口（WScript.Shell.Run ...,0）、失败仍检测、零真实进程操作
+=== apply dry-run 自测通过 9/9（原 v0.1 5/5 + v0.2 接线 2/2 + geo 兜底 1/1 + 隐藏重启 1/1；Windows 真机步骤未执行）===
+--- STDERR ---
+
+CASE_RESULT=apply rc=0 expected='自测通过 9/9' PASS
+
+========================================================================
+CASE=dns
+COMMAND=python -m us_env.dns --selftest
+--- STDOUT ---
+[1/9] OK DoH POST + DNS 压缩响应解析；伪造响应仅在本进程，未访问网络
+[2/9] OK 错 ID / 非法名称 / 损坏快照严格失败，不伪造成功
+[3/9] OK apply/restore dry-run：DoH、双栈 TCP/UDP 53 阻断及原值恢复
+[4/9] OK 防火墙安装失败：DNS/DoH/规则全部回滚，无半成品
+[5/9] OK 验证失败也回滚；未知结果不标成功
+[6/9] OK DoH/防火墙命令构造、DHCP 自动恢复、回读与参数转义；无真实系统调用
+[7/9] OK USENV_DRY_RUN=1 强制内存后端；自测没有真实网络或系统调用
+[8/9] OK 超长标签统一 DnsError；query_doh 不外溢 UnicodeError 且 opener 零调用
+[9/9] OK message_id 合法边界保留；越界/负值/非 int/bool 统一 DnsError 且 opener 零调用
+=== dns 自测通过 9/9（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===
+--- STDERR ---
+
+CASE_RESULT=dns rc=0 expected='自测通过 9/9' PASS
+
+========================================================================
+CASE=time_sync
+COMMAND=python -m us_env.time_sync --selftest
+--- STDOUT ---
+[1/11] OK dry-run apply/status 模型通过，不生成真实同步时间
+[2/11] OK restore 恢复原时区、NTP 与服务状态并清理内存状态
+[3/11] OK 未映射时区、空/参数串/URL/非法主机名失败关闭
+[4/11] OK 三个修改阶段故障均回滚并清理状态
+[5/11] OK 回滚失败保留恢复点，绝不清理状态
+[6/11] OK 已有活动状态拒绝第二个 apply
+[7/11] OK 无状态/跨进程 dry-run restore 明确失败
+[8/11] OK 损坏状态结构失败关闭
+[9/11] OK Windows NTP 标志位回显、IPv6 与 IANA 时区映射
+[10/11] OK 状态仅含原公共配置/目标时区/NTP，不含节点地址或凭据
+[11/11] OK 非美区 status/restore 透出原始 Windows TZ ID，美国映射口径不变
+=== time_sync 自测通过 11/11（纯内存；未调用 Windows 命令/真实 NTP/系统修改）===
+--- STDERR ---
+
+CASE_RESULT=time_sync rc=0 expected='自测通过 11/11' PASS
+
+========================================================================
+CASE=browser_profile
+COMMAND=python -m us_env.browser_profile --selftest
+--- STDOUT ---
+[1/10] OK 浏览器、名称、语言与扩展能力失败关闭
+[2/10] OK 新建独立档案、owner marker、en-US 内容语言与状态回读
+[3/10] OK 浏览器正常改写其它 Preferences 后幂等 apply，不清空用户设置
+[4/10] OK restore 改名停用且浏览数据原样保留
+[5/10] OK 停用档案可重新启用，不重建或清空数据
+[6/10] OK 无 owner 状态的既有目录拒绝接管
+[7/10] OK 损坏状态失败关闭，不执行目录改名
+[8/10] OK 真实模式未安装浏览器明确报错，不创建伪档案
+[9/10] OK 状态写入故障清理本轮新文件，无半成品 active 状态
+[10/10] OK 默认后端强制 dry-run 使用进程内临时目录，零真实档案/系统修改
+=== browser_profile 自测通过 10/10（临时目录；未启动浏览器/联网/修改真实档案）===
+--- STDERR ---
+
+CASE_RESULT=browser_profile rc=0 expected='自测通过 10/10' PASS
+
+========================================================================
+CASE=tray
+COMMAND=python -m us_env.tray
+--- STDOUT ---
+tray 自测通过：单实例唤醒通信正常（零真实托盘窗口创建）
+--- STDERR ---
+
+CASE_RESULT=tray rc=0 expected='通过' PASS
+
+========================================================================
+CASE=main_v03
+COMMAND=python -m us_env.main --selftest-v03
+--- STDOUT ---
+[1/5] OK doctor() 包装 collect()；只输出配置/节点数量，不输出节点地址或凭据
+[2/5] OK 无节点是环境阻塞，不伪造成诊断采集失败
+[3/5] OK 配置解析错误稳定脱敏，不回显订阅内容
+[4/5] OK 发现后端异常与采集 ok 分离，诊断过程不泄露路径
+[5/5] OK 全流程真实验证保持 UNKNOWN，静态能力不冒充真机可用
+=== diagnostics 自测通过 5/5（合成输入；零网络/零系统修改）===
+[1/10] OK 浏览器、名称、语言与扩展能力失败关闭
+[2/10] OK 新建独立档案、owner marker、en-US 内容语言与状态回读
+[3/10] OK 浏览器正常改写其它 Preferences 后幂等 apply，不清空用户设置
+[4/10] OK restore 改名停用且浏览数据原样保留
+[5/10] OK 停用档案可重新启用，不重建或清空数据
+[6/10] OK 无 owner 状态的既有目录拒绝接管
+[7/10] OK 损坏状态失败关闭，不执行目录改名
+[8/10] OK 真实模式未安装浏览器明确报错，不创建伪档案
+[9/10] OK 状态写入故障清理本轮新文件，无半成品 active 状态
+[10/10] OK 默认后端强制 dry-run 使用进程内临时目录，零真实档案/系统修改
+=== browser_profile 自测通过 10/10（临时目录；未启动浏览器/联网/修改真实档案）===
+[1/11] OK dry-run apply/status 模型通过，不生成真实同步时间
+[2/11] OK restore 恢复原时区、NTP 与服务状态并清理内存状态
+[3/11] OK 未映射时区、空/参数串/URL/非法主机名失败关闭
+[4/11] OK 三个修改阶段故障均回滚并清理状态
+[5/11] OK 回滚失败保留恢复点，绝不清理状态
+[6/11] OK 已有活动状态拒绝第二个 apply
+[7/11] OK 无状态/跨进程 dry-run restore 明确失败
+[8/11] OK 损坏状态结构失败关闭
+[9/11] OK Windows NTP 标志位回显、IPv6 与 IANA 时区映射
+[10/11] OK 状态仅含原公共配置/目标时区/NTP，不含节点地址或凭据
+[11/11] OK 非美区 status/restore 透出原始 Windows TZ ID，美国映射口径不变
+=== time_sync 自测通过 11/11（纯内存；未调用 Windows 命令/真实 NTP/系统修改）===
+=== v0.3 新模块自测全部通过：26/26（强制 dry-run；原核心回归请继续运行 --selftest）===
+--- STDERR ---
+
+CASE_RESULT=main_v03 rc=0 expected='26/26' PASS
+
+========================================================================
+CASE=gui
+COMMAND=python -m us_env.gui --selftest
+--- STDOUT ---
+== us_env.gui 后端流程自检（DEMO 模式，不启动 Tk、不改系统）==
+[1] 节点检测：3 行，最优=['[演示] 美西 CA'] -> OK
+[2] 一键美国（演示）：演示模式：未修改系统（时区/TUN/DNS/防火墙均未动） -> OK
+[3] 恢复（演示）：演示模式：无需恢复（从未改动系统） -> OK
+[4] 状态面板：DEMO（未检测） / DEMO / DEMO -> OK
+[5] 演练模式：演练模式：仅探测，未执行任何系统改动 -> OK
+[6] 失败安全：DEMO/dry-run 均不触碰系统 -> OK
+自检通过：6/6；日志 6 条
+--- STDERR ---
+
+CASE_RESULT=gui rc=0 expected='自检通过：6/6' PASS
+
+========================================================================
+CASE=gui_v03
+COMMAND=python -m us_env.gui --selftest-v03-gui
+--- STDOUT ---
+== us_env.gui v0.3 接线自检（强制 dry-run，不启动 Tk）==
+[1/9] OK 统一诊断结果包含状态、阻塞、未知项和下一步
+[2/9] OK Edge 独立档案创建/启用使用临时后端
+[3/9] OK Edge 档案停用返回真实报告，不删除真实浏览数据
+[4/9] OK Chrome 选择与创建/停用接线一致
+[5/9] OK 美国时区/NTP 应用使用内存后端
+[6/9] OK 时间恢复报告包含原时区和 NTP 状态
+[7/9] OK 无效浏览器/时区/NTP 返回失败，不伪装成功
+[8/9] OK 即使界面为 real，一键自测也强制 dry-run 并通过 26/26
+[9/9] OK 调用后环境变量精确还原，操作摘要进入既有日志通道
+=== GUI v0.3 接线自测通过 9/9（零真实系统/浏览器/NTP 修改）===
+--- STDERR ---
+
+CASE_RESULT=gui_v03 rc=0 expected='接线自测通过 9/9' PASS
+
+========================================================================
+CASE=verify
+COMMAND=python tools/verify_v01.py
+--- STDOUT ---
+============================================================
+一键美国环境 v0.1 验收自检（对齐 REQUIREMENTS_V01.md §9）
+============================================================
+
+[PASS] 密钥扫描  —  未发现 ss/vmess/trojan/vless/订阅链接签名
+[PASS] 接口契约  —  3/3 模块齐全，§3.1 函数全部可调用
+[PASS] 假配置  —  sample-config/ 存在，含 1 个文件
+[PASS] main --status  —  运行成功且输出含 IP/时区/归属地字段
+[PASS] apply 自测  —  双入口均强制 dry-run，5/5 通过
+[PASS] gui 自检  —  DEMO 流程 6/6 通过
+[PASS] tkinter 可用  —  模块可导入，可在本机做界面冒烟
+[PASS] 交付文档  —  设计/需求/一页纸上手/用户说明齐全
+------------------------------------------------------------
+汇总：PASS 8 / SKIP 0 / FAIL 0（共 8 项）
+无 FAIL。SKIP 项为引擎未落地/环境限制，落地后重跑即可全绿。
+--- STDERR ---
+
+CASE_RESULT=verify rc=0 expected='FAIL 0' PASS
+
+COMMAND_SUMMARY PASS 11/11
+REVIEW_REPLAY_SUMMARY PASS · failures=0
+--- STDERR ---
+
+CHECK original replay LF 11/11 and overall PASS: PASS
+
+== 5. 原重放器：临时 CRLF 工作树机制复现（不是 Windows 实跑） ==
+
+== git worktree add --detach ==
+RC=0
+--- STDOUT ---
+Preparing worktree (detached HEAD e262ed7)
+HEAD is now at e262ed7 [skip ci] 认领WorkBuddy勘误与独立评审核验
+--- STDERR ---
+Updating files:  24% (136/547)
+Updating files:  25% (137/547)
+Updating files:  26% (143/547)
+Updating files:  27% (148/547)
+Updating files:  28% (154/547)
+Updating files:  29% (159/547)
+Updating files:  30% (165/547)
+Updating files:  31% (170/547)
+Updating files:  32% (176/547)
+Updating files:  33% (181/547)
+Updating files:  34% (186/547)
+Updating files:  35% (192/547)
+Updating files:  36% (197/547)
+Updating files:  37% (203/547)
+Updating files:  38% (208/547)
+Updating files:  39% (214/547)
+Updating files:  40% (219/547)
+Updating files:  41% (225/547)
+Updating files:  42% (230/547)
+Updating files:  43% (236/547)
+Updating files:  44% (241/547)
+Updating files:  45% (247/547)
+Updating files:  46% (252/547)
+Updating files:  47% (258/547)
+Updating files:  48% (263/547)
+Updating files:  49% (269/547)
+Updating files:  50% (274/547)
+Updating files:  51% (279/547)
+Updating files:  52% (285/547)
+Updating files:  53% (290/547)
+Updating files:  54% (296/547)
+Updating files:  55% (301/547)
+Updating files:  56% (307/547)
+Updating files:  57% (312/547)
+Updating files:  58% (318/547)
+Updating files:  59% (323/547)
+Updating files:  60% (329/547)
+Updating files:  61% (334/547)
+Updating files:  62% (340/547)
+Updating files:  63% (345/547)
+Updating files:  64% (351/547)
+Updating files:  65% (356/547)
+Updating files:  66% (362/547)
+Updating files:  67% (367/547)
+Updating files:  68% (372/547)
+Updating files:  69% (378/547)
+Updating files:  70% (383/547)
+Updating files:  71% (389/547)
+Updating files:  72% (394/547)
+Updating files:  73% (400/547)
+Updating files:  74% (405/547)
+Updating files:  75% (411/547)
+Updating files:  76% (416/547)
+Updating files:  77% (422/547)
+Updating files:  78% (427/547)
+Updating files:  79% (433/547)
+Updating files:  80% (438/547)
+Updating files:  81% (444/547)
+Updating files:  82% (449/547)
+Updating files:  83% (455/547)
+Updating files:  84% (460/547)
+Updating files:  85% (465/547)
+Updating files:  86% (471/547)
+Updating files:  87% (476/547)
+Updating files:  88% (482/547)
+Updating files:  89% (487/547)
+Updating files:  90% (493/547)
+Updating files:  91% (498/547)
+Updating files:  92% (504/547)
+Updating files:  93% (509/547)
+Updating files:  94% (515/547)
+Updating files:  95% (520/547)
+Updating files:  96% (526/547)
+Updating files:  97% (531/547)
+Updating files:  98% (537/547)
+Updating files:  99% (542/547)
+Updating files: 100% (547/547)
+Updating files: 100% (547/547), done.
+CHECK temporary worktree created: PASS
+
+== CRLF simulation filtered raw result ==
+RC=1
+STATIC sha256 2026-12-18-doubao-project-docs-audit-selftests-final.txt: FAIL · e03c4e1cc6818c8e12d9cb4eca35d3a9e487d8c69bd552ebd043210343decac4
+STATIC sha256 2026-12-18-doubao-project-docs-audit-probe.py: FAIL · 70a4e6cdb8a7a180211d766c2a813b193e3ccd892e1a9ba2ccf1a1aecd6383d4
+STATIC sha256 2026-12-18-doubao-project-docs-audit-board-regression.py: FAIL · d5fc04286803ac1021e60cebc15ef2bb5817eba0e471730ec2de8f304c87833d
+COMMAND_SUMMARY PASS 11/11
+REVIEW_REPLAY_SUMMARY FAIL · failures=3
+FAILED=sha256 2026-12-18-doubao-project-docs-audit-selftests-final.txt, sha256 2026-12-18-doubao-project-docs-audit-probe.py, sha256 2026-12-18-doubao-project-docs-audit-board-regression.py
+CHECK CRLF simulation reproduces 11/11 plus exactly three sha failures: PASS · rc=1 sha_failures=3
+
+== git worktree remove --force ==
+RC=0
+--- STDOUT ---
+
+--- STDERR ---
+
+CHECK temporary worktree removed: PASS
+
+== 6. 任务指定的 GUI / apply / DNS 直接回归 ==
+
+== direct regression gui ==
+RC=0
+--- STDOUT ---
+== us_env.gui 后端流程自检（DEMO 模式，不启动 Tk、不改系统）==
+[1] 节点检测：3 行，最优=['[演示] 美西 CA'] -> OK
+[2] 一键美国（演示）：演示模式：未修改系统（时区/TUN/DNS/防火墙均未动） -> OK
+[3] 恢复（演示）：演示模式：无需恢复（从未改动系统） -> OK
+[4] 状态面板：DEMO（未检测） / DEMO / DEMO -> OK
+[5] 演练模式：演练模式：仅探测，未执行任何系统改动 -> OK
+[6] 失败安全：DEMO/dry-run 均不触碰系统 -> OK
+自检通过：6/6；日志 6 条
+--- STDERR ---
+
+CHECK direct gui rc=0 and marker: PASS · 自检通过：6/6
+
+== direct regression apply ==
+RC=0
+--- STDOUT ---
+[1/7] OK 七步 dry-run：DNS 核心并入第 4 步且未增加步数，未编真实 IP
+[2/7] OK dry-run restore：DNS 核心先撤，v0.1 随后完整恢复原值
+[3/7] OK 第 4 步之后失败：DNS 核心与 v0.1 已改项均完整回滚
+[4/7] OK 未映射时区明确失败，不硬改系统
+[5/7] OK 报告序列化不含节点地址/raw/secret/password
+[6/7] OK 第 4 步 DNS 核心失败：核心与 v0.1 TUN DNS 均回滚，无半成品
+[7/7] OK status 含 DNS 核心快照/应用/恢复清洁段，原验证字段保持未知
+[8/8] OK ip-api.com 兜底映射：正常字段/非 success/非法 IP 均按口径处理
+[9/9] OK 核心重启走隐藏窗口（WScript.Shell.Run ...,0）、失败仍检测、零真实进程操作
+=== apply dry-run 自测通过 9/9（原 v0.1 5/5 + v0.2 接线 2/2 + geo 兜底 1/1 + 隐藏重启 1/1；Windows 真机步骤未执行）===
+--- STDERR ---
+
+CHECK direct apply rc=0 and marker: PASS · 自测通过 9/9
+
+== direct regression dns ==
+RC=0
+--- STDOUT ---
+[1/9] OK DoH POST + DNS 压缩响应解析；伪造响应仅在本进程，未访问网络
+[2/9] OK 错 ID / 非法名称 / 损坏快照严格失败，不伪造成功
+[3/9] OK apply/restore dry-run：DoH、双栈 TCP/UDP 53 阻断及原值恢复
+[4/9] OK 防火墙安装失败：DNS/DoH/规则全部回滚，无半成品
+[5/9] OK 验证失败也回滚；未知结果不标成功
+[6/9] OK DoH/防火墙命令构造、DHCP 自动恢复、回读与参数转义；无真实系统调用
+[7/9] OK USENV_DRY_RUN=1 强制内存后端；自测没有真实网络或系统调用
+[8/9] OK 超长标签统一 DnsError；query_doh 不外溢 UnicodeError 且 opener 零调用
+[9/9] OK message_id 合法边界保留；越界/负值/非 int/bool 统一 DnsError 且 opener 零调用
+=== dns 自测通过 9/9（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===
+--- STDERR ---
+
+CHECK direct dns rc=0 and marker: PASS · 自测通过 9/9
+
+ERRATA_REVIEW_REPLAY_SUMMARY PASS · failures=0
