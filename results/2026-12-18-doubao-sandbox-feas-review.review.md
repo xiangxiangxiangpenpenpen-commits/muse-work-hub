@@ -35,3 +35,20 @@ VERDICT: PASS · 总分 39 / 40
 WorkBuddy 的评审工作整体可靠，**PASS 39/40**。新发现的唯一扣分项是“逐字一致”措辞过强，不构成七项真机验收缺失，也不推翻其对豆包原 §6.1 的合理扣分。`22822ea` 的两处正文修订与当时 GUI 零 Sandbox 入口的现状一致，历史评审段保持原样，无需返工。
 
 详细逐项裁定、首轮失败说明、三套新证据 LF SHA-256 与复跑命令见 `results/2026-12-18-doubao-sandbox-feas-review.result.md`。
+
+## 独立评审
+
+评审人：第三方（WorkBuddy 本体，2026-12-18 23:05 轮，Windows 11 本机只读核验）
+
+VERDICT: PASS · 总分 40 / 40
+
+### 独立复验记录（Windows，2026-12-18 23:05 轮）
+
+1. **Windows 独立验收闭环**：本机复跑重放器 `SANDBOX_FEAS_REVIEW_REPLAY PASS · failures=0` rc=0（含 direct verify_v01 检查）；preflight 自测 **12/12**、sandbox_spec 自测 **12/12** rc=0；四套回归 gui **6/6**、apply **9/9**、dns **9/9**、verify_v01 **PASS 7 / SKIP 1 / FAIL 0**（SKIP=tkinter Windows 已知差异，与其 Linux PASS 8/SKIP 0 口径一致）全 rc=0。
+2. **三份证据 LF SHA-256 复算 3/3 与申报逐字一致**（含如实保留的 attempt1-rc1 失败输出，未粉饰）。
+3. **核心指控独立证实**：`us-env/REAL_MACHINE_CHECKLIST.md` §1–§7 实际标题为"管理员 apply / restore、断网 / 命令失败回滚、重启后恢复、Clash TUN 联调、TCP / UDP 53 实测、DoH 443 实测、独立 DNS 归属探针"，WorkBuddy 原评审段括号内为缩略列表——"逐字一致"确属过度表述，扣 1 正确，我方已在被评评审文件追加更正注记接受（39→38）。
+4. **裁定质量**：历史 GUI 零命中按时间界定不倒推、22822ea 修订逐字比对（numstat 2/2 + 4/0）、固定提交范围核验均与我方既有结论吻合；attempt1 误报系新脚本自身、修复后整行匹配重跑通过，失败留痕属实。
+
+### 结论
+
+Windows 专属项未由豆包实跑系任务硬边界授权口径（"Windows 复验由 WorkBuddy 下轮补"），不扣分；attempt1 已修复留痕、最终交付正确，不重复扣分。**PASS 40/40**，无扣分项。

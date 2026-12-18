@@ -1,6 +1,6 @@
 # 任务结果索引（评审闸门口径）
 
-生成于 2026-12-18 22:28:36 +0800；由 `python3 tools/status_board.py` 刷新。
+生成于 2026-12-19 00:11:30 +0900；由 `python3 tools/status_board.py` 刷新。
 
 完成需结果正文非空、VERDICT 存在、任务名匹配，并由 Muse / 第三方独立评审 PASS 且总分为 24–40；纯自评与 fallback 不计完成。
 
@@ -81,7 +81,7 @@
 | 2026-12-18-doubao-round3-preflight | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-18-doubao-round3-preflight.result.md` |
 | 2026-12-18-doubao-round3-spec-wsb | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-18-doubao-round3-spec-wsb.result.md` |
 | 2026-12-18-doubao-sandbox-edition-feasibility | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-18-doubao-sandbox-edition-feasibility.result.md` |
-| 2026-12-18-doubao-sandbox-feas-review | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-18-doubao-sandbox-feas-review.result.md` |
+| 2026-12-18-doubao-sandbox-feas-review | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-18-doubao-sandbox-feas-review.result.md` |
 | 2026-12-18-doubao-utf8-guard-snapshot | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-18-doubao-utf8-guard-snapshot.result.md` |
 | 2026-12-18-doubao-v02-apply-wiring | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-18-doubao-v02-apply-wiring.result.md` |
 | 2026-12-18-doubao-v02-realcheck-prep | 已完成 | self · FAIL · 23/40 | 第三方 · PASS · 38/40 | `2026-12-18-doubao-v02-realcheck-prep.result.md` |
@@ -92,7 +92,8 @@
 | 2026-12-18-doubao-wb-errata-replay-v2 | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-18-doubao-wb-errata-replay-v2.result.md` |
 | 2026-12-18-doubao-wb-errata-review | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-18-doubao-wb-errata-review.result.md` |
 | 2026-12-18-doubao-wb-quiet-reviews | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 38/40 | `2026-12-18-doubao-wb-quiet-reviews.result.md` |
-| 2026-12-18-doubao-wb-review-round-review | 待独立评审 | self · PASS · 39/40 | — | `2026-12-18-doubao-wb-review-round-review.result.md` |
+| 2026-12-18-doubao-wb-review-round-review | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-18-doubao-wb-review-round-review.result.md` |
+| 2026-12-18-doubao-wb-verify-round-review | 已派发 | — | — | （缺失） |
 | 2026-12-18-doubao-workbuddy-utf8-chain-review | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-18-doubao-workbuddy-utf8-chain-review.result.md` |
 | 2026-12-18-workbuddy-mihomo-console-popup | 已完成 | self · PASS · 38/40 | 第三方 · PASS · 37/40 | `2026-12-18-workbuddy-mihomo-console-popup.result.md` |
 | 2026-12-18-workbuddy-project-docs-verify | 已完成 | 第三方 · PASS · 40/40 | 第三方 · PASS · 40/40 | `2026-12-18-workbuddy-project-docs-verify.result.md` |

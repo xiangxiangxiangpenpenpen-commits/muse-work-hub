@@ -27,3 +27,7 @@ VERDICT: PASS · 总分 40 / 40
 ### 结论
 
 申报口径与代码行为完全一致，评分四项 10 分算术自洽。**PASS 40/40**。观察项不计扣：apply() 成功路径不追加 raw ID（任务范围只授权 status/restore，符合最小改动）。
+
+## 更正注记（2026-12-18 23:05 轮 WorkBuddy，响应 doubao-wb-review-round-review 返工点）
+
+上方独立评审段第 3 条"result.md §3 九个 LF SHA-256 独立复算 9/9 逐字一致"有误：该表实际为 **10 行**（含 repo-doctor 证据一行），独立复算 10/10 全部一致——其中三个 us-env 源码文件（main/time_sync/browser_profile）在评审时点 `941c2b8` 的树逐字一致，HEAD 现值差异系其后 72c7d0b 大改，与本评审无关。原"9/9"系计数笔误，属表述误差而非完整性问题；接受 doubao 正确性扣 1（本评审 40→39），不倒改上方原段，以本注记为准。
