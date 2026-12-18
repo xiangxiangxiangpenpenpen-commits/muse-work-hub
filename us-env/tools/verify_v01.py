@@ -25,6 +25,20 @@ if str(ROOT) not in sys.path:
 
 results: list[tuple[str, str, str]] = []  # (状态, 项, 说明)
 
+# RFC 2606 保留文档域名（example.com/net/org/... 及 .invalid、localhost）不可路由，
+# 出现在 URL 里只可能是自测/示例用的合成值，绝不可能是真凭据。
+# 依据：2026-12-18 verify 独立复核实证——458b8eb 新增的 subscription.py 自测使用
+# https://example.invalid/sub?token=abc123 合成链接，被"长 URL 订阅链接"正则误报 FAIL（rc=1）。
+_RESERVED_HOST_RE = re.compile(r"^https?://([^/\s?#]+)", re.I)
+
+
+def _is_reserved_example_url(match_text: str) -> bool:
+    m = _RESERVED_HOST_RE.match(match_text)
+    if not m:
+        return False
+    host = m.group(1).lower().split("@")[-1].split(":")[0]
+    return host == "localhost" or host.startswith("example.")
+
 
 def record(status: str, item: str, note: str = "") -> None:
     results.append((status, item, note))
@@ -56,6 +70,8 @@ def check_no_secrets() -> None:
             continue
         for label, pat in patterns:
             for m in pat.finditer(text):
+                if _is_reserved_example_url(m.group(0)):
+                    continue  # 保留文档域名上的合成 URL，非真凭据
                 hits.append(f"{path.relative_to(ROOT)}: {label}")
     if hits:
         # 假配置目录里的示例链接不算真凭据，单独标注
