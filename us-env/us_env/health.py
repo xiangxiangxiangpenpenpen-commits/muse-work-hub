@@ -28,8 +28,8 @@ W_LATENCY = 0.6
 W_SPEED = 0.4
 CONNECT_TIMEOUT = float(os.environ.get("USENV_PROBE_TIMEOUT", "2.0"))
 LIVE = os.environ.get("USENV_PROBE_LIVE", "0") == "1"
-# 测速探针：请求一个极小公开文本，量下载耗时；可覆盖。
-SPEED_URL = os.environ.get("USENV_SPEED_URL", "https://www.gstatic.com/generate_204")
+# 测速探针：请求一个稳定公开小负载，量下载耗时；generate_204 返回 0 字节无法算带宽。
+SPEED_URL = os.environ.get("USENV_SPEED_URL", "https://www.cloudflare.com/cdn-cgi/trace")
 _SPEED_CACHE: tuple[float, float | None] = (0.0, None)
 
 
@@ -67,9 +67,14 @@ def _speed_probe(timeout: float) -> float | None:
         return cached_val
     start = time.perf_counter()
     try:
+        import http.client
         ctx = ssl.create_default_context()
-        with urllib.request.urlopen(SPEED_URL, timeout=timeout, context=ctx) as resp:
-            data = resp.read(64 * 1024)  # 最多读 64KB
+        req = urllib.request.Request(SPEED_URL, headers={"User-Agent": "Mozilla/5.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+                data = resp.read(64 * 1024)  # 最多读 64KB
+        except http.client.IncompleteRead as exc:
+            data = exc.partial
         elapsed = time.perf_counter() - start
         if elapsed <= 0 or not data:
             return None
