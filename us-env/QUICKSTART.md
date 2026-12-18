@@ -9,14 +9,15 @@
 
 ## 第二步：打开
 
-右键开始菜单 → **终端(管理员)**，然后粘这两行：
+右键开始菜单 → **终端(管理员)**，然后运行启动器（它会自动挑一个能开窗口的 Python）：
 
 ```bat
 cd us-env
-python -m us_env.main --gui
+start.bat
 ```
 
 > 必须用管理员，不然改不了时区/TUN/防火墙，程序会明确告诉你。
+> 启动器找不到带图形组件（tkinter）的 Python 时会明说怎么装；不想用启动器也可以手动 `python -m us_env.main --gui`（要求当前 Python 带 tkinter）。
 
 ## 第三步：点
 

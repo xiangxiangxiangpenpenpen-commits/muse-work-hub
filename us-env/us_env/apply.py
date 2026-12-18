@@ -692,11 +692,32 @@ def _http_json(url: str, timeout: float = 5) -> dict:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             data = json.loads(response.read(64 * 1024).decode("utf-8"))
         return data if isinstance(data, dict) else {}
+    except urllib.error.HTTPError as exc:
+        # 带上状态码：GeoIP 服务对共享出口 IP 常见 429 限流，裸 HTTPError 让人无从判断。
+        raise ApplyError(f"状态查询失败（HTTP {exc.code}）") from exc
     except Exception as exc:
         raise ApplyError(f"状态查询失败（{type(exc).__name__}）") from exc
 
 
+def _geo_from_ipapi_com(data: dict) -> dict:
+    """ip-api.com 字段映射（独立纯函数，供离线自测；免费层仅 HTTP，作最后兜底）。"""
+    if str(data.get("status") or "") != "success":
+        raise ApplyError(f"ip-api 返回非 success（{data.get('message') or '无说明'}）")
+    address = str(data.get("query") or "")
+    try:
+        ipaddress.ip_address(address)
+    except ValueError as exc:
+        raise ApplyError("ip-api 返回非法 IP") from exc
+    country = str(data.get("countryCode") or "").upper()
+    geo = ", ".join(x for x in [str(data.get("city") or ""), str(data.get("regionName") or ""),
+                               str(data.get("country") or country)] if x)
+    return {"ip": address, "country_code": country, "geo": geo or "未知"}
+
+
 def _ip_geo(ip: str = "") -> dict:
+    # 顺序：ipinfo.io / ipapi.co（HTTPS）→ ip-api.com（HTTP）兜底。
+    # 实测共享出口 IP 下前两家极易双 429 限流；ip-api 免费层仅 HTTP，
+    # 查询对象是公开 IP 归属（无敏感数据），仅作前两家全部失败时的最后手段。
     errors = []
     urls = [f"https://ipinfo.io/{ip}/json"] if ip else ["https://ipinfo.io/json"]
     urls.append(f"https://ipapi.co/{ip}/json/" if ip else "https://ipapi.co/json/")
@@ -713,6 +734,12 @@ def _ip_geo(ip: str = "") -> dict:
             return {"ip": address, "country_code": country, "geo": geo or "未知"}
         except Exception as exc:
             errors.append(str(exc))
+    fallback = f"http://ip-api.com/json/{urllib.parse.quote(ip, safe='')}" if ip else "http://ip-api.com/json/"
+    fallback += "?fields=status,message,country,countryCode,city,regionName,query"
+    try:
+        return _geo_from_ipapi_com(_http_json(fallback))
+    except Exception as exc:
+        errors.append(str(exc))
     raise ApplyError("；".join(errors) or "出口 IP 查询失败")
 
 
@@ -934,7 +961,21 @@ def _selftest_body() -> int:
     assert clean.dns_core["snapshot_exists"] is False
     assert clean.dns_core["restore_clean"] is True
     print("[7/7] OK status 含 DNS 核心快照/应用/恢复清洁段，原验证字段保持未知")
-    print("=== apply dry-run 自测通过 7/7（原 v0.1 5/5 + v0.2 接线 2/2；Windows 真机步骤未执行）===")
+
+    mapped = _geo_from_ipapi_com({"status": "success", "country": "Japan",
+                                  "countryCode": "jp", "city": "Tokyo",
+                                  "regionName": "Tokyo", "query": "52.194.63.246"})
+    assert mapped == {"ip": "52.194.63.246", "country_code": "JP", "geo": "Tokyo, Tokyo, Japan"}
+    for bad in ({"status": "fail", "message": "reserved"},
+                {"status": "success", "query": "not-an-ip"}):
+        try:
+            _geo_from_ipapi_com(bad)
+        except ApplyError:
+            pass
+        else:
+            raise AssertionError("ip-api 兜底映射应拒绝异常响应")
+    print("[8/8] OK ip-api.com 兜底映射：正常字段/非 success/非法 IP 均按口径处理")
+    print("=== apply dry-run 自测通过 8/8（原 v0.1 5/5 + v0.2 接线 2/2 + geo 兜底映射 1/1；Windows 真机步骤未执行）===")
     return 0
 
 
