@@ -407,6 +407,24 @@ class Backend:
         self._log(f"[{_stamp()}] 启动隔离浏览器（{browser}）：ok={report.ok}；{report.note}")
         return data
 
+    def load_subscription_info(self) -> dict:
+        if self.mode == "demo":
+            return {}
+        try:
+            from . import subscription
+            return subscription.load_saved_subscription()
+        except Exception:
+            return {}
+
+    def update_subscription(self, url: str) -> dict:
+        if self.mode == "demo":
+            return {"ok": True, "node_count": 3, "us_count": 3, "note": "演示模式：未访问网络"}
+        from . import subscription
+        with self._v03_guard(always_dry=(self.mode != "real")):
+            res = subscription.update_subscription(url)
+        self._log(f"[{_stamp()}] {res.note}")
+        return asdict(res)
+
     def restore(self) -> _DemoReport:
         if self.mode == "demo":
             note = "演示模式：无需恢复（从未改动系统）"
@@ -712,6 +730,11 @@ class App(_TkBase):
             self._tray.stop()
         if self._instance_srv is not None:
             self._instance_srv.stop()
+        try:
+            from . import subscription
+            subscription.stop_managed_core()
+        except Exception:
+            pass
         self.destroy()
 
     def _tick_auto_tz(self) -> None:
@@ -761,6 +784,25 @@ class App(_TkBase):
         self.auto_tz_var = tk.BooleanVar(value=True)
         ttk.Checkbutton(top, text="后台自动跟随节点真实时区", variable=self.auto_tz_var).pack(side="right", padx=(8, 0))
         ttk.Button(top, text="退出程序", command=self.quit_app).pack(side="right")
+
+        # 订阅管理栏（仅保存在本机 %LOCALAPPDATA%\UsEnv，无需打开 Clash Verge）
+        subf = ttk.LabelFrame(self, text="订阅管理（本机直连 verge-mihomo 核心，无需打开 Clash Verge）", padding=6)
+        subf.pack(fill="x", padx=8, pady=(0, 6))
+        ttk.Label(subf, text="订阅链接：").pack(side="left")
+        saved_sub = self.backend.load_subscription_info()
+        self.sub_url_var = tk.StringVar(value=str(saved_sub.get("url") or ""))
+        self.sub_entry = ttk.Entry(subf, textvariable=self.sub_url_var, width=48, show="*")
+        self.sub_entry.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        self.sub_show_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            subf, text="显示", variable=self.sub_show_var,
+            command=lambda: self.sub_entry.configure(show="" if self.sub_show_var.get() else "*"),
+        ).pack(side="left", padx=(0, 6))
+        self.btn_sub_update = ttk.Button(subf, text="更新订阅", command=self.on_update_subscription)
+        self.btn_sub_update.pack(side="left", padx=(0, 8))
+        sub_hint = f"上次更新：{saved_sub['updated_at']}" if saved_sub.get("updated_at") else "未配置（或使用本机 Clash 配置）"
+        self.sub_status_var = tk.StringVar(value=sub_hint)
+        ttk.Label(subf, textvariable=self.sub_status_var, foreground="#555555").pack(side="left")
 
         # 节点列表
         mid = ttk.Frame(self, padding=(8, 0))
@@ -894,6 +936,7 @@ class App(_TkBase):
         self.btn_restore.configure(state=state)
         self.btn_refresh.configure(state=state)
         self.btn_sync_tz.configure(state=state)
+        self.btn_sub_update.configure(state=state)
         for widget, normal_state in self._v03_controls:
             widget.configure(state="disabled" if busy else normal_state)
         self._busy = busy
@@ -979,6 +1022,24 @@ class App(_TkBase):
 
     def on_refresh(self) -> None:
         self._safe_refresh()
+
+    def on_update_subscription(self) -> None:
+        if self._busy:
+            return
+        url = self.sub_url_var.get().strip()
+        if not url:
+            messagebox.showwarning("提示", "请先粘贴 Clash 订阅链接", parent=self)
+            return
+        self._busy_ui(True)
+        self._log(f"[{_stamp()}] 用户点击：更新订阅（链接已脱敏，仅保存本机）")
+
+        def done(res: dict) -> None:
+            self._busy_ui(False)
+            self.sub_status_var.set(f"上次更新：{res.get('updated_at', '刚刚')}（美国 {res.get('us_count', 0)} 个）")
+            messagebox.showinfo("订阅更新成功", res.get("note", "已更新"), parent=self)
+            self._safe_refresh()
+
+        self._async(lambda: self.backend.update_subscription(url), done)
 
     def on_apply(self) -> None:
         if self._busy or not self._confirm_admin("一键纯净隔离"):

@@ -79,6 +79,15 @@ def discover_configs() -> list[ConfigSource]:
     """探测本机已知路径，返回找到的配置源；绝不编造，找不到返回空列表。"""
     found: list[ConfigSource] = []
     seen: set[str] = set()
+    # 优先读取 us-env 本机保存的直连订阅配置（无需打开 Clash Verge）
+    try:
+        from .subscription import subscription_config_path
+        sub_cfg = subscription_config_path()
+        if sub_cfg.is_file():
+            seen.add(str(sub_cfg).lower())
+            found.append(ConfigSource(path=sub_cfg, kind="usenv-sub", note="UsEnv 内置订阅"))
+    except Exception:
+        pass
     for kind, patterns in _SEARCH_PATTERNS:
         for pattern in patterns:
             expanded = _expand(pattern)

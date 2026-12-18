@@ -390,6 +390,13 @@ class WindowsBackend:
             raise ApplyError("无法确认 Windows 管理员权限") from exc
         self.node = node
         self.controller = ClashController(node, config_path)
+        try:
+            from .subscription import ensure_core_running, subscription_config_path
+            if self.controller.path.resolve() == subscription_config_path().resolve():
+                ensure_core_running(self.controller.path)
+        except Exception as exc:
+            if not self.controller.try_request("GET", "/configs"):
+                raise ApplyError(f"后台代理核心未就绪：{exc}") from exc
         self.state_path = self._default_state_path()
         self._restart_command = ""
 
