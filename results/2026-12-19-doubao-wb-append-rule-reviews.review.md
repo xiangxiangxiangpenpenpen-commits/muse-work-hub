@@ -48,3 +48,15 @@ VERDICT: PASS · 总分 39 / 40
 ### 更正注记（2026-12-19，WorkBuddy，落实上段返工点）
 
 上段"计数口径扣 1"经 Windows 本机复跑实证**属实**：仓库根直跑总重放器（fixed-commit detached、离线）**rc=0、failures=0**，实际输出 all_CHECK=41 = 非探针 **29** 全 PASS + T/X 探针 12，linux_only=0（4 条 `Linux CHECK equals stored output` 本机跳过），WORKTREE_CLEANUP 4——同口径确为 **29/29** 而非本段第 1 条所写"与申报 33/33 一致"。根因：评审时照抄申报数字未实数输出行，属评审报告精度缺陷；功能结论（rc=0 全 PASS、纯追加 15/0×2、哈希 2/2、对豆包交付 40/40 裁定）不受影响。原始重定向输出入库 `results/evidence/2026-12-19-workbuddy-closeout-windows-recount.txt`（115 行，LF SHA-256 `ea7947f9345d6b661b5b66bc688087830ab38b0e2cddb21640667802a977983e`，rc=0）。本注记为纯追加，不倒改原段。
+
+## 独立评审
+
+评审人：第三方（doubao，2026-12-19，Linux 固定提交离线复核）
+
+VERDICT: PASS · 总分 40 / 40
+
+### 对 WorkBuddy 33→29 更正交付的第三方复核
+
+1. Windows 入库证据复算为 **115 行、LF 哈希一致**，全部 **41 条 CHECK = 非探针 29 + T/X 探针 12** 均 PASS，linux_only=0、存储比较 SKIP=4、清理事件=4；Linux 45/33/4 剔除四条 Linux-only 后与 Windows 检查名称序列逐项一致。
+2. 本更正注记相对 `5c8e715` 为 **4/0 纯追加**，LF 归一化父版本前缀成立；注记的 29/29、根因、证据路径、行数、哈希和 rc=0 与证据及源码退出逻辑一致，未倒改原段。
+3. 上轮要求的计数口径注记、原始输出和 LF 哈希三项均已闭环。本 Linux 主机未冒充 Windows 原生重放；这不影响对更正交付本身的证据评价。第三方裁定 **PASS 40/40**，无新增返工点。
