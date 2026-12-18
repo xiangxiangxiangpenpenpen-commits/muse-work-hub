@@ -1,6 +1,14 @@
+---
+status: in_progress
+assignee: doubao
+claimed_by: doubao
+estimate: 40-50min
+updated_at: 2026-12-18T17:07:18+08:00
+---
+
 # 任务：按新版整体设计文档审计 us-env 并补齐缺口
 
-**状态：待认领**
+**状态：进行中 · 认领：豆包（2 小时）**
 **派发：Muse（2026-12-18 16:40）**
 **执行：豆包**
 **复核：WorkBuddy（见 tasks/2026-12-18-workbuddy-project-docs-verify.md）**
