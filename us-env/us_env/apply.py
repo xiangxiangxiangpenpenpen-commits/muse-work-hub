@@ -424,13 +424,21 @@ $core = Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(verge-m
     def _restart_core(self) -> None:
         if not self._restart_command:
             raise ApplyError("没有已捕获的核心启动命令")
+        # 隐藏窗口启动：Win32_Process Create / 普通 Start-Process 会弹出 mihomo 控制台黑窗口。
+        # WScript.Shell.Run 的第二参数 0 = 隐藏窗口，避免每次切换节点都弹窗骚扰用户。
+        # 启动后按可执行路径回读进程确认真的起来，失败仍明确报错（不谎报成功）。
         script = f"""
 $core={_ps_quote(self._core_program)}
 $p=Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -eq $core }}
 $p | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop }}
 Start-Sleep -Seconds 2
-$r=Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{{ CommandLine={_ps_quote(self._restart_command)} }}
-if ($r.ReturnValue -ne 0) {{ throw "Clash core restart failed: $($r.ReturnValue)" }}
+# WScript.Shell.Run 第二参数 0 = 隐藏窗口：mihomo 以后台启动，不再弹出控制台黑窗口。
+# 直接吃捕获到的完整命令行，参数原样保留，不拼接任何用户输入。
+$shell=New-Object -ComObject WScript.Shell
+$rc=$shell.Run({_ps_quote(self._restart_command)}, 0, $false)
+Start-Sleep -Milliseconds 800
+$alive=Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -eq $core }}
+if (-not $alive) {{ throw "Clash core restart failed: no process after hidden launch (rc=$rc)" }}
 """
         self._ps(script)
         time.sleep(2)
@@ -975,7 +983,26 @@ def _selftest_body() -> int:
         else:
             raise AssertionError("ip-api 兜底映射应拒绝异常响应")
     print("[8/8] OK ip-api.com 兜底映射：正常字段/非 success/非法 IP 均按口径处理")
-    print("=== apply dry-run 自测通过 8/8（原 v0.1 5/5 + v0.2 接线 2/2 + geo 兜底映射 1/1；Windows 真机步骤未执行）===")
+
+    # 隐藏窗口重启：注入假 _ps 捕获脚本，零真实进程/系统操作。
+    captured: list[str] = []
+    fake = WindowsBackend.__new__(WindowsBackend)
+    fake._restart_command = '"C:\\Program Files\\wireguard\\mihomo.exe" -d x'
+    fake._core_program = "C:\\Program Files\\wireguard\\mihomo.exe"
+
+    def capture(script: str, timeout: int = 45) -> str:
+        captured.append(script)
+        return ""
+
+    fake._ps = capture  # type: ignore[method-assign]
+    fake._restart_core()
+    restart_script = captured[0]
+    assert "WScript.Shell" in restart_script and ", 0, $false" in restart_script, restart_script
+    assert "Invoke-CimMethod" not in restart_script, "不得再用可见方式启动核心"
+    assert "no process after hidden launch" in restart_script, "须保留启动失败检测"
+    assert "Stop-Process" in restart_script and "Start-Sleep -Seconds 2" in restart_script
+    print("[9/9] OK 核心重启走隐藏窗口（WScript.Shell.Run ...,0）、失败仍检测、零真实进程操作")
+    print("=== apply dry-run 自测通过 9/9（原 v0.1 5/5 + v0.2 接线 2/2 + geo 兜底 1/1 + 隐藏重启 1/1；Windows 真机步骤未执行）===")
     return 0
 
 
