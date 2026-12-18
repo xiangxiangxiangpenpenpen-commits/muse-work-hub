@@ -23,5 +23,9 @@ exit /b 0
 :ADMIN_OK
 echo [us-env] Administrator: OK. Starting GUI...
 cd /d "%~dp0"
+if exist "%USERPROFILE%\miniconda3\pythonw.exe" (
+  start "" "%USERPROFILE%\miniconda3\pythonw.exe" -m us_env.main --gui %*
+  exit /b 0
+)
 call "%~dp0start.bat"
 endlocal

@@ -247,8 +247,20 @@ def _marker(spec: BrowserProfile, created_at: str) -> dict[str, Any]:
 
 
 def _preferences() -> dict[str, Any]:
-    # 仅内容语言；不声称修改浏览器 UI 语言或指纹。
-    return {"intl": {"accept_languages": "en-US,en"}}
+    # 内容语言 + WebRTC 防真实 IP 泄漏 + 禁止地理定位/通知弹窗，提升独立档案隔离度。
+    return {
+        "intl": {"accept_languages": "en-US,en"},
+        "webrtc": {
+            "ip_handling_policy": "disable_non_proxied_udp",
+            "multiple_routes_enabled": False,
+        },
+        "profile": {
+            "default_content_setting_values": {
+                "geolocation": 2,
+                "notifications": 2,
+            }
+        },
+    }
 
 
 def _verify_profile(spec: BrowserProfile, path: Path, state: dict[str, Any]) -> list[str]:
@@ -467,6 +479,66 @@ def status(profile_name: str, browser: str | None = None,
     result["errors"] = _verify_profile(spec, path, state)
     result["ok"] = not result["errors"]
     return result
+
+
+def find_browser_executable(browser: str) -> Path | None:
+    """在常见 Windows 安装路径查找 Chrome / Edge 可执行文件。"""
+    if os.name != "nt":
+        return None
+    program_files = os.environ.get("ProgramFiles", r"C:\Program Files")
+    program_files_x86 = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
+    local_app_data = os.environ.get("LOCALAPPDATA", "")
+    candidates = {
+        "chrome": [
+            Path(program_files) / "Google" / "Chrome" / "Application" / "chrome.exe",
+            Path(program_files_x86) / "Google" / "Chrome" / "Application" / "chrome.exe",
+            Path(local_app_data) / "Google" / "Chrome" / "Application" / "chrome.exe",
+        ],
+        "edge": [
+            Path(program_files_x86) / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+            Path(program_files) / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+            Path(local_app_data) / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+        ],
+    }.get(browser, [])
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def launch(profile_name: str = "UsEnv-US", browser: str | None = None,
+           url: str = "", backend: ProfileBackend | None = None) -> ProfileReport:
+    """以独立 user-data-dir 启动干净隔离浏览器（不混入日常 cookies/扩展）。"""
+    import subprocess
+    backend = backend or _default_backend()
+    if not isinstance(profile_name, str) or not PROFILE_NAME_RE.fullmatch(profile_name):
+        return _report(backend, "", ["PROFILE_NAME_INVALID"], "档案名不合法")
+    selected_browser = browser or "chrome"
+    if selected_browser not in {"edge", "chrome"}:
+        return _report(backend, "", ["BROWSER_UNSUPPORTED"], "仅支持 edge 或 chrome")
+    rep = apply(BrowserProfile(browser=selected_browser, profile_name=profile_name), backend=backend)
+    if not rep.ok:
+        return rep
+    if backend.dry_run or os.name != "nt":
+        return ProfileReport(ok=True, dry_run=True, profile_path=rep.profile_path,
+                             note=f"dry-run：已准备独立档案 {rep.profile_path}，未启动真实浏览器")
+    exe = find_browser_executable(selected_browser)
+    if exe is None:
+        return _report(backend, rep.profile_path, ["BROWSER_EXECUTABLE_NOT_FOUND"],
+                       f"未找到 {selected_browser} 可执行文件，请确认已安装")
+    cmd = [
+        str(exe),
+        f"--user-data-dir={rep.profile_path}",
+        "--lang=en-US",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-sync",
+    ]
+    if url:
+        cmd.append(url)
+    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return ProfileReport(ok=True, dry_run=False, profile_path=rep.profile_path,
+                         note=f"已启动隔离浏览器（{selected_browser} / {profile_name}）")
 
 
 def _selftest() -> int:

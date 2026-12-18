@@ -343,37 +343,69 @@ class Backend:
         self._log(f"[{_stamp()}] {self.last_refresh_note}")
         return rows
 
-    def best_node(self) -> Any:
+    def best_node(self, *, prefer_pure: bool = True) -> Any:
         if self.mode in ("real", "dry-run") and self.nodes_mod and self.health_mod:
             sources = self.nodes_mod.discover_configs()
             nodes: list[Any] = []
             for src in sources:
                 nodes.extend(self.nodes_mod.load_nodes(src) or [])
-            node = self.health_mod.best(nodes)
+            try:
+                node = self.health_mod.best(nodes, prefer_pure=prefer_pure)
+            except TypeError:
+                node = self.health_mod.best(nodes)
             if node is None:
                 raise RuntimeError("没有可用节点，请检查本机 VPN 配置或指认配置文件")
             return node
         return _DEMO_NODES[0]
 
     # -- 应用 / 恢复 / 状态 ------------------------------------------------
-    def apply(self) -> _DemoReport:
-        node = self.best_node()
+    def apply(self, *, prefer_pure: bool = True, isolate_browser: bool = True,
+              browser: str = "chrome") -> _DemoReport:
+        node = self.best_node(prefer_pure=prefer_pure)
         name = _attr(node, "name", "?")
         if self.mode == "demo":
             note = "演示模式：未修改系统（时区/TUN/DNS/防火墙均未动）"
-            self._log(f"[{_stamp()}] [演示] 一键美国 -> {name}；{note}")
+            self._log(f"[{_stamp()}] [演示] 一键纯净隔离 -> {name}；{note}")
             return _DemoReport(node, "DEMO（未检测）", "DEMO", "DEMO", False, False, note)
         if self.mode == "dry-run":
             note = "演练模式：仅探测，未执行任何系统改动"
-            self._log(f"[{_stamp()}] [演练] 一键美国 -> {name}；{note}")
+            self._log(f"[{_stamp()}] [演练] 一键纯净隔离 -> {name}；{note}")
             return _DemoReport(node, "—（未执行）", "—", "—", False, False, note)
         try:
-            report = self.apply_mod.apply(node)
-            self._log(f"[{_stamp()}] 一键美国已执行 -> {name}（结果以引擎报告为准）")
+            apply_fn = getattr(self.apply_mod, "apply_clean", self.apply_mod.apply)
+            report = apply_fn(node)
+            self._log(f"[{_stamp()}] 一键纯净隔离已执行 -> {name}（时区已跟随真实出口位置）")
+            if isolate_browser:
+                try:
+                    prof_rep = self.profile_apply(browser)
+                    if not prof_rep.get("ok"):
+                        self._log(f"[{_stamp()}] 提示：独立浏览器档案未完全就绪：{prof_rep.get('errors')}")
+                except Exception as pexc:
+                    self._log(f"[{_stamp()}] 提示：独立浏览器档案准备失败：{pexc}")
             return report
         except Exception as exc:
-            self._log(f"[{_stamp()}] 一键美国失败：{exc}")
-            raise RuntimeError(f"一键美国失败：{exc}") from exc
+            self._log(f"[{_stamp()}] 一键纯净隔离失败：{exc}")
+            raise RuntimeError(f"一键纯净隔离失败：{exc}") from exc
+
+    def sync_timezone(self) -> dict:
+        if self.mode != "real" or not self.apply_mod:
+            note = f"{self.mode} 模式：未修改系统时区"
+            self._log(f"[{_stamp()}] 时区跟随节点真实位置：{note}")
+            return {"ok": True, "dry_run": True, "note": note}
+        fn = getattr(self.apply_mod, "sync_timezone_to_exit", None)
+        if not callable(fn):
+            raise RuntimeError("当前引擎不支持动态时区同步")
+        res = fn()
+        self._log(f"[{_stamp()}] {res.get('note', '时区已同步')}")
+        return res
+
+    def profile_launch(self, browser: str) -> dict:
+        module = self._v03_module("browser_profile")
+        with self._v03_guard():
+            report = module.launch(profile_name="UsEnv-US", browser=browser)
+        data = asdict(report)
+        self._log(f"[{_stamp()}] 启动隔离浏览器（{browser}）：ok={report.ok}；{report.note}")
+        return data
 
     def restore(self) -> _DemoReport:
         if self.mode == "demo":
@@ -410,6 +442,7 @@ class Backend:
                     "timezone": _attr(s, "timezone", "?"),
                     "tun": _attr(s, "tun", "?"),
                     "dns_leak": _attr(s, "dns_leak", "?"),
+                    "exit_purity": _attr(s, "exit_purity", "—") or "—",
                     "note": note,
                 }
             except Exception as exc:
@@ -417,7 +450,7 @@ class Backend:
                 raise RuntimeError(f"状态探测失败：{exc}") from exc
         return {
             "ip": "DEMO（未检测）", "geo": "DEMO", "timezone": "DEMO",
-            "tun": "DEMO", "dns_leak": "DEMO", "note": "演示数据，非真实状态",
+            "tun": "DEMO", "dns_leak": "DEMO", "exit_purity": "DEMO", "note": "演示数据，非真实状态",
         }
 
     # -- v0.3：诊断、独立浏览器档案、时间管理 ------------------------------
@@ -617,16 +650,100 @@ class App(_TkBase):
     def __init__(self, backend: Backend) -> None:
         super().__init__()
         self.backend = backend
-        self.title("一键美国环境 v0.3")
-        self.geometry("980x760")
+        self.title("UsEnv 纯净隔离助手（托盘常驻）")
+        self.geometry("1020x780")
         self._queue: queue.Queue[Callable[[], None]] = queue.Queue()
         self._log_lines: list[str] = []
         self._busy = False
+        self._quitting = False
+        self._last_auto_ip = ""
+        self._tray = None
+        self._instance_srv = None
         self._build()
         self.backend._log = self._log
+        self.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
+        self._start_daemon_services()
         self.after(80, self._poll)
+        self.after(45000, self._tick_auto_tz)
         # 启动时拉一次状态，但真实 apply 需用户确认，不自动执行
         self._safe_refresh(initial=True)
+
+    def _start_daemon_services(self) -> None:
+        from .tray import SingleInstanceServer, WindowsTray
+
+        self._instance_srv = SingleInstanceServer(lambda: self._queue.put(self.show_from_tray))
+        self._instance_srv.start()
+
+        def call_ui(fn: Callable[[], None]) -> None:
+            self._queue.put(fn)
+
+        menu = [
+            ("打开主界面", lambda: call_ui(self.show_from_tray)),
+            ("---", None),
+            ("一键纯净隔离", lambda: call_ui(lambda: (self.show_from_tray(), self.on_apply()))),
+            ("时区跟随节点位置", lambda: call_ui(self.on_sync_timezone)),
+            ("启动隔离浏览器", lambda: call_ui(self.on_profile_launch)),
+            ("恢复原状", lambda: call_ui(lambda: (self.show_from_tray(), self.on_restore()))),
+            ("---", None),
+            ("退出程序", lambda: call_ui(self.quit_app)),
+        ]
+        self._tray = WindowsTray("UsEnv 纯净隔离助手（点击打开）", menu)
+        self._tray.start()
+
+    def hide_to_tray(self) -> None:
+        if self._quitting:
+            self.quit_app()
+            return
+        self.withdraw()
+        self._log(f"[{_stamp()}] 窗口已最小化到右下角系统托盘（后台继续守护）")
+
+    def show_from_tray(self) -> None:
+        self.deiconify()
+        try:
+            self.state("normal")
+        except Exception:
+            pass
+        self.lift()
+        self.focus_force()
+
+    def quit_app(self) -> None:
+        self._quitting = True
+        if self._tray is not None:
+            self._tray.stop()
+        if self._instance_srv is not None:
+            self._instance_srv.stop()
+        self.destroy()
+
+    def _tick_auto_tz(self) -> None:
+        if not self._quitting:
+            if (self.backend.mode == "real" and not self._busy
+                    and getattr(self, "auto_tz_var", None) and self.auto_tz_var.get()):
+                def check() -> None:
+                    try:
+                        st = self.backend.apply_mod.collect_status(force_live=False)
+                        ip = getattr(st, "ip", "") or ""
+                        exit_tz = getattr(st, "exit_timezone", "") or ""
+                        win_tz = self.backend.apply_mod._iana_to_windows_tz(exit_tz) if exit_tz else None
+                        cur_tz = getattr(st, "timezone", "") or ""
+                        if ip and ip != self._last_auto_ip and win_tz and win_tz != cur_tz:
+                            self._last_auto_ip = ip
+                            res = self.backend.apply_mod.sync_timezone_to_exit()
+                            self._queue.put(lambda: self._on_auto_tz_synced(res))
+                        elif ip:
+                            self._last_auto_ip = ip
+                    except Exception:
+                        pass
+                threading.Thread(target=check, daemon=True, name="usenv-auto-tz").start()
+            self.after(45000, self._tick_auto_tz)
+
+    def _on_auto_tz_synced(self, res: dict) -> None:
+        self._log(f"[{_stamp()}] [后台自动同步] {res.get('note', '时区已跟随节点真实位置')}")
+        if "timezone" in self.status_vars and res.get("windows_timezone"):
+            self.status_vars["timezone"].set(str(res["windows_timezone"]))
+        if "ip" in self.status_vars and res.get("ip"):
+            self.status_vars["ip"].set(str(res["ip"]))
+        if "geo" in self.status_vars and res.get("geo"):
+            self.status_vars["geo"].set(str(res["geo"]))
 
     # -- 布局 -------------------------------------------------------------
     def _build(self) -> None:
@@ -639,8 +756,11 @@ class App(_TkBase):
         }[self.backend.mode]
         self.lbl_mode = ttk.Label(top, text=mode_text, font=("Segoe UI", 10, "bold"))
         self.lbl_mode.pack(side="left")
-        ttk.Label(top, text="  操作需管理员权限；会改时区/TUN/DNS/防火墙，操作前会二次确认",
+        ttk.Label(top, text="  关闭窗口将最小化到右下角托盘常驻",
                   foreground="#8a5a00").pack(side="left")
+        self.auto_tz_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(top, text="后台自动跟随节点真实时区", variable=self.auto_tz_var).pack(side="right", padx=(8, 0))
+        ttk.Button(top, text="退出程序", command=self.quit_app).pack(side="right")
 
         # 节点列表
         mid = ttk.Frame(self, padding=(8, 0))
@@ -661,14 +781,21 @@ class App(_TkBase):
         # 按钮区
         btns = ttk.Frame(self, padding=8)
         btns.pack(fill="x")
-        self.btn_apply = tk.Button(btns, text="一键美国", bg="#1f6feb", fg="white",
+        self.btn_apply = tk.Button(btns, text="一键纯净隔离", bg="#1f6feb", fg="white",
                                    font=("Segoe UI", 13, "bold"), width=16,
                                    command=self.on_apply)
         self.btn_apply.pack(side="left", padx=(0, 8))
         self.btn_restore = ttk.Button(btns, text="恢复", command=self.on_restore)
         self.btn_restore.pack(side="left", padx=(0, 8))
         self.btn_refresh = ttk.Button(btns, text="重新检测", command=self.on_refresh)
-        self.btn_refresh.pack(side="left")
+        self.btn_refresh.pack(side="left", padx=(0, 8))
+        self.btn_sync_tz = ttk.Button(btns, text="时区跟随节点位置", command=self.on_sync_timezone)
+        self.btn_sync_tz.pack(side="left", padx=(0, 8))
+
+        self.prefer_pure_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(btns, text="优先纯净节点", variable=self.prefer_pure_var).pack(side="left", padx=(4, 6))
+        self.isolate_browser_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(btns, text="同步隔离浏览器", variable=self.isolate_browser_var).pack(side="left")
 
         # 状态面板
         stf = ttk.LabelFrame(self, text="当前状态", padding=8)
@@ -676,11 +803,11 @@ class App(_TkBase):
         self.status_vars: dict[str, tk.StringVar] = {}
         for i, (key, label) in enumerate([
             ("ip", "出口 IP"), ("geo", "归属地"), ("timezone", "时区"),
-            ("tun", "TUN"), ("dns_leak", "DNS 泄漏"),
+            ("tun", "TUN"), ("dns_leak", "DNS 泄漏"), ("exit_purity", "节点纯净度"),
         ]):
             ttk.Label(stf, text=label + "：").grid(row=i // 3 * 2, column=(i % 3) * 2, sticky="e")
             var = tk.StringVar(value="—")
-            ttk.Label(stf, textvariable=var, width=20).grid(
+            ttk.Label(stf, textvariable=var, width=22).grid(
                 row=i // 3 * 2, column=(i % 3) * 2 + 1, sticky="w")
             self.status_vars[key] = var
 
@@ -709,6 +836,9 @@ class App(_TkBase):
         btn_profile_restore = ttk.Button(v03, text="停用档案（保留数据）", command=self.on_profile_restore)
         btn_profile_restore.grid(row=1, column=3, pady=(6, 2), sticky="w")
         self._v03_controls.append((btn_profile_restore, "normal"))
+        btn_profile_launch = ttk.Button(v03, text="启动隔离浏览器", command=self.on_profile_launch)
+        btn_profile_launch.grid(row=1, column=4, padx=8, pady=(6, 2), sticky="w")
+        self._v03_controls.append((btn_profile_launch, "normal"))
 
         ttk.Label(v03, text="美国时区：").grid(row=2, column=0, pady=(6, 2), sticky="e")
         zones = self.backend.timezones()
@@ -763,6 +893,7 @@ class App(_TkBase):
         self.btn_apply.configure(state=state)
         self.btn_restore.configure(state=state)
         self.btn_refresh.configure(state=state)
+        self.btn_sync_tz.configure(state=state)
         for widget, normal_state in self._v03_controls:
             widget.configure(state="disabled" if busy else normal_state)
         self._busy = busy
@@ -850,30 +981,55 @@ class App(_TkBase):
         self._safe_refresh()
 
     def on_apply(self) -> None:
-        if self._busy or not self._confirm_admin("一键美国"):
+        if self._busy or not self._confirm_admin("一键纯净隔离"):
             return
         if not self.tree.get_children():
             self._log(f"[{_stamp()}] 没有可用节点：未发现美国节点，请确认 Clash Verge 已安装且订阅里有美国节点")
             return
         self._busy_ui(True)
-        self._log(f"[{_stamp()}] 用户点击：一键美国（已确认）")
+        self._log(f"[{_stamp()}] 用户点击：一键纯净隔离（已确认）")
+        prefer_pure = bool(self.prefer_pure_var.get())
+        isolate_browser = bool(self.isolate_browser_var.get())
+        browser = self.browser_var.get()
 
         def done(rep: Any) -> None:
             self._busy_ui(False)
             for key, var in self.status_vars.items():
                 var.set(self._fmt(_attr(rep, key)))
             note = _attr(rep, "note", "")
-            self._log(f"[{_stamp()}] 一键美国结果：{_attr(rep, 'ip')} / {_attr(rep, 'geo')} / "
-                      f"{_attr(rep, 'timezone')}")
+            self._log(f"[{_stamp()}] 一键纯净隔离结果：{_attr(rep, 'ip')} / {_attr(rep, 'geo')} / "
+                      f"{_attr(rep, 'timezone')} / {_attr(rep, 'exit_purity', '—')}")
             messagebox.showinfo(
-                "一键美国完成",
+                "一键纯净隔离完成",
                 f"出口 IP：{_attr(rep, 'ip')}\n归属地：{_attr(rep, 'geo')}\n"
-                f"时区：{_attr(rep, 'timezone')}\nTUN：{_attr(rep, 'tun')}\n"
-                f"DNS 泄漏：{_attr(rep, 'dns_leak')}\n\n{note}",
+                f"系统时区：{_attr(rep, 'timezone')}\n节点纯净度：{_attr(rep, 'exit_purity', '—')}\n"
+                f"TUN：{_attr(rep, 'tun')}\nDNS 泄漏：{_attr(rep, 'dns_leak')}\n\n{note}",
                 parent=self,
             )
 
-        self._async(self.backend.apply, done)
+        self._async(
+            lambda: self.backend.apply(
+                prefer_pure=prefer_pure, isolate_browser=isolate_browser, browser=browser
+            ),
+            done,
+        )
+
+    def on_sync_timezone(self) -> None:
+        if self._busy or not self._confirm_admin("时区跟随节点真实位置"):
+            return
+        self._busy_ui(True)
+
+        def done(res: dict) -> None:
+            self._busy_ui(False)
+            try:
+                st = self.backend.status()
+                for key, var in self.status_vars.items():
+                    var.set(self._fmt(st.get(key)))
+            except Exception:
+                pass
+            messagebox.showinfo("时区同步完成", res.get("note", "已同步"), parent=self)
+
+        self._async(self.backend.sync_timezone, done)
 
     def on_restore(self) -> None:
         if self._busy or not self._confirm_admin("恢复"):
@@ -964,6 +1120,10 @@ class App(_TkBase):
             return
         self._run_v03("停用独立浏览器档案", lambda: self.backend.profile_restore(browser))
 
+    def on_profile_launch(self) -> None:
+        browser = self.browser_var.get()
+        self._run_v03("启动隔离浏览器", lambda: self.backend.profile_launch(browser))
+
     def on_time_apply(self) -> None:
         timezone_name = self.timezone_var.get()
         ntp_server = self.ntp_var.get().strip()
@@ -985,6 +1145,9 @@ def main() -> int:
     if tk is None:
         print("Tkinter 不可用，无法启动图形界面；可运行 --selftest 验证后端流程。", file=sys.stderr)
         return 2
+    from .tray import try_focus_existing
+    if try_focus_existing():
+        return 0
     backend = Backend()
     app = App(backend)
     app.mainloop()

@@ -126,9 +126,33 @@ _REGION_TZ = {
     "US-LA": "America/Chicago", "US-AL": "America/Chicago", "US-IN": "America/Indiana/Indianapolis",
 }
 _US_HINTS = ("US", "USA", "美国", "UNITED STATES", "AMERICA")
+_NOISE_HINTS = (
+    "剩余流量", "套餐到期", "到期", "官网", "最新地址", "订阅", "重置",
+    "客服", "频道", "群组", "公告", "使用说明", "TRAFFIC", "EXPIRE", "RESET",
+)
+_PURE_HINTS = ("家宽", "住宅", "原生", "ISP", "双ISP", "静态", "纯净", "独享", "NATIVE", "RESIDENTIAL")
+_DIRTY_HINTS = ("0.1倍", "0.2倍", "0.3倍", "0.5倍", "0.1X", "0.2X", "0.3X", "0.5X", "公益", "免费", "共享", "FREE", "SHARED")
+
+
+def is_noise_node(name: str) -> bool:
+    """过滤订阅信息/公告/到期提醒等伪节点。"""
+    upper = name.upper()
+    return any(h in upper for h in _NOISE_HINTS)
+
+
+def node_purity_score(name: str) -> tuple[int, str]:
+    """根据节点名称特征给出纯净度评分 (0-100) 与标签。"""
+    upper = name.upper()
+    if any(h in upper for h in _PURE_HINTS):
+        return 95, "原生/纯净"
+    if any(h in upper for h in _DIRTY_HINTS):
+        return 30, "低倍率/共享"
+    return 70, "常规"
 
 
 def _is_us(name: str, region_field: str = "") -> bool:
+    if is_noise_node(name):
+        return False
     text = (name + " " + region_field).upper()
     if "美国" in name or any(h in text for h in _US_HINTS):
         return True

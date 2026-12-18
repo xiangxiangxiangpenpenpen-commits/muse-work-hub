@@ -44,6 +44,8 @@ class ApplyReport:
     steps: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     note: str = ""
+    exit_timezone: str = ""
+    exit_purity: str = ""
 
 
 @dataclass
@@ -70,13 +72,15 @@ class Status:
     dns_core: dict[str, Any] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
     note: str = ""
+    exit_timezone: str = ""
+    exit_purity: str = ""
 
 
 class ApplyError(RuntimeError):
     pass
 
 
-# IANA（Node.timezone）→ Windows Set-TimeZone Id。
+# IANA（Node.timezone / GeoIP timezone）→ Windows Set-TimeZone Id（保持主映射 1:1 供反向查找）。
 WINDOWS_TZ = {
     "America/Los_Angeles": "Pacific Standard Time",
     "America/Phoenix": "US Mountain Standard Time",
@@ -85,6 +89,47 @@ WINDOWS_TZ = {
     "America/New_York": "Eastern Standard Time",
     "America/Indiana/Indianapolis": "US Eastern Standard Time",
 }
+
+_EXTRA_WINDOWS_TZ = {
+    "America/Boise": "Mountain Standard Time",
+    "America/Detroit": "Eastern Standard Time",
+    "America/Kentucky/Louisville": "Eastern Standard Time",
+    "America/Anchorage": "Alaskan Standard Time",
+    "Pacific/Honolulu": "Hawaiian Standard Time",
+    "America/Toronto": "Eastern Standard Time",
+    "America/Vancouver": "Pacific Standard Time",
+    "Asia/Tokyo": "Tokyo Standard Time",
+    "Asia/Shanghai": "China Standard Time",
+    "Asia/Hong_Kong": "China Standard Time",
+    "Asia/Singapore": "Singapore Standard Time",
+    "Europe/London": "GMT Standard Time",
+}
+
+
+def _iana_to_windows_tz(iana_tz: str) -> str | None:
+    """将 IANA 时区转换为 Windows TimeZone Id；优先查表，Windows 上兜底用 .NET 转换。"""
+    if not iana_tz:
+        return None
+    if iana_tz in WINDOWS_TZ:
+        return WINDOWS_TZ[iana_tz]
+    if iana_tz in _EXTRA_WINDOWS_TZ:
+        return _EXTRA_WINDOWS_TZ[iana_tz]
+    if os.name == "nt" and not _dry_forced():
+        try:
+            script = (
+                "$id = ''; "
+                f"if ([System.TimeZoneInfo]::TryConvertIanaIdToWindowsId({_ps_quote(iana_tz)}, [ref]$id)) {{ $id }}"
+            )
+            proc = subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                capture_output=True, text=True, timeout=8, check=False,
+            )
+            win_id = proc.stdout.strip()
+            if proc.returncode == 0 and win_id:
+                return win_id
+        except OSError:
+            pass
+    return None
 KILL_GROUP = "UsEnv_v0.1_KillSwitch"
 STATE_VERSION = 1
 _DRY_BACKEND: "DryRunBackend | None" = None
@@ -492,12 +537,20 @@ if (-not $alive) {{ throw "Clash core restart failed: no process after hidden la
             data["tun"]["dns-hijack"] = ["any:53"]
         self._mutate_file_and_restart(mutate)
 
-    def set_region(self, node: Node) -> None:
-        windows_tz = WINDOWS_TZ.get(node.timezone)
+    def set_region(self, node: Node, target_tz: str | None = None) -> None:
+        iana_tz = target_tz or node.timezone
+        windows_tz = _iana_to_windows_tz(iana_tz)
         if not windows_tz:
-            raise ApplyError(f"未映射的节点时区：{node.timezone}")
+            raise ApplyError(f"未映射的节点时区：{iana_tz}")
         self._ps(f"Set-TimeZone -Id {_ps_quote(windows_tz)}; Set-Culture -Name 'en-US'; Set-WinHomeLocation -GeoId 244")
         self._region_values = (windows_tz, "en-US", 244)
+
+    def flush_dns_cache(self) -> None:
+        """清理系统 DNS 缓存，防止残留本地/国内解析记录。"""
+        try:
+            self._ps("Clear-DnsClientCache")
+        except Exception:
+            pass
 
     def enable_kill_switch(self) -> None:
         core = self.snapshot_data.get("core_program")
@@ -574,13 +627,15 @@ try {{
             errors.append(str(exc))
         return errors
 
-    def verify(self, node: Node) -> ApplyReport:
+    def verify(self, node: Node, expected_tz: str | None = None) -> ApplyReport:
         current = collect_status(node=node, force_live=True)
         errors = list(current.errors)
         if current.country_code != "US":
-            errors.append("出口国家未确认为 US")
-        if WINDOWS_TZ.get(node.timezone) != current.timezone and node.timezone != current.timezone:
-            errors.append("系统时区未与节点对齐")
+            errors.append(f"出口国家未确认为 US（实际：{current.country_code or '未知'}）")
+        target_tz = expected_tz or current.exit_timezone or node.timezone
+        expected_win_tz = _iana_to_windows_tz(target_tz)
+        if expected_win_tz != current.timezone and target_tz != current.timezone:
+            errors.append(f"系统时区未与节点真实位置对齐（期望：{expected_win_tz or target_tz}，当前：{current.timezone}）")
         if current.dns_leak is not False:
             errors.append("DNS 泄漏检查未通过或未知")
         if current.tun is not True:
@@ -590,7 +645,8 @@ try {{
         return ApplyReport(node=node, ip=current.ip, geo=current.geo, timezone=current.timezone,
                            dns_leak=current.dns_leak, tun=current.tun, ok=not errors,
                            latency_ms=current.latency_ms, errors=errors,
-                           note="真实验证：任何未知/不一致都会失败并触发回滚")
+                           exit_timezone=current.exit_timezone, exit_purity=current.exit_purity,
+                           note="真实验证：已按出口 IP 真实位置对齐时区；任何未知/不一致都会失败并触发回滚")
 
 
 # ---- 七步编排与回滚 --------------------------------------------------------
@@ -619,7 +675,23 @@ def _apply_with_backend(node: Node, backend: Any) -> ApplyReport:
         for name, action in steps:
             action()
             completed.append(name)
-        report = backend.verify(node)
+
+        expected_tz = node.timezone
+        if not backend.dry_run:
+            if hasattr(backend, "flush_dns_cache"):
+                backend.flush_dns_cache()
+            # 按节点真实出口 IP 所在地动态刷新系统时区，确保“电脑时区跟着节点真实位置变”
+            try:
+                live_geo = _ip_geo()
+                real_tz = str(live_geo.get("timezone") or "").strip()
+                if real_tz and _iana_to_windows_tz(real_tz):
+                    expected_tz = real_tz
+                    backend.set_region(node, target_tz=real_tz)
+            except Exception:
+                pass
+            report = backend.verify(node, expected_tz=expected_tz)
+        else:
+            report = backend.verify(node)
         completed.append("verify")
         if not report.ok:
             raise ApplyError("验证未通过：" + "；".join(report.errors))
@@ -648,15 +720,80 @@ def _apply_with_backend(node: Node, backend: Any) -> ApplyReport:
         raise ApplyError(detail) from exc
 
 
+def _is_windows_admin() -> bool:
+    if os.name != "nt":
+        return False
+    try:
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
 def apply(node: Node) -> ApplyReport:
     """按七步应用；非 Windows / USENV_DRY_RUN=1 自动安全演练。"""
     global _DRY_BACKEND
     if os.name == "nt" and not _dry_forced():
+        if not _is_windows_admin():
+            raise ApplyError("需要管理员权限：请右键以管理员身份运行 start-admin.bat")
+        if _dns_core_status()["snapshot_exists"]:
+            raise ApplyError("已有 DNS 防护状态，请先 restore，拒绝覆盖原始快照")
+        if WindowsBackend._default_state_path().exists():
+            raise ApplyError("已有应用状态，请先 restore，拒绝覆盖原始快照")
         backend = WindowsBackend(node)
     else:
         backend = DryRunBackend()
         _DRY_BACKEND = backend
     return _apply_with_backend(node, backend)
+
+
+def apply_clean(node: Node) -> ApplyReport:
+    """一键纯净应用：若本机已有残留防护/应用状态，先自动安全恢复再重新应用。"""
+    if os.name == "nt" and not _dry_forced():
+        if not _is_windows_admin():
+            raise ApplyError("需要管理员权限：请右键以管理员身份运行 start-admin.bat")
+        has_apply = WindowsBackend._default_state_path().exists()
+        has_dns = _dns_core_status()["snapshot_exists"]
+        if has_apply:
+            restore()
+        elif has_dns:
+            dns_core.restore()
+    return apply(node)
+
+
+def sync_timezone_to_exit() -> dict[str, Any]:
+    """探测当前真实出口 IP 的所在地，并将系统时区同步到该真实位置。"""
+    if os.name != "nt" or _dry_forced():
+        return {
+            "ok": True, "dry_run": True, "ip": "DRY-RUN", "geo": "DRY-RUN",
+            "exit_timezone": "America/New_York", "windows_timezone": "Eastern Standard Time",
+            "exit_purity": "DRY-RUN", "note": "dry-run：未修改系统时区",
+        }
+    if not _is_windows_admin():
+        raise ApplyError("同步系统时区需要管理员权限，请以管理员身份运行 start-admin.bat")
+    geo_info = _ip_geo()
+    exit_tz = str(geo_info.get("timezone") or "").strip()
+    if not exit_tz:
+        raise ApplyError(f"未能从出口 IP（{geo_info.get('ip')} / {geo_info.get('geo')}）获取真实时区")
+    win_tz = _iana_to_windows_tz(exit_tz)
+    if not win_tz:
+        raise ApplyError(f"出口位置时区 {exit_tz} 暂未映射到 Windows 时区")
+    country = str(geo_info.get("country_code") or "").upper()
+    script = f"Set-TimeZone -Id {_ps_quote(win_tz)}"
+    if country == "US":
+        script += "; Set-Culture -Name 'en-US'; Set-WinHomeLocation -GeoId 244"
+    proc = subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
+        capture_output=True, text=True, errors="replace", timeout=20, check=False,
+    )
+    if proc.returncode != 0:
+        raise ApplyError("Windows 时区设置失败：" + (proc.stderr or proc.stdout).strip()[:300])
+    return {
+        "ok": True, "dry_run": False,
+        "ip": geo_info.get("ip", ""), "geo": geo_info.get("geo", ""),
+        "country_code": country, "exit_timezone": exit_tz, "windows_timezone": win_tz,
+        "exit_purity": geo_info.get("purity", ""),
+        "note": f"已将电脑时区同步至节点真实位置：{geo_info.get('geo', '')} ({exit_tz} -> {win_tz})",
+    }
 
 
 def restore() -> RestoreReport:
@@ -682,6 +819,8 @@ def restore() -> RestoreReport:
             errors.append(f"DNS 核心恢复失败：{exc}")
     # 核心已经干净时视为幂等完成；随后恢复 v0.1 DNS/TUN/节点。
     errors.extend(backend.restore(snapshot))
+    if hasattr(backend, "flush_dns_cache"):
+        backend.flush_dns_cache()
     if errors:
         raise ApplyError("恢复未完全成功：" + "；".join(errors))
     backend.clear_state()
@@ -707,6 +846,17 @@ def _http_json(url: str, timeout: float = 5) -> dict:
         raise ApplyError(f"状态查询失败（{type(exc).__name__}）") from exc
 
 
+def _purity_tag(*, hosting: Any = None, proxy: Any = None, isp: str = "", org: str = "") -> str:
+    isp_text = (isp or org or "").strip()
+    if proxy is True:
+        return f"代理/VPN节点 ({isp_text})" if isp_text else "代理/VPN节点"
+    if hosting is True:
+        return f"机房/数据中心 ({isp_text})" if isp_text else "机房/数据中心"
+    if hosting is False and proxy is False:
+        return f"较纯净/ISP ({isp_text})" if isp_text else "较纯净/ISP"
+    return isp_text or "未标明"
+
+
 def _geo_from_ipapi_com(data: dict) -> dict:
     """ip-api.com 字段映射（独立纯函数，供离线自测；免费层仅 HTTP，作最后兜底）。"""
     if str(data.get("status") or "") != "success":
@@ -719,7 +869,16 @@ def _geo_from_ipapi_com(data: dict) -> dict:
     country = str(data.get("countryCode") or "").upper()
     geo = ", ".join(x for x in [str(data.get("city") or ""), str(data.get("regionName") or ""),
                                str(data.get("country") or country)] if x)
-    return {"ip": address, "country_code": country, "geo": geo or "未知"}
+    tz = str(data.get("timezone") or "").strip()
+    isp = str(data.get("isp") or "").strip()
+    org = str(data.get("org") or "").strip()
+    hosting = data.get("hosting") if isinstance(data.get("hosting"), bool) else None
+    proxy = data.get("proxy") if isinstance(data.get("proxy"), bool) else None
+    return {
+        "ip": address, "country_code": country, "geo": geo or "未知",
+        "timezone": tz, "isp": isp or org,
+        "purity": _purity_tag(hosting=hosting, proxy=proxy, isp=isp, org=org),
+    }
 
 
 def _ip_geo(ip: str = "") -> dict:
@@ -739,11 +898,17 @@ def _ip_geo(ip: str = "") -> dict:
                 country = "US" if "united states" in str(data.get("country_name", "")).lower() else ""
             geo = ", ".join(x for x in [str(data.get("city") or ""), str(data.get("region") or ""),
                                        str(data.get("country_name") or country)] if x)
-            return {"ip": address, "country_code": country, "geo": geo or "未知"}
+            tz = str(data.get("timezone") or "").strip()
+            org = str(data.get("org") or "").strip()
+            return {
+                "ip": address, "country_code": country, "geo": geo or "未知",
+                "timezone": tz, "isp": org,
+                "purity": _purity_tag(org=org),
+            }
         except Exception as exc:
             errors.append(str(exc))
     fallback = f"http://ip-api.com/json/{urllib.parse.quote(ip, safe='')}" if ip else "http://ip-api.com/json/"
-    fallback += "?fields=status,message,country,countryCode,city,regionName,query"
+    fallback += "?fields=status,message,country,countryCode,city,regionName,timezone,isp,org,hosting,proxy,query"
     try:
         return _geo_from_ipapi_com(_http_json(fallback))
     except Exception as exc:
@@ -814,9 +979,13 @@ def collect_status(node: Node | None = None, force_live: bool = False) -> Status
                       dns_core=_dns_core_status(),
                       note="dry-run：未进行公网 IP/DNS 查询")
     errors = []
+    exit_tz = ""
+    exit_purity = ""
     try:
         ip_data = _ip_geo()
         ip, geo, country = ip_data["ip"], ip_data["geo"], ip_data["country_code"]
+        exit_tz = str(ip_data.get("timezone") or "")
+        exit_purity = str(ip_data.get("purity") or "")
     except Exception as exc:
         ip, geo, country = "", "查询失败", ""
         errors.append(str(exc))
@@ -835,6 +1004,7 @@ def collect_status(node: Node | None = None, force_live: bool = False) -> Status
     return Status(ip=ip, geo=geo, timezone=_system_timezone(), dns_leak=dns_leak,
                   tun=_tun_status(), ok=bool(ip) and not errors, country_code=country,
                   dns=dns_note, latency_ms=latency, dns_core=_dns_core_status(), errors=errors,
+                  exit_timezone=exit_tz, exit_purity=exit_purity,
                   note="真实只读查询；未知字段不以成功填充")
 
 
@@ -972,8 +1142,14 @@ def _selftest_body() -> int:
 
     mapped = _geo_from_ipapi_com({"status": "success", "country": "Japan",
                                   "countryCode": "jp", "city": "Tokyo",
-                                  "regionName": "Tokyo", "query": "52.194.63.246"})
-    assert mapped == {"ip": "52.194.63.246", "country_code": "JP", "geo": "Tokyo, Tokyo, Japan"}
+                                  "regionName": "Tokyo", "timezone": "Asia/Tokyo",
+                                  "isp": "Example ISP", "hosting": False, "proxy": False,
+                                  "query": "52.194.63.246"})
+    assert mapped["ip"] == "52.194.63.246"
+    assert mapped["country_code"] == "JP"
+    assert mapped["geo"] == "Tokyo, Tokyo, Japan"
+    assert mapped["timezone"] == "Asia/Tokyo"
+    assert "较纯净/ISP" in mapped["purity"]
     for bad in ({"status": "fail", "message": "reserved"},
                 {"status": "success", "query": "not-an-ip"}):
         try:

@@ -17,18 +17,20 @@ import socket
 import ssl
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
-from .nodes import Node
+from .nodes import Node, node_purity_score
 
-# 打分权重（设计 §3.1：延迟 60% + 速度 40%）
+# 打分权重（延迟 60% + 速度 40%，另加纯净度加减分）
 W_LATENCY = 0.6
 W_SPEED = 0.4
 CONNECT_TIMEOUT = float(os.environ.get("USENV_PROBE_TIMEOUT", "2.0"))
 LIVE = os.environ.get("USENV_PROBE_LIVE", "0") == "1"
 # 测速探针：请求一个极小公开文本，量下载耗时；可覆盖。
 SPEED_URL = os.environ.get("USENV_SPEED_URL", "https://www.gstatic.com/generate_204")
+_SPEED_CACHE: tuple[float, float | None] = (0.0, None)
 
 
 @dataclass
@@ -37,6 +39,8 @@ class ProbeResult:
     latency_ms: float | None
     speed_mbps: float | None
     ok: bool
+    purity: int = 70
+    purity_label: str = "常规"
 
 
 def _tcp_latency(server: str, port: int, timeout: float) -> float | None:
@@ -53,9 +57,14 @@ def _tcp_latency(server: str, port: int, timeout: float) -> float | None:
 
 
 def _speed_probe(timeout: float) -> float | None:
-    """小文件下载测速（Mbps）。失败返回 None，不编数字。"""
+    """小文件下载测速（Mbps）。失败返回 None，不编数字；20s 内复用同批结果避免重复阻塞。"""
+    global _SPEED_CACHE
     if not LIVE or not SPEED_URL:
         return None
+    now = time.monotonic()
+    cached_at, cached_val = _SPEED_CACHE
+    if now - cached_at < 20.0:
+        return cached_val
     start = time.perf_counter()
     try:
         ctx = ssl.create_default_context()
@@ -64,20 +73,26 @@ def _speed_probe(timeout: float) -> float | None:
         elapsed = time.perf_counter() - start
         if elapsed <= 0 or not data:
             return None
-        return round((len(data) * 8) / elapsed / 1_000_000, 3)
+        val = round((len(data) * 8) / elapsed / 1_000_000, 3)
+        _SPEED_CACHE = (now, val)
+        return val
     except Exception:
+        _SPEED_CACHE = (now, None)
         return None
 
 
 def probe(node: Node) -> ProbeResult:
     """测单节点延迟 + 速度；开发机非 LIVE 模式不真连，标 ok=False/None。"""
+    purity, purity_label = node_purity_score(node.name)
     if not LIVE:
         # dry-run：明确不测，不编数字。界面/自测据此显示“未检测”。
-        return ProbeResult(node=node, latency_ms=None, speed_mbps=None, ok=False)
+        return ProbeResult(node=node, latency_ms=None, speed_mbps=None, ok=False,
+                           purity=purity, purity_label=purity_label)
     lat = _tcp_latency(node.server, node.port, CONNECT_TIMEOUT)
     spd = _speed_probe(CONNECT_TIMEOUT)
     ok = lat is not None   # 至少延迟通才算可用；速度测不到不致命
-    return ProbeResult(node=node, latency_ms=lat, speed_mbps=spd, ok=ok)
+    return ProbeResult(node=node, latency_ms=lat, speed_mbps=spd, ok=ok,
+                       purity=purity, purity_label=purity_label)
 
 
 def _norm_latency(lat: float | None, lo: float, hi: float) -> float:
@@ -94,9 +109,23 @@ def _norm_speed(spd: float | None, lo: float, hi: float) -> float:
     return max(0.0, min(1.0, (spd - lo) / (hi - lo)))
 
 
-def rank(nodes: list[Node]) -> list[ProbeResult]:
-    """对每个节点探测并按 延迟60%+速度40% 打分降序；不可用节点排最后。"""
-    results = [probe(n) for n in nodes]
+def _purity_bonus(purity: int, prefer_pure: bool = True) -> float:
+    if not prefer_pure:
+        return 0.0
+    if purity >= 90:
+        return 0.25
+    if purity < 50:
+        return -0.35
+    return 0.0
+
+
+def rank(nodes: list[Node], *, prefer_pure: bool = True) -> list[ProbeResult]:
+    """对每个节点并发探测并按 延迟60%+速度40%+纯净度加权 降序；不可用节点排最后。"""
+    if len(nodes) > 3 and LIVE:
+        with ThreadPoolExecutor(max_workers=min(16, len(nodes))) as pool:
+            results = list(pool.map(probe, nodes))
+    else:
+        results = [probe(n) for n in nodes]
     usable = [r for r in results if r.ok and r.latency_ms is not None]
     lats = [r.latency_ms for r in usable if r.latency_ms is not None]
     spds = [r.speed_mbps for r in usable if r.speed_mbps is not None]
@@ -107,19 +136,21 @@ def rank(nodes: list[Node]) -> list[ProbeResult]:
     def score(r: ProbeResult) -> float:
         if not r.ok or r.latency_ms is None:
             return -1.0
-        return (W_LATENCY * _norm_latency(r.latency_ms, lo_lat, hi_lat)
+        purity, _ = node_purity_score(r.node.name)
+        base = (W_LATENCY * _norm_latency(r.latency_ms, lo_lat, hi_lat)
                 + W_SPEED * _norm_speed(r.speed_mbps, lo_spd, hi_spd))
+        return base + _purity_bonus(purity, prefer_pure=prefer_pure)
 
     # 稳定排序：分数高的在前；同分保留原顺序
     order = sorted(range(len(results)), key=lambda i: -score(results[i]))
     return [results[i] for i in order]
 
 
-def best(nodes: list[Node]) -> Node | None:
+def best(nodes: list[Node], *, prefer_pure: bool = True) -> Node | None:
     """返回最优可用节点；全部不可用/空列表返回 None。"""
     if not nodes:
         return None
-    ranked = rank(nodes)
+    ranked = rank(nodes, prefer_pure=prefer_pure)
     for r in ranked:
         if r.ok:
             return r.node
