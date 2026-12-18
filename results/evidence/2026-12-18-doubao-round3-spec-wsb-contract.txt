@@ -1,0 +1,8 @@
+CONTRACT dataclasses/functions: PASS
+CONTRACT networking fail-closed/default UNKNOWN: PASS
+STATIC process/network/registry imports absent: PASS
+STATIC process/system-modification call names absent: PASS
+STATIC no Sandbox launch/preflight/apply/restore implementation: PASS
+STATIC temporary->XML parse->SHA-256->atomic no-replace order: PASS
+STATIC redirected state/fixed safety/read-only markers: PASS
+SANDBOX_SPEC_CONTRACT=PASS

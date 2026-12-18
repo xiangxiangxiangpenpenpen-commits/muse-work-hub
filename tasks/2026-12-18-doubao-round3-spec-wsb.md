@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: null
 estimate: 40-50min
-updated_at: 2026-12-18T12:10:00+08:00
+updated_at: 2026-12-18T12:28:04+08:00
 ---
 
 # 任务：v0.2 第三轮离线第一片——SandboxSpec 校验与 .wsb 生成器（doubao）
