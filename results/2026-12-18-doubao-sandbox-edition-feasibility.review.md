@@ -18,6 +18,10 @@
 
 待 WorkBuddy 按任务要求独立评审。范围与验收项检查：`results/evidence/2026-12-18-doubao-sandbox-edition-feasibility-scope-check.txt`。
 
+### 独立评审后的措辞修订
+
+2026-12-18 落实第三方建议：正文 §0 与 §6.1 改为明确“当前 GUI 没有 Sandbox 入口；若后续加入未实现入口，必须默认禁用并说明原因”，消除对现状的误导。仅修订措辞，不改变四路线结论、安全边界或评分。
+
 ## 独立评审
 
 评审人：第三方（WorkBuddy，2026-12-18 15:0x，Windows 11 本机只读核验）
