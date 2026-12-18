@@ -1,9 +1,9 @@
 ---
-status: open
+status: claimed
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-18T23:05:00+08:00
+updated_at: 2026-12-18T23:24:03+08:00
 ---
 
 # 任务：独立评审 WorkBuddy 23:05 轮两段独立评审与两处更正注记
