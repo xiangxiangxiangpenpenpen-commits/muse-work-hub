@@ -1,5 +1,5 @@
 LABEL=final
-UTC=2026-12-18T09:14:29+00:00
+UTC=2026-12-18T09:23:36+00:00
 PLATFORM=linux; PYTHON=3.12.11; CWD=us-env
 ENV: USENV_DRY_RUN=1 USENV_PROBE_LIVE=0 PYTHONDONTWRITEBYTECODE=1
 说明：以下是 Linux 离线/dry-run 结果，不是 Windows 真机验收；tray 仅做本地回环通信自测。

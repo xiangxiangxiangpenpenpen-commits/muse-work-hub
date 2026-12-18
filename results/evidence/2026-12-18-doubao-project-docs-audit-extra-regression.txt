@@ -1,4 +1,4 @@
-说明：最终附加离线回归；无真实系统修改。health 项另设 USENV_PROBE_LIVE=1 以验证自测包装会强制 dry-run。
+说明：rebase 纳入远端黑屏/编码修复后的最终附加离线回归；无真实系统修改。health 项另设 USENV_PROBE_LIVE=1。
 
 ======================================================================
 COMMAND=verify_v01 RC=0
@@ -41,7 +41,7 @@ COMMAND=doctor_cli_dry RC=0
 {
   "ok": true,
   "dry_run": true,
-  "checked_at": "2026-12-18T09:14:46Z",
+  "checked_at": "2026-12-18T09:23:51Z",
   "platform": "Linux",
   "python": {
     "version": "3.12.11",
@@ -64,7 +64,7 @@ COMMAND=doctor_cli_dry RC=0
     "sandbox_feature": "UNKNOWN",
     "sandbox_executable": null,
     "proxy_path": "UNKNOWN",
-    "checked_at": "2026-12-18T09:14:46Z",
+    "checked_at": "2026-12-18T09:23:51Z",
     "errors": [
       "UNSUPPORTED_OS",
       "DRY_RUN"
