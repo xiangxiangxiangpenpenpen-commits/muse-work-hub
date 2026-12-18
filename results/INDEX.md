@@ -1,6 +1,6 @@
 # 任务结果索引（评审闸门口径）
 
-生成于 2026-12-18 14:51:41 +0800；由 `python3 tools/status_board.py` 刷新。
+生成于 2026-12-18 14:57:58 +0800；由 `python3 tools/status_board.py` 刷新。
 
 完成需结果正文非空、VERDICT 存在、任务名匹配，并由 Muse / 第三方独立评审 PASS 且总分为 24–40；纯自评与 fallback 不计完成。
 
@@ -72,7 +72,7 @@
 | 2026-12-18-doubao-dns-exception-contract | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-18-doubao-dns-exception-contract.result.md` |
 | 2026-12-18-doubao-dns-mid-contract | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-18-doubao-dns-mid-contract.result.md` |
 | 2026-12-18-doubao-e4-ledger-unblock | 已完成 | self · PASS · 40/40 | 第三方 · PASS · 40/40 | `2026-12-18-doubao-e4-ledger-unblock.result.md` |
-| 2026-12-18-doubao-gui-node-refresh-timeout | 已派发 | — | — | （缺失） |
+| 2026-12-18-doubao-gui-node-refresh-timeout | 待独立评审 | self · PASS · 40/40 | — | `2026-12-18-doubao-gui-node-refresh-timeout.result.md` |
 | 2026-12-18-doubao-real-machine-evidence-ledger | 已完成 | self · FAIL · 22/40 | 第三方 · PASS · 39/40 | `2026-12-18-doubao-real-machine-evidence-ledger.result.md` |
 | 2026-12-18-doubao-realcheck-console-utf8 | REVIEW 回炉 | self · FAIL · 23/40 | 第三方 · FAIL · 22/40 | `2026-12-18-doubao-realcheck-console-utf8.result.md` |
 | 2026-12-18-doubao-round3-preflight | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-18-doubao-round3-preflight.result.md` |

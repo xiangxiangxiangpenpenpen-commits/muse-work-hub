@@ -23,10 +23,12 @@ import contextlib
 import importlib
 import io
 import json
+import math
 import os
 import queue
 import sys
 import threading
+import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any, Callable
@@ -117,6 +119,11 @@ class Backend:
         self.nodes_mod = None
         self.health_mod = None
         self.apply_mod = None
+        self.refresh_timeout = self._timeout_setting("USENV_GUI_REFRESH_TIMEOUT", 40.0, 45.0)
+        self.probe_timeout = self._timeout_setting("USENV_GUI_PROBE_TIMEOUT", 4.0, 5.0)
+        self.refresh_max_workers = 6
+        self.last_refresh_note = ""
+        self.last_refresh_timed_out = False
         self._detect()
 
     # -- 模式探测 ----------------------------------------------------------
@@ -155,45 +162,185 @@ class Backend:
         return self.mode == "demo"
 
     # -- 节点与检测 --------------------------------------------------------
-    def refresh(self) -> list[dict]:
-        """返回可显示的节点行：name/region/latency/speed/best/ok。"""
-        rows: list[dict] = []
+    @staticmethod
+    def _timeout_setting(name: str, default: float, maximum: float) -> float:
+        try:
+            value = float(os.environ.get(name, str(default)))
+        except ValueError:
+            value = default
+        if not math.isfinite(value) or value <= 0:
+            value = default
+        return min(maximum, max(0.05, value))
+
+    @staticmethod
+    def _refresh_row(index: int, node: Any, result: Any, note: str = "") -> dict:
+        return {
+            "index": index,
+            "name": _attr(node, "name", "?"),
+            "region": _attr(node, "region", "US"),
+            "latency": _attr(result, "latency_ms"),
+            "speed": _attr(result, "speed_mbps"),
+            "best": False,
+            "ok": bool(_attr(result, "ok", False)),
+            "note": note,
+        }
+
+    def _ordered_refresh_rows(self, entries: list[tuple[int, Any, Any, str]]) -> list[dict]:
+        """复用 health 的 60/40 评分口径；绝不为了选最优再次探测。"""
+        scorer = getattr(self.health_mod, "score_breakdown", None)
+        available = [result for _, _, result, _ in entries if result is not None]
+
+        def score(entry: tuple[int, Any, Any, str]) -> float:
+            result = entry[2]
+            if result is None or not bool(_attr(result, "ok", False)):
+                return -1.0
+            if callable(scorer):
+                try:
+                    return float(scorer(result, available).get("total", -1.0))
+                except Exception:
+                    pass
+            latency = _attr(result, "latency_ms")
+            return -float(latency) if isinstance(latency, (int, float)) else -1.0
+
+        ordered = sorted(entries, key=lambda entry: (-score(entry), entry[0]))
+        best_index = next((index for index, _, result, _ in ordered
+                           if result is not None and bool(_attr(result, "ok", False))), None)
+        rows = [self._refresh_row(index, node, result, note)
+                for index, node, result, note in ordered]
+        for row in rows:
+            row["best"] = row["index"] == best_index
+        return rows
+
+    def refresh(self, progress: Callable[[list[dict]], None] | None = None) -> list[dict]:
+        """每节点只测一次，逐条回流；总超时返回已完成部分，不抛超时异常。"""
+        self.last_refresh_timed_out = False
+        self.last_refresh_note = ""
         if self.mode in ("real", "dry-run") and self.nodes_mod and self.health_mod:
+            deadline = time.monotonic() + self.refresh_timeout
             try:
-                sources = self.nodes_mod.discover_configs()
-                nodes: list[Any] = []
-                for src in sources:
-                    nodes.extend(self.nodes_mod.load_nodes(src) or [])
-                results = self.health_mod.rank(nodes) or []
-                best_node = self.health_mod.best(nodes)
-                best_name = _attr(best_node, "name") if best_node is not None else None
-                for r in results:
-                    n = _attr(r, "node")
-                    rows.append({
-                        "name": _attr(n, "name", "?"),
-                        "region": _attr(n, "region", "US"),
-                        "latency": _attr(r, "latency_ms"),
-                        "speed": _attr(r, "speed_mbps"),
-                        "best": _attr(n, "name") == best_name,
-                        "ok": bool(_attr(r, "ok", False)),
-                    })
-                self._log(f"[{_stamp()}] 重新检测完成：{len(rows)} 个美国节点（真实引擎）")
+                discovery_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
+
+                def discover() -> None:
+                    try:
+                        sources = self.nodes_mod.discover_configs()
+                        loaded: list[Any] = []
+                        for src in sources:
+                            loaded.extend(self.nodes_mod.load_nodes(src) or [])
+                    except Exception as exc:
+                        discovery_queue.put(("error", exc))
+                    else:
+                        discovery_queue.put(("ok", loaded))
+
+                threading.Thread(target=discover, name="usenv-discover", daemon=True).start()
+                try:
+                    discovery_state, discovery_value = discovery_queue.get(
+                        timeout=max(0.001, deadline - time.monotonic()))
+                except queue.Empty:
+                    self.last_refresh_timed_out = True
+                    self.last_refresh_note = (
+                        f"部分节点未测完：配置发现/加载超过总上限 {self.refresh_timeout:g} 秒；"
+                        "本轮没有已完成节点结果"
+                    )
+                    self._log(f"[{_stamp()}] {self.last_refresh_note}")
+                    return []
+                if discovery_state == "error":
+                    raise discovery_value
+                nodes: list[Any] = discovery_value
+
+                # health 的 socket/urlopen 超时只降不升；外层硬上限还能覆盖 DNS/假后端卡死。
+                try:
+                    current = float(getattr(self.health_mod, "CONNECT_TIMEOUT", self.probe_timeout))
+                    if not math.isfinite(current) or current <= 0 or current > self.probe_timeout:
+                        self.health_mod.CONNECT_TIMEOUT = self.probe_timeout
+                except (TypeError, ValueError):
+                    self.health_mod.CONNECT_TIMEOUT = self.probe_timeout
+
+                entries: list[tuple[int, Any, Any, str]] = []
+                result_queue: queue.Queue[tuple[int, Any, Any, str]] = queue.Queue()
+                active: dict[int, float] = {}
+                next_index = 0
+
+                def publish() -> None:
+                    if progress is not None:
+                        progress([dict(row) for row in self._ordered_refresh_rows(entries)])
+
+                def probe_one(index: int, node: Any) -> None:
+                    try:
+                        result = self.health_mod.probe(node)
+                    except Exception as exc:
+                        result_queue.put((index, node, None, f"探测异常：{type(exc).__name__}"))
+                    else:
+                        result_queue.put((index, node, result, ""))
+
+                while next_index < len(nodes) or active:
+                    now = time.monotonic()
+                    if now >= deadline:
+                        break
+                    while (next_index < len(nodes) and len(active) < self.refresh_max_workers
+                           and time.monotonic() < deadline):
+                        node = nodes[next_index]
+                        active[next_index] = time.monotonic()
+                        threading.Thread(target=probe_one, args=(next_index, node),
+                                         name=f"usenv-probe-{next_index}", daemon=True).start()
+                        next_index += 1
+
+                    now = time.monotonic()
+                    for index, started_at in list(active.items()):
+                        if now - started_at >= self.probe_timeout:
+                            active.pop(index, None)
+                            entries.append((index, nodes[index], None, "单节点探测超时"))
+                            publish()
+
+                    if not active and next_index >= len(nodes):
+                        break
+                    now = time.monotonic()
+                    remaining = deadline - now
+                    if remaining <= 0:
+                        break
+                    if active:
+                        remaining = min(remaining, max(
+                            0.001, min(started_at + self.probe_timeout for started_at in active.values()) - now))
+                    try:
+                        index, node, result, note = result_queue.get(timeout=remaining)
+                    except queue.Empty:
+                        continue
+                    if active.pop(index, None) is None:
+                        continue  # 单节点/整批超时后的迟到结果，不回填、不冒充本轮完成。
+                    entries.append((index, node, result, note))
+                    publish()
+
+                rows = self._ordered_refresh_rows(entries)
+                completed = len(rows)
+                total = len(nodes)
+                untested = total - completed
+                failed = sum(1 for row in rows if not row["ok"])
+                self.last_refresh_timed_out = untested > 0
+                if untested:
+                    self.last_refresh_note = (
+                        f"部分节点未测完：已返回 {completed}/{total} 个已完成结果，"
+                        f"{untested} 个未测或未完成；总上限 {self.refresh_timeout:g} 秒"
+                    )
+                else:
+                    self.last_refresh_note = (
+                        f"节点检测完成：{completed}/{total} 个，可用 {completed - failed} 个，"
+                        f"失败/超时 {failed} 个"
+                    )
+                self._log(f"[{_stamp()}] {self.last_refresh_note}")
                 return rows
             except Exception as exc:
                 self._log(f"[{_stamp()}] 真实检测失败：{exc}；本次不显示编造数据")
                 raise RuntimeError(f"检测失败：{exc}") from exc
 
         # DEMO：假数据，字段值一眼可辨
-        for n in _DEMO_NODES:
-            rows.append({
-                "name": n.name,
-                "region": n.region,
-                "latency": _DEMO_LATENCY[n.name],
-                "speed": _DEMO_SPEED[n.name],
-                "best": n.name == _DEMO_NODES[0].name,
-                "ok": True,
-            })
-        self._log(f"[{_stamp()}] 重新检测完成：{len(rows)} 个演示节点（DEMO，非真实节点）")
+        rows = []
+        for index, n in enumerate(_DEMO_NODES):
+            result = _DemoProbe(n, _DEMO_LATENCY[n.name], _DEMO_SPEED[n.name], True)
+            rows.append(self._refresh_row(index, n, result))
+        rows[0]["best"] = True
+        self.last_refresh_note = f"重新检测完成：{len(rows)} 个演示节点（DEMO，非真实节点）"
+        if progress is not None:
+            progress([dict(row) for row in rows])
+        self._log(f"[{_stamp()}] {self.last_refresh_note}")
         return rows
 
     def best_node(self) -> Any:
@@ -654,23 +801,34 @@ class App(_TkBase):
             msg = (f"当前为{self.backend.mode}模式，“{action}”不会改动系统。\n确定继续演示吗？")
         return messagebox.askokcancel("权限确认", msg, parent=self)
 
+    def _render_nodes(self, rows: list[dict]) -> None:
+        self.tree.delete(*self.tree.get_children())
+        for r in rows:
+            flag = "★ 最优" if r["best"] else ("可用" if r["ok"] else "不可用")
+            if not r["ok"] and "超时" in r.get("note", ""):
+                flag = "超时"
+            iid = self.tree.insert("", "end", values=(
+                r["name"], r["region"], self._fmt(r["latency"]),
+                self._fmt(r["speed"]), flag,
+            ))
+            if r["best"]:
+                self.tree.item(iid, tags=("best",))
+        self.tree.tag_configure("best", foreground="#0a7d28")
+
     def _safe_refresh(self, initial: bool = False) -> None:
         if self._busy:
             return
         self._busy_ui(True)
+        self.tree.delete(*self.tree.get_children())
         if not initial:
             self._log(f"[{_stamp()}] 用户点击：重新检测")
 
+        def progress(rows: list[dict]) -> None:
+            snapshot = [dict(row) for row in rows]
+            self._queue.put(lambda: self._render_nodes(snapshot))
+
         def done(rows: list[dict]) -> None:
-            self.tree.delete(*self.tree.get_children())
-            for r in rows:
-                iid = self.tree.insert("", "end", values=(
-                    r["name"], r["region"], self._fmt(r["latency"]),
-                    self._fmt(r["speed"]), "★ 最优" if r["best"] else ("可用" if r["ok"] else "不可用"),
-                ))
-                if r["best"]:
-                    self.tree.item(iid, tags=("best",))
-            self.tree.tag_configure("best", foreground="#0a7d28")
+            self._render_nodes(rows)
             # 顺带刷新只读状态
             try:
                 st = self.backend.status()
@@ -680,9 +838,13 @@ class App(_TkBase):
                 pass  # 状态失败已记日志，不阻断节点列表
             self._busy_ui(False)
             if not initial:
-                messagebox.showinfo("检测完成", f"检测到 {len(rows)} 个节点，详见列表与日志。", parent=self)
+                note = self.backend.last_refresh_note or f"检测到 {len(rows)} 个节点"
+                if self.backend.last_refresh_timed_out:
+                    messagebox.showwarning("部分检测完成", note, parent=self)
+                else:
+                    messagebox.showinfo("检测完成", note, parent=self)
 
-        self._async(self.backend.refresh, done)
+        self._async(lambda: self.backend.refresh(progress), done)
 
     def on_refresh(self) -> None:
         self._safe_refresh()
