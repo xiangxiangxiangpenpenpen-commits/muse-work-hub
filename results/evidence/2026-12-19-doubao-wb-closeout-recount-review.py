@@ -101,6 +101,12 @@ def check_name(line: str) -> str:
     return re.sub(r" (?:PASS|FAIL)(?: ·.*)?$", "", line)
 
 
+def failed_check_names(lines: list[str]) -> list[str]:
+    """返回不带 CHECK 前缀/状态的失败名，与 expected_failures 使用同一名称域。"""
+    return [check_name(line).removeprefix("CHECK ") for line in lines
+            if re.search(r" FAIL(?: ·.*)?$", line)]
+
+
 def expected_verify_v01(system: str) -> tuple[int, int, int] | None:
     """Windows 的 tkinter 为已知 SKIP；Linux 全通过；其它平台不显式放行。"""
     normalized = system.strip().lower()
@@ -212,20 +218,23 @@ with worktrees([("recount", RECOUNT_COMMIT), ("closeout", CLOSEOUT_COMMIT)]) as 
                     and "WB_APPEND_CLOSEOUT_REVIEW PASS · failures=0" in prior_text
                     and prior_text == prior_stored)
     elif system == "Windows":
-        # 前置脚本仍有既知平台断言：此处只接受精确的 rc=1 + 三项失败，且17项名称序列不变。
+        # WorkBuddy Windows实跑+内层源码证实：Windows下main的linux_only=0，故第四项断言必FAIL。
+        # 仅接受精确的rc=1与四项失败；实际/预期均统一为不带CHECK前缀的名称域。
         expected_failures = [
             "main rc0 and every emitted CHECK passes",
             "main output exact match",
+            "Windows 33 CHECK claim requires correction",
             "regression verify_v01",
         ]
-        prior_failed = [check_name(line) for line in prior_checks
-                        if re.search(r" FAIL(?: ·.*)?$", line)]
+        prior_failed = failed_check_names(prior_checks)
         prior_ok = (prior.returncode == 1 and len(prior_checks) == 17
                     and prior_names == stored_names
                     and prior_failed == expected_failures
                     and all(re.search(r" (?:PASS|FAIL)(?: ·.*)?$", line) for line in prior_checks)
-                    and "WB_APPEND_CLOSEOUT_REVIEW FAIL · failures=3" in prior_text)
-        print(f"PRIOR_CLOSEOUT_WINDOWS_GUARD rc_expected=1 · expected_failures={prior_failed}")
+                    and "WB_APPEND_CLOSEOUT_REVIEW FAIL · failures=4" in prior_text)
+        print("PRIOR_CLOSEOUT_WINDOWS_GUARD rc_expected=1")
+        print(f"PRIOR_CLOSEOUT_ACTUAL_FAILURES={prior_failed}")
+        print(f"PRIOR_CLOSEOUT_EXPECTED_FAILURES={expected_failures}")
         print("PRIOR_CLOSEOUT_STORED_COMPARISON=SKIP · Linux存档含平台行；Windows仅比对17项CHECK名称序列")
     else:
         prior_ok = False

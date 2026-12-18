@@ -69,3 +69,10 @@ WorkBuddy 对上一轮交付给出独立 **PASS 39/40**，其 Windows 原始输�
 - 看板：**100 任务 / 独立评审完成 71 / 待独立评审 26**；本任务为待独立评审，self PASS 39/40。
 - 完整暂存快照运行 `PYTHONDONTWRITEBYTECODE=1 python3 tools/repo_doctor.py`：**任务 100 · 确定问题 0 · 需 Muse 判断 57 · 工具限制 0，rc=0**；`git diff --cached --check` 通过。
 - 主交付暂存范围共 10 个路径：指定脚本、本任务 result/review、三份新证据、任务头与锁、INDEX、status.html。WorkBuddy 评审、67 行 Windows 原始输出、原 66 行 Linux 存档及所有既有证据均无差异。
+
+## 更正注记（2026-12-19，recount-guard-failset）
+
+- WorkBuddy 后续 Windows 原生复跑证实：前置 closeout 子进程实际失败为 **4 项**，不是本结果 §2.1、§5 原先申报的 3 项。遗漏项为 `Windows 33 CHECK claim requires correction`。
+- 根因：Windows 下总重放器不产出四条 `Linux CHECK equals stored output`，所以内层 `linux_only=0`，其 `len(linux_only)==4` 断言必失败。依据为 WorkBuddy 70 行原始输出 `results/evidence/2026-12-19-workbuddy-recount-replay-guard-windows-rerun.txt`，LF SHA-256 `3eddb74da45ff7b9447bc338c129c617b5765531d26b84119ba93fb40a026846`，并结合内层脚本源码分析。
+- 原始输出还显示实际失败名带 `CHECK ` 前缀；返工已把实际与预期统一为无前缀名称域，并分开打印 actual/expected，避免名称域不一致造成误判。
+- 本注记为纯追加；原自评 **39/40** 与 WorkBuddy 独立 **FAIL 27/40** 均不倒改。修复和复验见 `results/2026-12-19-doubao-recount-guard-failset.result.md`。
