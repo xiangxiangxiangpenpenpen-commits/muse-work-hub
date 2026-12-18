@@ -1,0 +1,115 @@
+WB_APPEND_RULE_REVIEWS_REPLAY · fixed commits · temporary detached worktrees
+PLATFORM=Linux · PYTHON=3.12.11
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE · WINDOWS_NATIVE=NOT_CLAIMED
+ROOT_POLICY=每份旧脚本均位于其临时工作树 results/evidence/，由 parents[2] 定位该工作树根
+WORKTREES=READY count=4 · paths=TEMP_REDACTED · commits=556cf49,eca18bb,1182ac8,425e4ef
+
+== MAIN v69@556cf49 ==
+LF_SHA256 results/evidence/2026-12-19-doubao-sandbox-replay-v2.py 16725cf724c038787b8c813a90033cf2e11474520a4ec619e48bf255aea07b6e · lines=407
+CHECK PAIR_HASH results/evidence/2026-12-19-doubao-sandbox-replay-v2.py PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-sandbox-replay-v2.txt b1cabf26e13669de7305b21703b786426bf79969d95b98269056a166ace400aa · lines=240
+CHECK PAIR_HASH results/evidence/2026-12-19-doubao-sandbox-replay-v2.txt PASS
+RUN v69@556cf49 rc=0 · CHECK=69 PASS=69 FAIL=0
+SANDBOX_REPLAY_V2 · append-only history + platform-guarded verify_v01
+CHECK direct verify_v01 rc=0 and platform summary PASS · actual=(8, 0, 0) expected=(8, 0, 0) platform=Linux
+SANDBOX_REPLAY_V2 PASS · failures=0
+CHECK v69@556cf49 main rc0/count/all-pass PASS
+CHECK v69@556cf49 Linux CHECK equals stored output PASS
+
+== MAIN v74@eca18bb ==
+LF_SHA256 results/evidence/2026-12-19-doubao-sandbox-replay-v2.py 0330e30ce4994cd12763f77352a2ac615e5c6fdeab1d1f4a70d484dfb1ceb8e5 · lines=427
+CHECK PAIR_HASH results/evidence/2026-12-19-doubao-sandbox-replay-v2.py PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-sandbox-replay-v2.txt 0e090ff4599d09e9dcbf8393496ff8feb44a2ea551017b234c593ed1e3c44446 · lines=245
+CHECK PAIR_HASH results/evidence/2026-12-19-doubao-sandbox-replay-v2.txt PASS
+RUN v74@eca18bb rc=0 · CHECK=74 PASS=74 FAIL=0
+SANDBOX_REPLAY_V2 · append-only history + platform-guarded verify_v01
+CHECK direct verify_v01 rc=0 and platform summary PASS · actual=(8, 0, 0) expected=(8, 0, 0) platform=Linux
+SANDBOX_REPLAY_V2 PASS · failures=0
+CHECK v74@eca18bb main rc0/count/all-pass PASS
+CHECK v74@eca18bb Linux CHECK equals stored output PASS
+
+== MAIN v74@1182ac8 ==
+LF_SHA256 results/evidence/2026-12-19-doubao-sandbox-replay-v2.py 0330e30ce4994cd12763f77352a2ac615e5c6fdeab1d1f4a70d484dfb1ceb8e5 · lines=427
+CHECK PAIR_HASH results/evidence/2026-12-19-doubao-sandbox-replay-v2.py PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-sandbox-replay-v2.txt 0e090ff4599d09e9dcbf8393496ff8feb44a2ea551017b234c593ed1e3c44446 · lines=245
+CHECK PAIR_HASH results/evidence/2026-12-19-doubao-sandbox-replay-v2.txt PASS
+RUN v74@1182ac8 rc=0 · CHECK=74 PASS=74 FAIL=0
+SANDBOX_REPLAY_V2 · append-only history + platform-guarded verify_v01
+CHECK direct verify_v01 rc=0 and platform summary PASS · actual=(8, 0, 0) expected=(8, 0, 0) platform=Linux
+SANDBOX_REPLAY_V2 PASS · failures=0
+CHECK v74@1182ac8 main rc0/count/all-pass PASS
+CHECK v74@1182ac8 Linux CHECK equals stored output PASS
+
+== MAIN v76@425e4ef ==
+LF_SHA256 results/evidence/2026-12-19-doubao-sandbox-replay-v2.py ce73561b7f040e2fdafb5bd86db0174cdd9ec35f2f73feb9d70a2cafdf4f9b9a · lines=436
+CHECK PAIR_HASH results/evidence/2026-12-19-doubao-sandbox-replay-v2.py PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-sandbox-replay-v2.txt 7e914d1fd019d371c05390ea59d8180dfc23911e8694af17b55bc02d1e99ea24 · lines=247
+CHECK PAIR_HASH results/evidence/2026-12-19-doubao-sandbox-replay-v2.txt PASS
+RUN v76@425e4ef rc=0 · CHECK=76 PASS=76 FAIL=0
+SANDBOX_REPLAY_V2 · append-only history + platform-guarded verify_v01
+CHECK direct verify_v01 rc=0 and platform summary PASS · actual=(8, 0, 0) expected=(8, 0, 0) platform=Linux
+SANDBOX_REPLAY_V2 PASS · failures=0
+CHECK v76@425e4ef main rc0/count/all-pass PASS
+CHECK v76@425e4ef Linux CHECK equals stored output PASS
+
+== ZERO REGRESSION CHAINS ==
+CHECK 69_to_74 remove 06-10 exact PASS
+CHECK 74_to_76 remove 11-12 exact PASS
+CHECK two 74 commits same script behavior PASS
+ZERO_REGRESSION_69_TO_74=IDENTICAL · 69 lines
+ZERO_REGRESSION_74_TO_76=IDENTICAL · 74 lines
+
+== ROUND 1 WINDOWS EVIDENCE (read-only; not native replay) ==
+WINDOWS_EVIDENCE results/evidence/2026-12-19-workbuddy-replay-prefix-strict-windows-verify.txt · lines=245 sha=6e1aec1e264886397777382a32dedab04e11d34bc746c37faae7bb87fb0b535e
+WINDOWS_EVIDENCE_CHECKS total=74 PASS=74 FAIL=0 FAIL_tokens=5
+CHECK WINDOWS_EVIDENCE_HASH 74 PASS
+CHECK WINDOWS_EVIDENCE_INTERNAL 74 PASS
+
+== ROUND 1 INDEPENDENT EDGE PROBE ==
+PROBE W1 空格前缀续写拒绝: PASS
+PROBE W2 历史带尾换行等值通过: PASS
+PROBE W3 尾换行后行内续写拒绝: PASS
+PROBE W4 CRLF 历史 + LF 追加通过: FAIL
+PROBE W5 中段删除拒绝: PASS
+PROBE W6 截断拒绝: PASS
+PROBE W7 空历史例外通过: PASS
+PROBE W8 追加纯空行通过: PASS
+PROBE W9 CR 归一后追加通过: PASS
+PROBE W10 倒写拒绝: PASS
+CHECK round1 probe rc1 and W4 only failure PASS
+WORKBUDDY_PREFIX_STRICT_EDGE FAIL · 9/10 · expected historical defect
+
+== ROUND 2 WINDOWS EVIDENCE (read-only; not native replay) ==
+WINDOWS_EVIDENCE results/evidence/2026-12-19-workbuddy-append-rule-trailing-newline-windows-verify.txt · lines=247 sha=a4b4872c48bcd88f5d1bfbfbda8cd068f6d2b8f7943f72934971a6689671c7ee
+WINDOWS_EVIDENCE_CHECKS total=76 PASS=76 FAIL=0 FAIL_tokens=5
+CHECK WINDOWS_EVIDENCE_HASH 76 PASS
+CHECK WINDOWS_EVIDENCE_INTERNAL 76 PASS
+
+== ROUND 2 INDEPENDENT EDGE PROBE ==
+CHECK T1 CRLF历史+LF新行直接追加通过(上轮W4闭环) PASS
+CHECK T2 尾换行历史追加多行通过 PASS
+CHECK T3 尾换行历史等值通过 PASS
+CHECK T4 尾换行历史新行首字符通过 PASS
+CHECK X1 尾换行历史末行行内续写拒绝 PASS
+CHECK X2 尾换行历史缺尾换行拒绝 PASS
+CHECK X3 尾换行历史中间插行拒绝 PASS
+CHECK X4 余量CR归一为换行开头通过 PASS
+CHECK X5 无尾换行行内续写仍拒绝 PASS
+CHECK X6 无尾换行换行开头追加仍通过 PASS
+CHECK X7 空历史通过 PASS
+CHECK X8 尾换行历史CRLF余量通过 PASS
+CHECK round2 probe rc0 and 12/12 PASS
+WORKTREE_CLEANUP v69 rc=0
+WORKTREE_CLEANUP v74review rc=0
+WORKTREE_CLEANUP v74base rc=0
+WORKTREE_CLEANUP v76review rc=0
+
+== DELIVERY SCOPES ==
+CHECK 7b1edc9 exact 8-path scope PASS
+CHECK c95b863 exact 8-path scope PASS
+REVIEW_COMMIT eca18bb files=7
+CHECK eca18bb review/evidence/task/board 7-path scope PASS
+REVIEW_COMMIT 425e4ef files=7
+CHECK 425e4ef review/evidence/task/board 7-path scope PASS
+
+WB_APPEND_RULE_REVIEWS_REPLAY PASS · failures=0

@@ -1,6 +1,6 @@
 # 任务结果索引（评审闸门口径）
 
-生成于 2026-12-19 04:08:42 +0900；由 `python3 tools/status_board.py` 刷新。
+生成于 2026-12-19 03:29:21 +0800；由 `python3 tools/status_board.py` 刷新。
 
 完成需结果正文非空、VERDICT 存在、任务名匹配，并由 Muse / 第三方独立评审 PASS 且总分为 24–40；纯自评与 fallback 不计完成。
 
@@ -100,9 +100,9 @@
 | 2026-12-18-workbuddy-sandbox-feasibility-review | 待独立评审 | self · PASS · 39/40 | — | `2026-12-18-workbuddy-sandbox-feasibility-review.result.md` |
 | 2026-12-18-workbuddy-usenv-real-machine-fixes | 已完成 | self · PASS · 38/40 | 第三方 · PASS · 38/40 | `2026-12-18-workbuddy-usenv-real-machine-fixes.result.md` |
 | 2026-12-19-doubao-append-rule-trailing-newline | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-19-doubao-append-rule-trailing-newline.result.md` |
-| 2026-12-19-doubao-replay-prefix-strict | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 38/40 | `2026-12-19-doubao-replay-prefix-strict.result.md` |
+| 2026-12-19-doubao-replay-prefix-strict | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-19-doubao-replay-prefix-strict.result.md` |
 | 2026-12-19-doubao-sandbox-replay-v2 | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-19-doubao-sandbox-replay-v2.result.md` |
-| 2026-12-19-doubao-wb-append-rule-reviews | 已派发 | — | — | （缺失） |
+| 2026-12-19-doubao-wb-append-rule-reviews | 待独立评审 | self · PASS · 39/40 | — | `2026-12-19-doubao-wb-append-rule-reviews.result.md` |
 
 ## 作废占位（不计任务完成）
 
