@@ -1,0 +1,19 @@
+SCOPE_CHECK_TIME=2026-12-18T15:02:45+08:00
+FOUR_ROUTES=PASS
+FOUR_DIMENSIONS=PASS
+RECOMMENDATION=PASS
+OWNER_DECISION=PASS
+PENDING_FACTS=PASS
+COMMON_SECURITY=PASS
+REVIEW_FIRST_LINE=PASS
+CANONICAL_INDEX=PASS
+WORKTREE_STATUS:
+ M results/INDEX.md
+ M status.html
+ D tasks/2026-12-18-doubao-sandbox-edition-feasibility.claim.json
+ M tasks/2026-12-18-doubao-sandbox-edition-feasibility.md
+?? results/2026-12-18-doubao-sandbox-edition-feasibility.md
+?? results/2026-12-18-doubao-sandbox-edition-feasibility.result.md
+?? results/2026-12-18-doubao-sandbox-edition-feasibility.review.md
+?? results/evidence/2026-12-18-doubao-sandbox-edition-feasibility-scope-check.txt
+FORBIDDEN_SCOPE_DIFF=NONE

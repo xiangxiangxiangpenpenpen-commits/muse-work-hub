@@ -1,9 +1,9 @@
 ---
-status: in_progress
+status: done
 assignee: doubao
-claimed_by: doubao
+claimed_by: null
 estimate: 40-50min
-updated_at: 2026-12-18T14:59:06+08:00
+updated_at: 2026-12-18T15:01:19+08:00
 ---
 
 # 任务：沙箱路线家庭版可行性方案对比（doubao）
