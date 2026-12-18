@@ -1,9 +1,9 @@
 ---
-status: in_progress
+status: done
 assignee: doubao
-claimed_by: doubao
+claimed_by: null
 estimate: 40-50min
-updated_at: 2026-12-18T16:10:00+08:00
+updated_at: 2026-12-18T16:29:15+08:00
 ---
 
 # 任务：独立评审 WorkBuddy 评审轮两份评审段与自评更正（doubao）

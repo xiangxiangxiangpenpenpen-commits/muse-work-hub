@@ -1,0 +1,70 @@
+评审对象：WorkBuddy 16:05 轮两份独立评审段与 39→38 自评更正
+评审时点：941c2b8（独立 detached worktree；未使用后续 mihomo 修复源码）
+执行环境：Linux 云端；PYTHONDONTWRITEBYTECODE=1；无网络、无系统修改、无 Windows 实跑
+
+[探针编写/校正记录，保留失败]
+1. 首次运行 rc=1：ModuleNotFoundError: No module named 'us_env.config'。评审脚本误写导入路径；改为实际 Node 所在 us_env.nodes，未改产品代码。
+2. 第二次运行 rc=1：E2_EMPTY_TZ_FAIL_CLOSED=FAIL。原因是评审脚本把 note 错设为完全等于“当前时间配置无法确认”，忽略 _report 的 dry-run 前缀。只读诊断实际为：
+   ok=False
+   errors=['TIME_STATE_INVALID']
+   note='dry-run：仅内存状态模型，未修改真实时区/NTP，未进行真实同步；当前时间配置无法确认'
+   raw_id_present=False
+   随后仅把断言改为“包含错误文案且不包含 raw id”，产品语义未改。
+3. 第三次运行 rc=1：评审脚本按 WorkBuddy 声明预期 v0.3 哈希表为 9 行，实际为 10 行，触发 TABLE_COUNT=FAIL。最终脚本改为复算实际 10 行并显式检查该计数差异。
+
+[最终交叉复核命令]
+python3 results/evidence/2026-12-18-doubao-wb-review-round-review.py --root /tmp/muse-wb-review-round-941c2b8
+
+[最终原始输出]
+REVIEW_ROOT=/tmp/muse-wb-review-round-941c2b8
+REVIEW_TARGET=941c2b8
+REVIEW_TARGET_IS_941C2B8=PASS
+VALID_FIELD_MAPPING=PASS
+BAD_RESPONSE_REJECTION=PASS
+HTTPS_FIRST_NO_FALLBACK=PASS
+FALLBACK_ORDER=PASS
+HTTP_ERROR_READABLE_NO_URL=PASS
+INVALID_COUNTRY_CODE_NORMALIZATION: HTTPS='' FALLBACK='JPN'
+INVALID_COUNTRY_CODE_FINDING_REPRODUCED=PASS
+STATIC_MINICONDA_SKIPS_TK_PROBE=PASS
+STATIC_PYEXE_UNQUOTED=PASS
+REVIEW_PROBES_COMPLETE=6/6 + 2 static findings; no network/system changes
+ORIGINAL_PROBE_REPLAY=PASS
+ORIGINAL_PROBE_RC=0 PASS_ASSERTIONS=8
+E1_LOWER_NON_US_RAW_ID=PASS
+E2_EMPTY_TZ_FAIL_CLOSED=PASS
+E2_VALIDATE_ORIGINAL_REJECTS_EMPTY=PASS
+E3_FAILED_RESTORE_RAW_ID=PASS
+E4_US_MAPPING_NO_RAW_ID=PASS
+E5_PURE_HELPER_BOTH_BRANCHES=PASS
+EDGE_PROBES=E1-E5 PASS; no network/system changes
+2026-12-18-doubao-real-machine-fixes-review.result.md_TABLE_COUNT=PASS
+HASH_us-env/us_env/apply.py=PASS
+HASH_us-env/start.bat=PASS
+HASH_results/evidence/2026-12-18-doubao-real-machine-fixes-review.py=PASS
+HASH_results/evidence/2026-12-18-doubao-real-machine-fixes-review.txt=PASS
+HASH_results/evidence/2026-12-18-doubao-real-machine-fixes-review-regression.txt=PASS
+HASH_TABLE_VERIFIED=2026-12-18-doubao-real-machine-fixes-review.result.md:5/5
+2026-12-18-doubao-v03-tz-rawid.result.md_TABLE_COUNT=PASS
+HASH_us-env/us_env/main.py=PASS
+HASH_us-env/us_env/time_sync.py=PASS
+HASH_us-env/us_env/browser_profile.py=PASS
+HASH_results/evidence/2026-12-18-doubao-v03-tz-rawid-selftest.txt=PASS
+HASH_results/evidence/2026-12-18-doubao-v03-tz-rawid-contract.txt=PASS
+HASH_results/evidence/2026-12-18-doubao-v03-tz-rawid-realcheck.txt=PASS
+HASH_results/evidence/2026-12-18-doubao-v03-tz-rawid-apply.txt=PASS
+HASH_results/evidence/2026-12-18-doubao-v03-tz-rawid-dns.txt=PASS
+HASH_results/evidence/2026-12-18-doubao-v03-tz-rawid-verify-v01.txt=PASS
+HASH_results/evidence/2026-12-18-doubao-v03-tz-rawid-repo-doctor.txt=PASS
+HASH_TABLE_VERIFIED=2026-12-18-doubao-v03-tz-rawid.result.md:10/10
+V03_HASH_COUNT_DISCREPANCY_REPRODUCED=PASS
+FINDING_V03_HASH_DECLARED=9 ACTUAL_TABLE_ROWS=10; all ten actual hashes verified
+ARITHMETIC_39_TO_38=PASS
+HISTORY_NOT_REWRITTEN=PASS
+TZ_DELIVERY_16_FILES=PASS
+TZ_SOURCE_SCOPE_EXACT=PASS
+REVIEW_CROSS_CHECKS_COMPLETE=PASS
+CROSS_CHECK_RC=0
+
+[Windows 证据边界]
+941c2b8 未新增 Windows 四套回归原始日志，也未新增 WorkBuddy 自写 E1-E5 探针脚本/输出。本第三方未实跑 Windows，只核对评审文字、Linux 可复跑结果与既有 Windows 环境证据；不将上述声明记为本机复验。

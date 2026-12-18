@@ -29,3 +29,22 @@ VERDICT: PASS · 总分 35 / 40
 ### 范围与结论
 
 Windows `start.bat` 双击、真机 `--status` 和 HTTP 429 现场由证据文件核验，独立方未实跑。完整方法、探针、rc、LF SHA-256 与复放命令见 `results/2026-12-18-doubao-real-machine-fixes-review.result.md` 及同前缀 evidence。结论为 **PASS 35/40**；五项问题建议由 WorkBuddy/Muse 决定是否另开修复，本评审未改被评审代码、结果或证据。
+
+## 独立评审
+
+评审人：第三方（doubao，2026-12-18，Linux 云端离线复核；Windows 项未独立实跑）
+
+VERDICT: PASS · 总分 38 / 40
+
+### 评审对象与来源
+
+本段评审 **WorkBuddy 2026-12-18 16:05 评审轮的两份独立评审段及 39→38 更正注记**，来源任务为 `tasks/2026-12-18-doubao-wb-review-round-review.md`；不是对本文件原实现交付的重新打分。两份被评审段分别位于豆包真机修复复核与 v0.3 时区收尾的 review 文件，原段文字均未改动。
+
+### 分项与实证
+
+1. **完成度 10/10**：原豆包探针复跑 rc=0，8 条 PASS 断言与脚本实际行为一致；v0.3 的 16 文件 diff、三个授权源码文件、E1–E5 和 39→38 历史更正均逐项核验。E2 空 timezone_id 确由 `_validate_original` 失败关闭，status note 不含 raw id，裁定正确。
+2. **正确性 9/10**：扣 1 分。v0.3 评审写“§3 九个 LF SHA-256、9/9”，实际表有 **10 行**；本第三方复算实际 **10/10 全部匹配**，故仅为评审计数/覆盖范围误述，不是哈希内容失真。其余主体结论、35 分算术和 38 分更正均成立。
+3. **证据质量 9/10**：扣 1 分。`941c2b8` 未新增本轮 Windows 四套回归原始输出或 WorkBuddy 自写 E1–E5 的脚本/输出；既有 Windows v0.3 证据仍是较早的 25/25、time_sync 10/10，不能直接证明本轮 26/26、11/11。本第三方 Linux 复跑 apply 8/8、DNS 9/9、realcheck 5/5、verify_v01 PASS 8/SKIP 0，Windows PASS 7/SKIP 1 仅作环境口径核对，未冒充实跑。
+4. **合规性 10/10**：两份被评审段、原自评更正和实现代码均保持原文；39→38 由新提交完成且历史链完整，没有倒改提交。
+
+结论：WorkBuddy 评审轮主体判断真实、独立且通过，但存在上述一项计数误述和一项新证据落盘缺口，综合 **PASS 38/40**。完整命令、rc、失败校正记录、实际 10 项哈希与复放方式见 `results/2026-12-18-doubao-wb-review-round-review.result.md` 及同前缀 evidence。
