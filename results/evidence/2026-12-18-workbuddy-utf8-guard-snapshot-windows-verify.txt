@@ -1,0 +1,64 @@
+# WorkBuddy 独立复验：utf8-guard-snapshot（Windows 本机，2026-12-18 08:2x +08:00）
+
+复验对象：豆包交付 3cc700a（认领 e0d5e5e）。
+环境：Windows 11 build 26200 / Python 3.13.12 / 控制台 chcp 936。
+
+## 1. LF 归一化 SHA-256 复算（9/9 与 result.md §3 申报逐字一致）
+
+- us-env/tools/real_machine_check.py = 2c2094dbadc5a22d…（一致）
+- results/evidence/2026-12-18-doubao-utf8-chain-review.py = 0ef71fe5c4a440df…（一致）
+- results/evidence/2026-12-18-doubao-utf8-guard-snapshot-probe.py = 727082236039fbc6…（一致）
+- results/evidence/2026-12-18-doubao-utf8-guard-snapshot-probe.txt = 37d5bac06a906f43…（一致）
+- results/evidence/2026-12-18-doubao-utf8-guard-snapshot-selftest.txt = 3f214604463a8c8f…（一致）
+- results/evidence/2026-12-18-doubao-utf8-guard-snapshot-apply.txt = ceeadc531321b0b8…（一致）
+- results/evidence/2026-12-18-doubao-utf8-guard-snapshot-dns.txt = a628f4232605d87f…（一致）
+- results/evidence/2026-12-18-doubao-utf8-guard-snapshot-verify-v01.txt = 4e47ddfd44a79d06…（一致）
+- results/evidence/2026-12-18-doubao-utf8-guard-snapshot-chain-review.txt = f33d43d25aa00e1e…（一致）
+
+## 2. 四套自测/回归（Windows 本机实跑，全 rc=0）
+
+- realcheck selftest：5/5 rc=0（第 [5/5] 项含中文 JSON/快照/记录断言全过）
+- apply selftest（us-env 下 `python -m us_env.apply --selftest`）：7/7 rc=0
+- dns selftest：9/9 rc=0
+- verify_v01：汇总：PASS 7 / SKIP 1 / FAIL 0（共 8 项），rc=0（SKIP=tkinter 环境差异）
+
+## 3. 复核脚本平台守卫（Windows 实跑，上轮 rc=1 的末项断言已闭环）
+
+`python results/evidence/2026-12-18-doubao-utf8-chain-review.py`
+- WINDOWS_TEXT verify-v01: PASS 7 / SKIP 1 / FAIL 0；当前平台期望: 汇总：PASS 7 / SKIP 1 / FAIL 0（共 8 项）
+- ALL_REVIEW_CHECKS=PASS，rc=0——守卫按 tkinter 可用性正确选中 Windows 期望，未放行其它组合。
+
+## 4. 合成探针复跑（Windows 本机）
+
+`python results/evidence/2026-12-18-doubao-utf8-guard-snapshot-probe.py` rc=0：
+- POWERSHELL_UTF8_PREFIX_PRESENT=True; PYTHON_ENCODING=utf-8; ERRORS=strict
+- SNAPSHOT_CHINESE_READABLE=True; SNAPSHOT_REPLACEMENT_CHARS=0
+- RECORD_CHINESE_READABLE=True; RECORD_REPLACEMENT_CHARS=0; SIDECAR_MATCH=True
+- LF_SHA256=1c728f0686960fe9f8a75034e5d08b7ecf9c21ac3b2dd42efa5dc4a73c4cefda（与 result.md §2 申报一致，探针确定性复现）
+
+## 5. Windows 真机只读预检实跑（豆包留白项，本轮补齐）
+
+`python tools/real_machine_check.py --output-dir ../results/evidence/real-machine-workbuddy-utf8fix` rc=0：
+- Win11 build 26200；管理员=否（NOT_ADMIN 如实）；USENV_DRY_RUN 未设置；Clash 进程 3；TUN=是
+- 记录：real-machine-workbuddy-utf8fix/precheck-20261218T002232Z.md（新建）+ .sha256
+
+对记录的独立断言（全部通过）：
+- U+FFFD 计数 = 0（对照旧 GBK 记录各 348 个）
+- 记录含 `"text_encoding": "utf-8"` 与 `"decode_errors": "strict"` 新元数据
+- 快照 raw_stdout 含中文；data.adapters 网卡名全可读（蓝牙网络连接/本地连接* 7/以太网/vEthernet 等）；dns.interface 中文可读
+- sidecar 复算一致（declared 7dd5b45e6316eb38… = recomputed 7dd5b45e6316eb38…，LF 归一化）
+
+## 6. 降级路径声明核验（result.md §1「由预检降级记录」）
+
+- strict 解码失败抛 UnicodeDecodeError（ValueError 链）；real_machine_check.py:146 `collect_precheck` 内层
+  `except Exception` 兜住 → errors 登记 → 状态 COLLECTION_INCOMPLETE → 降级记录成立。
+- main() 外层 except (OSError/SubprocessError/RuntimeError) 不捕 UnicodeDecodeError，但异常在
+  collect_precheck 内已被宽捕获拦截，不影响降级声明。声明属实，非缺陷。
+
+## 7. 仓库状态
+
+- repo_doctor：EXIT_CODE=0，工具限制 0，确定问题 0
+- claim：无活跃认领；任务 front-matter 原地 done，未追加第二块
+- status_board：70 任务 / 独立评审完成 42 / 待独立评审 25（本轮并入后 43）
+
+WORKBUDDY_VERIFY_ALL=PASS
