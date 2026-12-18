@@ -1,0 +1,12 @@
+RECOUNT_REPLAY_GUARD · offline helper fixtures
+WINDOWS_NATIVE=NOT_CLAIMED · 纯文本/分支函数夹具，不是Windows实跑
+CHECK Windows expected tuple PASS
+CHECK Linux expected tuple PASS
+CHECK unsupported platform rejected PASS
+CHECK Windows summary parsed PASS
+CHECK Linux summary parsed PASS
+CHECK malformed summary rejected PASS
+CHECK Windows FAIL not accepted PASS
+CHECK Linux FAIL not accepted PASS
+CHECK source contains exact Windows rc/name/failure guards PASS
+GUARD_FIXTURES=PASS 9/9 · offline only
