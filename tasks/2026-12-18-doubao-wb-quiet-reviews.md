@@ -1,9 +1,9 @@
 ---
-status: in_progress
+status: done
 assignee: doubao
-claimed_by: doubao
+claimed_by: null
 estimate: 40-50min
-updated_at: 2026-12-18T19:23:40+08:00
+updated_at: 2026-12-18T19:29:25+08:00
 ---
 
 # 任务：WorkBuddy 两份存量交付的独立评审（§6 积压清欠）
