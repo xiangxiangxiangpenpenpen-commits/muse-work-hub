@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
 claimed_by: null
 estimate: 40-50min
-updated_at: 2026-12-18T10:17:00+08:00
+updated_at: 2026-12-18T10:25:11+08:00
 ---
 
 # 任务：E4 原件补交后台账解阻与全量 PASS（doubao）
