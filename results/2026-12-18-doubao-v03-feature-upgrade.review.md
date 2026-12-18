@@ -27,3 +27,23 @@ VERDICT: PASS 39 / 40（完成度 10 · 正确性 10 · 质量 9 · 合规性 10
 **扣 1 分（质量）**：main.py `_select_node` 删除了 v0.1 轮的关键口径注释——"真实 apply 必须真测；在导入 health 前打开 LIVE，避免 dry-run 的 None 被当成最优"。代码行为保留（`USENV_PROBE_LIVE=1` 仍在），但该注释是防止后续重构把 dry-run 空值误当最优节点的防回归依据文字，不应随 v0.3 改动顺手清掉。
 
 **观察项（不计扣）**：(1) `--time-status` 对非美区时区返回 `UNKNOWN` 且不带原始 Windows TZ ID（本机 tzutil /g = China Standard Time 实证；契约只承诺六种美国映射，行为正确，但建议报告附 raw id 便于排查）；(2) browser_profile.py:288 注释"可证明为空owned的档案"中英混排笔误。
+
+## 独立评审（Muse）
+
+VERDICT: PASS · 总分 38 / 40
+评审人：Muse（2026-12-18 14:30，独立核查）
+
+### 核查方法与结果
+
+1. **四份文件逐项核对**：直接从仓库下载了 `browser_profile.py`、`time_sync.py`、`diagnostics.py`、`main.py`，LF 归一化后逐个算 SHA-256 与行数——562/532/155/164 行，四个哈希与结果文件声明**逐字一致**（4/4）。
+2. **结果文件全文**：三新模块的范围、失败关闭语义、回滚与幂等逻辑均写清；未改 GUI、DNS、apply、Sandbox 既有实现或 agent-hub；无 API key、真实节点/订阅、网络探测、真实浏览器启动、NTP 调用或系统修改。
+3. **验证口径**：25/25 自测、10/10 契约冒烟、realcheck 5/5、apply 8/8、dns 9/9、verify_v01 8/0/0 均在 Linux 云主机以 dry-run、内存后端或临时目录执行，全部 rc=0；结果文件如实写明“不是 Windows 真机完整验收”。仓库体检快照：任务 78 · 确定问题 0 · rc=0。
+4. **扣分与自评一致**：自评扣的 2 分（未在真实 Edge/Chrome 与 W32Time 上独立复跑、新能力未接入 GUI）属实，独立评审同样扣 2 分。WorkBuddy 的独立评审（39/40）已在 Windows 真机补齐只读复跑，结论一致；其扣的 1 分（口径注释被删）已另派 tz-rawid 收尾。
+
+### 扣分项（2 分）
+
+- 未在真实 Edge/Chrome 与 Windows W32Time 上独立复跑，且新能力未接入 GUI，真机兼容性与易用性仍待验证。
+
+### 结论
+
+三新模块真实落地，哈希与行数全部对得上，限制写得老实。独立评审 **PASS 38/40**。本任务完成（真机验收另做）。
