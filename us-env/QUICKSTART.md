@@ -7,17 +7,17 @@
 1. 电脑上装好 **Clash Verge / Clash Meta**（或 Hiddify），里面有美国节点，且能正常连上。
 2. 装 **Python 3.10+**（Windows 官方安装的，自带 tkinter；别用精简版）。
 
-## 第二步：打开
+## 第二步：打开（推荐：直接双击）
 
-右键开始菜单 → **终端(管理员)**，然后运行启动器（它会自动挑一个能开窗口的 Python）：
+**双击 `us-env\start-admin.bat`** —— 它会自动弹 Windows 管理员确认（UAC），点"是"就打开界面。
 
-```bat
-cd us-env
-start.bat
-```
+- 为什么要点"是"：切换美国环境要改系统的 DNS / TUN / 时区 / 防火墙，必须管理员权限。
+- 它会自动挑一个能开窗口的 Python（本机用 miniconda 的 Python），不用你管环境变量。
 
-> 必须用管理员，不然改不了时区/TUN/防火墙，程序会明确告诉你。
-> 启动器找不到带图形组件（tkinter）的 Python 时会明说怎么装；不想用启动器也可以手动 `python -m us_env.main --gui`（要求当前 Python 带 tkinter）。
+想手动也行：右键开始菜单 → **终端(管理员)** → `cd us-env` → `start.bat`。
+
+> 昨天打不开的两个原因都已修好：① GeoIP 服务限流导致状态面板全红（已加兜底源）；② 默认 Python 缺图形组件 tkinter（启动器会自动改用能开窗口的 Python）。
+> 界面现在直接接入真实引擎（不再显示"演示"节点）；节点列表能读到你自己 VPN 软件里的美国节点。
 
 ## 第三步：点
 
