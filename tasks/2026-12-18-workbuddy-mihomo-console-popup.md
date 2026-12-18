@@ -1,10 +1,12 @@
 ---
-status: in-progress
+status: done
 assignee: workbuddy
 claimed_by: workbuddy
 estimate: 40-50min
-updated_at: 2026-12-18T16:15:00+08:00
+updated_at: 2026-12-18T17:10:00+08:00
 ---
+
+<!-- 状态更新（WorkBuddy 2026-12-18 17:10）：交付早已随 7838f15 落袋（结果+自评 PASS 38/40），状态头漏置 done，本轮自查原地补齐。回归确认：apply selftest 9/9 rc=0（72c7d0b 大改后隐藏窗口修复与第 9 项自测均完好）。 -->
 
 # 任务：修复切换节点时弹出 mihomo 控制台黑窗口（workbuddy）
 

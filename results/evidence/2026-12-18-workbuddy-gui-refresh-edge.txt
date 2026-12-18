@@ -1,0 +1,15 @@
+[1] OK W1 nan='nan' got=40.0
+[2] OK W1 inf='inf' got=40.0
+[3] OK W1 -inf='-inf' got=40.0
+[4] OK W1 abc='abc' got=40.0
+[5] OK W1 zero='0' got=40.0
+[6] OK W1 negative='-3' got=40.0
+[7] OK W1 huge='1e9' got=45.0
+[8] OK W1 tiny='0.001' got=0.05
+[9] OK W1 ok_float='12.5' got=12.5
+[10] OK W2 空节点返回[] note='节点检测完成：0/0 个，可用 0 个，失败/超时 0 个'
+[11] OK W3 progress=None 正常完成 note='节点检测完成：3/3 个，可用 3 个，失败/超时 0 个'
+[12] OK W4 n0 标超时失败行 note='单节点探测超时'
+[13] OK W4 快速返回不等人挂结果 elapsed=0.108s
+[14] OK W4 失败行计入 completed 不计 untested note='节点检测完成：3/3 个，可用 2 个，失败/超时 1 个'
+=== WorkBuddy 独立边界探针：PASS 14 / FAIL 0 ===

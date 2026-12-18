@@ -1,0 +1,11 @@
+[1/10] OK 四个新增/修改 Python 文件 AST 解析通过
+[2/10] OK 浏览器模块无网络库；subprocess 仅 launch() 内局部导入；不递归删除档案
+[3/10] OK 时间模块唯一 subprocess 位于 Windows 后端、无 Shell、无网络库
+[4/10] OK 诊断零进程/网络后端，Sandbox 默认不申请联网
+[5/10] OK 原五个命令保持，v0.3 九个新入口齐全
+[6/10] OK --doctor dry-run 输出阻塞/UNKNOWN，零配置不伪造节点
+[7/10] OK --time-apply dry-run 仅模型成功，last_sync=null
+[8/10] OK --profile-apply dry-run 使用独立临时根，不触真实 LOCALAPPDATA
+[9/10] OK --sandbox-preflight dry-run 不宣称真实能力通过
+[10/10] OK 跨进程 dry-run restore 明确失败，未写真实/重定向状态文件
+=== v0.3 静态契约 + CLI 冒烟通过 10/10（全离线/临时目录）===
