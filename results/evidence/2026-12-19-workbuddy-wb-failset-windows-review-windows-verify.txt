@@ -1,0 +1,50 @@
+WB_FAILSET_WINDOWS_REVIEW · fixed-commit third-party audit
+PLATFORM=Windows · PYTHON=3.13.14
+FIXED_REVIEW=702de2d · FIXED_DELIVERY=0387b39
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE
+NATIVE_RERUN=WINDOWS_BY_RUNNER
+WINDOWS_OUTPUT lines=47 sha=3b0deba4a300bd0a444e227aa91227421f34d692702a958ebea19c5b747d06ae
+CHECK Windows output 47-line hash and platform PASS
+CHECK Windows output 27 CHECK all PASS and failures zero PASS
+CHECK Linux output hash and 27 CHECK sequence identical PASS
+PLATFORM_DIFF_LINES=[2, 5, 36, 46]
+CHECK Windows Linux outputs differ at exactly 2/5/36/46 PASS
+CHECK four platform differences have exact expected content PASS
+LF_SHA256 results/evidence/2026-12-19-workbuddy-recount-guard-failset-windows-verify.txt 0eccc8a11fee0b04a7f88f1602f076f3e5ac3b4e1423bd3d09a5ae9e1e76a0cf · lines=71
+CHECK seven-file hash and lines 1/7 PASS
+LF_SHA256 results/evidence/2026-12-19-workbuddy-failset-fixtures-windows-rerun.txt c799948cd0fc77d0faa90a769f4ef3fabd8862f70846636df30303908b718b57 · lines=17
+CHECK seven-file hash and lines 2/7 PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-recount-guard-failset-linux.txt ea9cb01b913b6e0aff5b18d5b72de7dba0823984378021b669a48c4c30fb092c · lines=66
+CHECK seven-file hash and lines 3/7 PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-failset-verify-review.py 6bcda55285705fd6fdeca02b6a0f175b93efa2ab3b7a19fbfb4008434aed0c93 · lines=254
+CHECK seven-file hash and lines 4/7 PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-failset-verify-review.txt 9c30ac1d6cb4f845bb9c4b122eb31f29c5bb705160beab197120e36b1ebf729a · lines=47
+CHECK seven-file hash and lines 5/7 PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-recount-guard-failset-fixtures.py 52ec2f2ff8fcd08c1dee2312dc992b13e6da9dff77fc87ad541a8892c9397a23 · lines=101
+CHECK seven-file hash and lines 6/7 PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-closeout-recount-review.py b83cb53155822eb6cb36549c884b85b081ea7b869c976f7874d98ec30e9466e3 · lines=348
+CHECK seven-file hash and lines 7/7 PASS
+CHECK doubao prior third-party review 13/0 pure append PASS
+CHECK WorkBuddy prior independent review 18/0 pure append PASS
+WORKBUDDY_CURRENT_APPEND=16/0
+CHECK WorkBuddy current independent review 16/0 pure append PASS
+CHECK WorkBuddy current review format and original self score retained PASS
+DELIVERY_PATHS actual=9 claimed=10 mismatch=True
+CHECK delivery exact nine authorized paths PASS
+CHECK WorkBuddy ten-path claim discrepancy detected PASS
+CHECK delivery contains no forbidden tree changes PASS
+CHECK missing-path observation is accurate and nonfunctional PASS
+CHECK WorkBuddy review commit exact five-path scope PASS
+FIXED_BOARD tasks=103 independent=73 pending=25
+CHECK fixed review board 103/73/25 PASS
+NATIVE_PREVIOUS_REPLAY rc=0 lines=47 checks=27
+CHECK native previous replay rc0 and exact platform archive PASS
+CHECK native previous replay 27 CHECK all PASS and failures zero PASS
+CHECK native previous second replay byte-identical PASS
+FIXED_REPO_DOCTOR rc=0 · deterministic_zero=True
+CHECK fixed review repo doctor zero deterministic issues PASS
+CHECK fixed worktree cleanup PASS
+FINDING=WorkBuddy交付范围写为10路径，实际为9路径；全部路径授权，认领锁删除是第9项
+THIRD_PARTY_SCORE=39/40 · 证据质量扣1 · 需纯追加更正10→9，功能证据无需返工
+WINDOWS_NATIVE_LIMIT=本脚本当前平台为Windows；未在另一平台重开进程
+WB_FAILSET_WINDOWS_REVIEW PASS · failures=0

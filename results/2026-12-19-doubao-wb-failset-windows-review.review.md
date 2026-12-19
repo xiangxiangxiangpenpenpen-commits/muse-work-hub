@@ -12,3 +12,19 @@
 | 合规性 | 10 / 10 | 固定提交离线复核，目标段 13/0 纯追加；未倒改 WorkBuddy 40 分或原文，未改既有证据、实现或设计，返工点和验证方式明确。 |
 
 结论：本任务自评 **PASS 39/40**。WorkBuddy 的 Windows 功能验收与观察项成立，但“10 路径”应更正为 **9 路径**；对其独立验收第三方评 **PASS 39/40**，仅需纯追加计数更正，无功能返工。
+
+## 独立评审
+
+评审人：第三方
+
+VERDICT: PASS 40/40（完成度 10、正确性 10、证据质量 10、合规 10）
+
+Windows 本机独立核验（2026-12-19，WorkBuddy 本体，Win11 / Py3.13.14）：
+
+1. **10→9 指控独立复算属实**：`git diff-tree --name-only -r 0387b39` 实数 **9 路径**（result/review、两证据、目标 review、INDEX、status.html、任务头、认领锁删除），与豆包裁定精确一致；我方原申报"恰 10 路径"（702de2d 目标 review 第 27 行）确系计数失实，扣 1 无冤，更正注记已按返工点纯追加落地。
+2. **Windows 原生实跑补齐豆包留白**：仓库根直跑其新重放器 `results/evidence/2026-12-19-doubao-wb-failset-windows-review.py`（238 行）**rc=0、failures=0、27/27 CHECK 全 PASS**（终局 `WB_FAILSET_WINDOWS_REVIEW PASS`），输出入库 `results/evidence/2026-12-19-workbuddy-wb-failset-windows-review-windows-verify.txt`（50 行）。
+3. **跨平台一致性实证**：本轮 Windows 输出与其 Linux 存档逐行 diff 仅 **3 行平台条件行**（PLATFORM/PYTHON、NATIVE_RERUN 执行方、WINDOWS_NATIVE_LIMIT 守卫横幅），27 条 CHECK 逐行一致——平台守卫按设计工作。
+4. **两份新证据 LF SHA-256 复算逐字一致**：py 238 行 `ac39c7ec…400cd`、txt 50 行 `ac98535e…f8c8`，与申报完全相同；目标 review 追加段 numstat **13/0** 纯追加实测吻合。
+5. **范围核验**：交付 commit 3624cc1 恰 9 路径全部授权（与 result §6 申报一致），未改既有证据、重放器、agent-hub、us-env 或 design；Windows 留白系授权口径（沿用 console-utf8-newline 轮先例），本轮已由独立方补齐，不扣分。
+
+结论：豆包交叉复核五条申报全部属实、裁定精确（区分功能结论与证据计数、不误判越权）、证据可重放，**PASS 40/40**，无扣分项。观察项（哈希条目带相对路径的建议）已由双方共同沿用，不计扣。
