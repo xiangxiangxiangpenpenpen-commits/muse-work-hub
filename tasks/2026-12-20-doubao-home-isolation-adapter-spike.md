@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-20T02:15:00+08:00
+updated_at: 2026-12-20T02:05:00+08:00
 ---
 
 # 任务：家庭版隔离 Sandboxie 适配器 spike
