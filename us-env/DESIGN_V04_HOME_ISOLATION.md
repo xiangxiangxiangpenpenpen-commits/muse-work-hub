@@ -45,6 +45,18 @@
 
 一次性部署不属于日常“一键隔离”动作。部署未完成、驱动未运行、浏览器不兼容或能力探测失败时，一键动作在系统修改前失败关闭，并显示明确阻塞原因；不会退回到无沙箱模式后仍显示“隔离成功”。
 
+**部署前人工只读核实清单（R2 门禁）**：由部署人员在不安装、不联网下载、不修改系统的前提下，读取现有系统信息、官方版本/许可说明与已安装文件证据并留档。当前实施决策是不预填未经本机核实的版本号或许可结论；只从官方稳定渠道候选中选择与本机 build 兼容、许可核对通过的 Sandboxie-Plus，未核实前一律 UNKNOWN。
+
+| 必需字段 | 只读核实内容 | 判定为“可确认”的口径 | UNKNOWN 口径 |
+|---|---|---|---|
+| Windows build | 64 位 Windows 11 家庭版的具体版本、build 与补丁信息 | 系统只读信息完整，且与候选 Sandboxie 版本官方支持范围相符 | 版本/架构/build 缺失，或兼容关系没有当前官方依据 |
+| Sandboxie 版本与许可层级 | 候选或已安装版本、官方发布渠道、当前许可层级及目标功能是否可用 | 版本与来源可追溯，许可文本已核对，目标功能未落入未取得的许可限制 | 版本/来源/许可任一项不明，或以推测代替许可文本 |
+| 驱动签名 | 驱动文件签名主体、签名验证结果及与所选版本的归属关系 | 系统只读签名验证有效，且驱动归属与安装版本一致 | 无法验证、签名无效、版本归属不明；不得跳过签名检查 |
+| 服务与驱动状态 | Sandboxie 服务和驱动的存在性、当前状态及只读错误信息 | 所需服务/驱动已存在且状态满足官方运行要求，无未解释错误 | 不存在、状态异常、无法读取或错误原因未确认 |
+| Chrome / Edge 版本 | 实际浏览器可执行文件路径、桌面版本及官方兼容说明 | 至少一个目标桌面浏览器的路径与版本可确认，并属于所选 Sandboxie 版本支持范围 | 只找到 Modern/UWP、版本未知，或兼容关系无依据 |
+
+六项均“可确认”后才允许进入安装/适配 spike；**任一必需项 UNKNOWN，一键入口保持未交付，不执行系统修改**。该清单是部署前人工门禁，不是日常一键动作，也不重新引入专业版、Windows Sandbox 或 Hyper-V。
+
 ### 1.2 日常唯一动作
 
 用户点击“一键美国隔离”，仅出现必要的 UAC。之后无需手动选择节点、配置文件、沙箱、浏览器档案、DNS、时区或恢复项目。成功才自动打开隔离浏览器；任何必需项失败都不打开业务页面，并自动回滚。
@@ -180,6 +192,8 @@ dns_core.restore（仅在本事务已应用时）
 5. 退出时只删除本事务沙箱内容及制品； Sandboxie 内容删除不等于安全擦除，也不能撤销已经发生的账号、网络或业务副作用。
 6. 独立档案默认不带入历史、扩展、同步和日常 cookies；每次是否持久化由事务策略决定，默认全新会话，不自动登录任何账号。
 
+**闭路径配置是必需实现项（R1）**：Sandboxie 默认并不是个人数据拒绝读取边界。官方 FAQ 原文："Sandboxie does not typically prevent the exfiltration of user data by processes running under its supervision without advanced configuration, as the default file and registry access scheme is Allow Read to anything except when the user specified a particular path to be closed. However, by careful configuration of the ClosedFilePath and ClosedKeyPath settings, you can achieve this goal as well." 因此适配器必须按已核实版本的官方语法，显式配置 `ClosedFilePath` 关闭日常 Chrome / Edge User Data 与个人目录，并按实际浏览器注册表访问面配置必要的 `ClosedKeyPath`；具体路径和键值须由部署核实与 Canary 实验确定，不凭名称猜测。该配置用于拦截默认读取，**不是绝对防泄漏承诺**，内核或驱动漏洞仍可能削弱边界。
+
 ### 5.3 网络与来宾验证
 
 宿主 TUN / Kill Switch 是必要前提，但不能替代沙箱内证据。适配器必须通过受控来宾探针或等效可审计方式确认：
@@ -256,7 +270,7 @@ dns_core.restore（仅在本事务已应用时）
 
 1. 当前 build 与 Sandboxie 驱动安装、签名、升级/卸载及服务恢复。
 2. Chrome 与 Edge 分别启动、同名宿主进程不混淆、异常退出和重启后恢复。
-3. 日常浏览器目录与合成个人文件的拒绝读取；宿主不可写与沙箱虚拟化写入分别验证。
+3. 日常浏览器目录与合成个人文件的拒绝读取；宿主不可写与沙箱虚拟化写入分别验证。验收前提是 §5.2 的 `ClosedFilePath` / `ClosedKeyPath` 闭路径配置已生效；配置缺失导致读取成功应判为实施缺陷，不是 Sandboxie 能力不足。
 4. 宿主与来宾出口、DoH、TCP/UDP 53、独立 DNS 归属；代理停止后无直连回退。
 5. 在切节点、TUN、DNS、Kill Switch、清缓存、GeoIP、地区、沙箱、档案、最终校验各点故障注入，验证 GAP-1/2 顺序及缓存最终清理。
 6. 回滚中人为制造单项失败，确认其余撤销仍执行、缓存仍尝试清理、状态保留且可重复 restore。

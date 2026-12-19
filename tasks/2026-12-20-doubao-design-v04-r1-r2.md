@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-20T02:55:00+08:00
+updated_at: 2026-12-20T02:00:00+08:00
 ---
 
 # 任务：补齐 DESIGN_V04 两处评审缺口（R1 闭路径配置 / R2 部署门禁清单）
