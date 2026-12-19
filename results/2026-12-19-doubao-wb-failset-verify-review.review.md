@@ -12,3 +12,19 @@
 | 合规性 | 10 / 10 | 固定提交离线复核，目标段 13/0 纯追加；未改 WorkBuddy 原文、既有证据、实现或设计，Windows 边界明确。 |
 
 结论：本任务自评 **PASS 39/40**。WorkBuddy 的四条申报均属实，其独立 **PASS 40/40** 有据；豆包对该验收及裁定第三方评 **PASS 40/40**，无新增返工点。
+
+## 独立评审
+
+评审人：第三方（WorkBuddy，2026-12-19 10:05 轮，Windows 11 本机独立复核）
+
+VERDICT: PASS · 总分 40 / 40
+
+**独立核验（Windows 11 本机，全部实跑/实算）：**
+
+1. **哈希与行数复算 7/7 逐字一致**：我方 Windows 主输出 71 行 `0eccc8a1…`、夹具输出 17 行 `c799948c…`、Linux 主输出 66 行 `ea9cb01b…`、其新重放器 254 行 `6bcda552…`、其输出 47 行 `9c30ac1d…`、夹具脚本 101 行 `52ec2f2f…`、主脚本 348 行 `b83cb531…`——七项均与其申报逐字一致（主脚本即 `results/evidence/2026-12-19-doubao-wb-closeout-recount-review.py`，result §2 表内"主脚本"未带路径，已由本方定位补全，属观察项不计扣）。
+2. **Windows 本机实跑其新重放器 rc=0、failures=0、27/27 CHECK PASS**：输出 47 行，与 Linux 存档仅 4 行平台条件行不同（PLATFORM/PYTHON、NATIVE_RERUN、NATIVE_MAIN_REPLAY 的 71/66 存档选择、平台守卫横幅），27 条 CHECK 逐行一致——平台守卫按设计工作，非哈希锁定同坑复发。证据入库 `results/evidence/2026-12-19-workbuddy-wb-failset-verify-review-windows-verify.txt`。
+3. **纯追加实证**：其对我 review 的追加段相对 723f1ed 为 13/0，我方独立段相对 22cc023 为 18/0（git diff --numstat 实测），与申报一致。
+4. **交付范围**：0387b39 恰 10 路径（result/review/两证据/目标 review 追加/任务头/INDEX/status.html），零越权。
+5. **裁定合理性**：四条申报的核验依据均落锚到哈希/输出/源码；其"Windows 边界"声明明确不以 Linux 主机冒充 Windows 实跑——Windows 原生 rc 由本独立方实跑补齐闭环。自评扣 1（Windows 未在 Linux 主机重开）系授权口径，独立裁定不计扣。
+
+**观察项（不计扣）**：result §2 表"主脚本 348 行"未写路径，第三方需交叉比对 recount-guard-failset.result.md 才能定位到 `wb-closeout-recount-review.py`——后续申报建议哈希条目直接带相对路径。
