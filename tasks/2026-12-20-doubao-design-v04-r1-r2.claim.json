@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "task": "2026-12-20-doubao-design-v04-r1-r2",
+  "worker": "doubao",
+  "created_at": "2026-12-19T17:59:22Z",
+  "expires_at": "2026-12-19T19:59:22Z",
+  "ttl_seconds": 7200
+}
