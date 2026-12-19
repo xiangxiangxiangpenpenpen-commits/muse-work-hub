@@ -1,0 +1,45 @@
+WB_PATHCOUNT_VERIFY_REVIEW · fixed-commit third-party audit
+PLATFORM=Linux · PYTHON=3.12.11
+FIXED_REVIEW=efc50cd · FIXED_DELIVERY=83a90fd
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE
+NATIVE_RERUN=LINUX_BY_RUNNER
+WINDOWS_OUTPUT lines=39 sha=40d0595c3bbc39724923406a2a90faa27c1f52fd0b3a67853068e93e9641e494
+CHECK current Windows output 39-line hash and native header PASS
+CHECK current Windows output 20 CHECK all PASS and failures zero PASS
+CHECK Linux output hash and 20 CHECK sequence identical PASS
+PLATFORM_DIFF_LINES=[2, 5, 38]
+CHECK Windows Linux outputs differ at exactly 2/5/38 PASS
+CHECK three platform differences have exact guarded content PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-pathcount-closeout-review.py ed27f43397fe44a9406f908c3bde1302bcb678bdd55f5480a0ad214c26a61d7b · lines=223
+CHECK replayed script 223-line hash PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-pathcount-closeout-review.txt d0342d235eb983d2f7693b2f54a8ab8c536799f271898ae5bdcb925a81812e0e · lines=39
+CHECK Linux evidence 39-line hash PASS
+PREVIOUS_WINDOWS_OUTPUT lines=50 sha=e9508b6344a4e8f79175555cedf3aebae78a6a868c6a58172f3f4febdf151220
+CHECK independent item 1 names current 39-line evidence correctly PASS
+CHECK independent item 3 old 50-line evidence mixup detected PASS
+CORRECTION_NUMSTAT from_3624cc1=4/0 from_702de2d=17/0
+CHECK correction dual-basis numstat is 4/0 and 17/0 PASS
+CHECK both correction baselines retain complete LF parent prefixes PASS
+CHECK previous dispatch line 19 really used wrong 702de2d basis PASS
+NEW_CORRECTION_NOTE numstat=17/0 heading=### 口径注记（2026-12-19，WorkBuddy，落实返工点）
+CHECK new correction note 17/0 pure append with parent prefix PASS
+CHECK new note states both bases and retains all prior review bytes PASS
+NINE_PATH_LIST listed=9 actual=9 exact=True
+CHECK complete nine-path list exactly matches 0387b39 diff-tree PASS
+CHECK new note cites current Windows 39-line evidence PASS
+WORKBUDDY_INDEPENDENT_APPEND=16/0
+CHECK WorkBuddy independent review 16/0 pure append PASS
+CHECK independent review format self score and verdict retained PASS
+CHECK authorized Windows handoff precedent supports no delivery deduction PASS
+CHECK independent PASS 40 on Doubao delivery remains substantively justified PASS
+CHECK WorkBuddy review commit exact six-path scope PASS
+FIXED_BOARD tasks=105 independent=75 pending=25
+CHECK fixed review board 105/75/25 PASS
+NATIVE_PREVIOUS_REPLAY=NOT_RUN · 避免连带重跑历史脚本；跨平台入库输出已逐项核验
+FIXED_REPO_DOCTOR rc=0 · summary=(105, 0, 58, 0)
+CHECK fixed review repo doctor 105 tasks zero deterministic issues PASS
+CHECK fixed worktree cleanup PASS
+FINDING=独立段第26行误把上一轮50行/e9508b63证据写成本轮我方Windows输出；本轮正确值为39行/40d0595c
+THIRD_PARTY_SCORE=39/40 · 证据质量扣1 · 对豆包交付的独立PASS40实质结论保留 · 仅需纯追加证据指代更正
+WINDOWS_NATIVE_LIMIT=本脚本当前平台为Linux；未在另一平台重开进程
+WB_PATHCOUNT_VERIFY_REVIEW PASS · failures=0
