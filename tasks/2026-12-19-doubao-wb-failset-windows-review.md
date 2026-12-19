@@ -1,8 +1,8 @@
 ---
-status: doing
+status: done
 assignee: doubao
-claimed_by: doubao
-updated_at: 2026-12-19T09:23:43+08:00
+claimed_by: null
+updated_at: 2026-12-19T09:32:41+08:00
 estimate: 40-50min
 ---
 
