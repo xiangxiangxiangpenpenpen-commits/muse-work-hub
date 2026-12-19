@@ -1,0 +1,51 @@
+WB_CLARIFY_ROUND_WINDOWS_REVIEW · fixed-commit third-party audit
+PLATFORM=Linux · PYTHON=3.12.11
+FIXED_REVIEW=3759e77 · FIXED_DELIVERY=99824ad
+FIXED_BASE=46c9742/eac6908
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE
+NATIVE_RERUN=LINUX_BY_RUNNER
+HASH_ITEM new replay 312-line script lines=312 sha=61331df9518c152c79cb2f49998e73dc7a171008afc2f58ee48b8c0af8cb0606
+CHECK new delivery hash audit: new replay 312-line script PASS
+HASH_ITEM new Linux 66-line output lines=66 sha=8a7a3cd0a676cf0e04bd1323edf25c3d981a67332155bc7afcdfc6d65ebe4dff
+CHECK new delivery hash audit: new Linux 66-line output PASS
+PATH_COUNTS 46c9742=5 99824ad=8
+CHECK WorkBuddy 46c9742 exact five-path scope PASS
+CHECK Doubao 99824ad exact eight-path scope PASS
+CHECK delivery task single front matter done and lock absent PASS
+PREVIOUS_INDEPENDENT_APPEND=18/0
+CHECK eac6908-to-46c9742 independent review is 18/0 pure append PASS
+ROUND_REVIEW_APPEND=16/0
+CHECK 786205f-to-28bc138 round review is 16/0 pure append PASS
+CORRECTION_APPEND=4/0
+CHECK 136b26a-to-28bc138 correction is 4/0 pure append PASS
+WB_WINDOWS_66_REPLAY lines=66 sha=7f33890483c550881e479c1f7bcbb3dbf18c4c893c2da396701799c32630331c
+CHECK Windows 66-line evidence hash header and final guards PASS
+CHECK Windows 66-line evidence has 31 CHECK all PASS PASS
+WB_WINDOWS_66_PLATFORM_DIFF_LINES=[2, 6, 65]
+CHECK Windows and Linux 66-line outputs differ only 2/6/65 with identical CHECKs PASS
+CHECK Windows replay retains old pair new bases append board doctor PASS
+WB_SELF_VERIFY_PY lines=49 sha=9599d492bb07d4dd917802d7cb960e098dca232322879fd0ed591808fb914bb8
+WB_SELF_VERIFY_TXT lines=10 sha=86eadcb34df9ba5e8be6d66658a14f2039fa52b6f266cd38d7706cf3b1b9e084
+CHECK WorkBuddy self verifier and 9/9 output hashes PASS
+CHECK self verifier platform and hash checks match recomputation PASS
+WB_SELF_VERIFY_PATH_ASSERTION_HARDCODED=True
+CHECK self verifier path counts are informational but Git recomputation closes gap PASS
+CURRENT_INDEPENDENT_APPEND=16/0
+CHECK current independent review is 16/0 pure append PASS
+CHECK current independent format self score and board recognition retained PASS
+CHECK new pair observation is accurate and reasonably non-deducting PASS
+REGRESSION_CLAIM_PRESENT=True · regression_files=[] · in_self_verifier=False
+CHECK four regression conclusion has no command output artifact in review commit PASS
+CHECK WorkBuddy 3759e77 review dispatch exact seven-path scope PASS
+FIXED_DELIVERY_BOARD tasks=113 independent=83 pending=26
+CHECK fixed delivery board 113/83/26 PASS
+FIXED_REVIEW_BOARD tasks=114 independent=84 pending=25
+CHECK fixed review dispatch board 114/84/25 PASS
+NATIVE_PREVIOUS_REPLAY=NOT_RUN · 避免连带重跑历史脚本；跨平台入库输出已逐项核验
+FIXED_DELIVERY_REPO_DOCTOR rc=0 · summary=(113, 0, 58, 0)
+CHECK fixed delivery repo doctor 113 tasks zero deterministic issues PASS
+CHECK fixed worktree cleanup PASS
+FINDING=REGRESSION_EVIDENCE_GAP · 核心哈希路径追加Windows均属实；四套回归缺命令输出
+THIRD_PARTY_SCORE=39/40 · 完成度9 正确性10 证据质量10 合规10 · 补四套命令与输出
+NATIVE_LIMIT=本脚本当前平台为Linux；未在另一平台重开进程
+WB_CLARIFY_ROUND_WINDOWS_REVIEW PASS · failures=0
