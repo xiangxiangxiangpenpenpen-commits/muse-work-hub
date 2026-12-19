@@ -295,6 +295,46 @@ check("fixed delivery board 114/84/26", delivery_board == (114, 84, 26))
 print(f"FIXED_REVIEW_BOARD tasks={review_board[0]} independent={review_board[1]} pending={review_board[2]}")
 check("fixed review dispatch board 115/85/25", review_board == (115, 85, 25))
 
+def verify_v01_counts(output: str) -> tuple[int, int, int] | None:
+    """同时核对汇总和逐项行数，拒绝只篡改汇总文本。"""
+    match = re.search(r"汇总：PASS (\d+) / SKIP (\d+) / FAIL (\d+)（共 8 项）", output)
+    if not match:
+        return None
+    summary = tuple(map(int, match.groups()))
+    emitted = (
+        sum(line.startswith("[PASS]") for line in output.splitlines()),
+        sum(line.startswith("[SKIP]") for line in output.splitlines()),
+        sum(line.startswith("[FAIL]") for line in output.splitlines()),
+    )
+    return summary if summary == emitted else None
+
+
+def verify_v01_status(platform_name: str, output: str) -> bool | None:
+    """True=命中平台口径，False=明确拒绝，None=其它平台显式跳过。"""
+    expected = {"Linux": (8, 0, 0), "Windows": (7, 1, 0)}.get(platform_name)
+    if expected is None:
+        return None
+    return verify_v01_counts(output) == expected
+
+
+def check_platform(name: str, verdict: bool | None) -> None:
+    if verdict is None:
+        print(f"CHECK {name} SKIP · unsupported platform; not accepted")
+        failures.append(name)
+    else:
+        check(name, verdict)
+
+
+def synthetic_verify(pass_count: int, skip_count: int, fail_count: int) -> str:
+    lines = (
+        ["[PASS] synthetic"] * pass_count
+        + ["[SKIP] synthetic"] * skip_count
+        + ["[FAIL] synthetic"] * fail_count
+    )
+    lines.append(f"汇总：PASS {pass_count} / SKIP {skip_count} / FAIL {fail_count}（共 8 项）")
+    return "\n".join(lines) + "\n"
+
+
 commands = {
     "apply": [sys.executable, "-m", "us_env.apply", "--selftest"],
     "dns": [sys.executable, "-m", "us_env.dns", "--selftest"],
@@ -302,6 +342,7 @@ commands = {
     "verify_v01": [sys.executable, "tools/verify_v01.py"],
 }
 env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", USENV_DRY_RUN="1")
+current_platform = platform.system()
 for name, command in commands.items():
     proc = subprocess.run(
         command, cwd=ROOT / "us-env", env=env, text=True, encoding="utf-8",
@@ -309,13 +350,59 @@ for name, command in commands.items():
     )
     archived = lf(LINUX_OUTPUTS[name].read_bytes()).decode("utf-8")
     output = lf(proc.stdout.encode("utf-8")).decode("utf-8")
-    print(f"LINUX_REGRESSION {name} rc={proc.returncode} lines={len(output.splitlines())} archive_exact={output == archived}")
-    check(f"Linux {name} rerun rc zero and exact archived output", proc.returncode == 0 and output == archived)
-    if name in ("apply", "dns", "realcheck"):
-        expected = {"apply": 9, "dns": 9, "realcheck": 5}[name]
-        check(f"Linux {name} expected count", f"自测通过 {expected}/{expected}" in output)
+    archive_exact = output == archived
+    if current_platform == "Linux":
+        print(f"LINUX_REGRESSION {name} rc={proc.returncode} lines={len(output.splitlines())} archive_exact={archive_exact}")
     else:
-        check("Linux verify_v01 platform-specific PASS 8 SKIP 0 FAIL 0", "汇总：PASS 8 / SKIP 0 / FAIL 0（共 8 项）" in output)
+        print(f"{current_platform.upper()}_REGRESSION {name} rc={proc.returncode} lines={len(output.splitlines())} archive_exact={archive_exact} archive_policy=PLATFORM")
+
+    if name in ("apply", "dns", "realcheck"):
+        # WorkBuddy 23:05 Windows 原生输出第 52–60 行证明这三套逐字跨平台一致。
+        archive_verdict: bool | None = proc.returncode == 0 and archive_exact
+        expected = {"apply": 9, "dns": 9, "realcheck": 5}[name]
+        count_verdict: bool | None = f"自测通过 {expected}/{expected}" in output
+    else:
+        verify_verdict = verify_v01_status(current_platform, output)
+        if current_platform == "Linux":
+            archive_verdict = proc.returncode == 0 and archive_exact
+        elif current_platform == "Windows":
+            archive_verdict = proc.returncode == 0 and verify_verdict is True
+        else:
+            archive_verdict = None
+        count_verdict = verify_verdict
+
+    archive_name = (
+        f"Linux {name} rerun rc zero and exact archived output"
+        if current_platform == "Linux"
+        else f"{current_platform} {name} rerun rc zero and platform archive policy"
+    )
+    check_platform(archive_name, archive_verdict)
+    if name in ("apply", "dns", "realcheck"):
+        count_name = (
+            f"Linux {name} expected count"
+            if current_platform == "Linux"
+            else f"{current_platform} {name} expected count"
+        )
+    elif current_platform == "Linux":
+        count_name = "Linux verify_v01 platform-specific PASS 8 SKIP 0 FAIL 0"
+    elif current_platform == "Windows":
+        count_name = "Windows verify_v01 platform-specific PASS 7 SKIP 1 FAIL 0"
+    else:
+        count_name = f"{current_platform} verify_v01 unsupported explicit skip"
+    check_platform(count_name, count_verdict)
+
+windows_fixture = synthetic_verify(7, 1, 0)
+linux_fixture = synthetic_verify(8, 0, 0)
+check("fixture Windows verify 7/1/0 accepted", verify_v01_status("Windows", windows_fixture) is True)
+check("fixture Linux verify 8/0/0 accepted", verify_v01_status("Linux", linux_fixture) is True)
+check("fixture other platform explicit skip", verify_v01_status("Darwin", linux_fixture) is None)
+windows_tampered = windows_fixture.replace("PASS 7 / SKIP 1 / FAIL 0", "PASS 8 / SKIP 0 / FAIL 0")
+linux_tampered = linux_fixture.replace("PASS 8 / SKIP 0 / FAIL 0", "PASS 7 / SKIP 1 / FAIL 0")
+check(
+    "fixture tampered counts rejected on Windows and Linux",
+    verify_v01_status("Windows", windows_tampered) is False
+    and verify_v01_status("Linux", linux_tampered) is False,
+)
 
 print("NATIVE_PREVIOUS_REPLAY=NOT_RUN · 避免连带重跑历史脚本；跨平台入库输出已逐项核验")
 tmp = tempfile.mkdtemp(prefix="doubao-wb-clarify-round-regressions-")

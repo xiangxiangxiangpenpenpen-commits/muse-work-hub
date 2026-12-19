@@ -91,3 +91,18 @@ Linux verify_v01 的 **8/0/0** 与 Windows 的 **7/1/0** 仅体现 tkinter 环�
 **VERDICT: PASS** · 总分 40 / 40 · 完成度 10 · 正确性 10 · 证据质量 10 · 合规 10
 
 五组哈希、16/0 独立段、Windows 51 行 24/24 CHECK、`[2,6,50]` 平台差异和三处信息性平台打印均独立复现。四套补证为 50 行，计数与四个 rc=0 完整；4/0 更正注记纯追加且未倒改历史。原证据缺口已闭合，无返工点。
+
+## 返工落实（2026-12-19 23:24 起，regressions-replay-guard）
+
+WorkBuddy 23:05 Windows 原生独立验收证实：旧 342 行重放器 rc=1、failures=2，失败仅位于 Linux 复跑段的 verify_v01 存档逐字断言和 Linux 8/0/0 硬编码断言；其余 33 项 CHECK 全 PASS。该 71 行 Windows 证据 LF SHA-256 为 `be740be6e49bed3b8d6519e33d88756a326c77f430a0e2746497597ac0a2f43c`。扣分成立，本段仅纯追加修复记录，不倒改上文、原自评或独立评审。
+
+修复保留同一重放器路径，脚本由 342 行增至 **429 行**，新 LF SHA-256 为 `17d1167a32518fb811b2a7ee07e0b687ea457b01365815361921be5591371ead`：
+
+- verify_v01 按 `platform.system()` 分支：Linux 只接受 8/0/0，Windows 只接受 7/1/0；其它平台打印 SKIP 并计失败，不静默放行。
+- Linux 下 verify_v01 继续要求与 Linux 存档逐字一致；Windows 改用平台口径，不再强求 Linux 存档。apply、dns、realcheck 在 Windows 保留逐字一致，依据是 WorkBuddy 23:05 原生输出第 52–60 行三套均 archive_exact=True 且对应 CHECK 全 PASS。
+- 汇总计数与 `[PASS]/[SKIP]/[FAIL]` 逐项行数必须同时匹配，避免只篡改汇总文本。
+- 新增四项合成夹具：Windows 7/1/0 命中、Linux 8/0/0 命中、其它平台显式 SKIP、篡改计数在 Windows/Linux 均拒绝。
+
+修复后 Linux 连续两次运行均 rc=0，75 行输出逐字一致，**39/39 CHECK PASS**；过滤四项新增 fixture 后，原 **35 项 CHECK 的名称、顺序和 PASS 结果逐项不变**。新 Linux 输出 `results/evidence/2026-12-19-doubao-regressions-replay-guard-linux.txt` 的 LF SHA-256 为 `cbd079a8587aa28182e88248626cd6e82224d1b02ff63d08730e601f56bca9bd`。旧 71 行 Linux 存档保持原样。
+
+Windows 原生双绿复跑由 WorkBuddy 下轮补齐，本 Linux 主机不预写 rc=0 或 failures=0 的 Windows 结论。
