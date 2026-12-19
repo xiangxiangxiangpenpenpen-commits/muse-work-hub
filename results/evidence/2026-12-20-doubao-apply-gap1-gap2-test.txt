@@ -1,0 +1,89 @@
+PASS 01 | dry-run 成功报告明确标注演练
+PASS 02 | 九步公共 steps 顺序精确
+PASS 03 | 实际后端调用与九步顺序一致
+PASS 04 | dry-run 合成时区仅用于 fixture
+PASS 05 | 故障=switch_node：内存原值恢复
+PASS 06 | 故障=switch_node：最后仍尝试清缓存
+PASS 07 | 故障=switch_node：完整回滚口径
+PASS 08 | 故障=switch_node：全成功后清恢复点
+PASS 09 | 故障=set_tun：内存原值恢复
+PASS 10 | 故障=set_tun：最后仍尝试清缓存
+PASS 11 | 故障=set_tun：完整回滚口径
+PASS 12 | 故障=set_tun：全成功后清恢复点
+PASS 13 | 故障=set_dns：内存原值恢复
+PASS 14 | 故障=set_dns：最后仍尝试清缓存
+PASS 15 | 故障=set_dns：完整回滚口径
+PASS 16 | 故障=set_dns：全成功后清恢复点
+PASS 17 | 故障=enable_kill_switch：内存原值恢复
+PASS 18 | 故障=enable_kill_switch：最后仍尝试清缓存
+PASS 19 | 故障=enable_kill_switch：完整回滚口径
+PASS 20 | 故障=enable_kill_switch：全成功后清恢复点
+PASS 21 | 故障=live_geo：内存原值恢复
+PASS 22 | 故障=live_geo：最后仍尝试清缓存
+PASS 23 | 故障=live_geo：完整回滚口径
+PASS 24 | 故障=live_geo：全成功后清恢复点
+PASS 25 | 故障=set_region：内存原值恢复
+PASS 26 | 故障=set_region：最后仍尝试清缓存
+PASS 27 | 故障=set_region：完整回滚口径
+PASS 28 | 故障=set_region：全成功后清恢复点
+PASS 29 | 故障=verify：内存原值恢复
+PASS 30 | 故障=verify：最后仍尝试清缓存
+PASS 31 | 故障=verify：完整回滚口径
+PASS 32 | 故障=verify：全成功后清恢复点
+PASS 33 | 首次清缓存失败：内存原值恢复
+PASS 34 | 首次清缓存失败：最后仍尝试清缓存
+PASS 35 | 回滚再次执行清缓存
+PASS 36 | 第二次清缓存成功后清恢复点
+PASS 37 | 持续清缓存失败：内存原值恢复
+PASS 38 | 持续清缓存失败：最后仍尝试清缓存
+PASS 39 | 清缓存失败保留恢复点
+PASS 40 | 清缓存失败错误不被吞掉
+PASS 41 | 核心恢复失败：内存原值恢复
+PASS 42 | 核心恢复失败：最后仍尝试清缓存
+PASS 43 | 核心恢复失败保留 apply 恢复点
+PASS 44 | 核心恢复错误进入汇总
+PASS 45 | 恢复与清缓存双失败：内存原值恢复
+PASS 46 | 恢复与清缓存双失败：最后仍尝试清缓存
+PASS 47 | 双失败均进入错误汇总
+PASS 48 | 双失败保留恢复点
+PASS 49 | 恢复点清理失败：内存原值恢复
+PASS 50 | 恢复点清理失败：最后仍尝试清缓存
+PASS 51 | clear_state 失败不伪报完整回滚
+PASS 52 | 真实控制流按 GeoIP 而非节点名设置地区
+PASS 53 | 真实控制流地区严格位于防泄漏/清缓存/GeoIP 后
+PASS 54 | 非美国出口：内存原值恢复
+PASS 55 | 非美国出口：最后仍尝试清缓存
+PASS 56 | 非美国出口：不得设置地区
+PASS 57 | 非美国出口：完整回滚后清恢复点
+PASS 58 | 出口时区缺失：内存原值恢复
+PASS 59 | 出口时区缺失：最后仍尝试清缓存
+PASS 60 | 出口时区缺失：不得设置地区
+PASS 61 | 出口时区缺失：完整回滚后清恢复点
+PASS 62 | 出口时区不可映射：内存原值恢复
+PASS 63 | 出口时区不可映射：最后仍尝试清缓存
+PASS 64 | 出口时区不可映射：不得设置地区
+PASS 65 | 出口时区不可映射：完整回滚后清恢复点
+PASS 66 | GeoIP 异常：内存原值恢复
+PASS 67 | GeoIP 异常：最后仍尝试清缓存
+PASS 68 | GeoIP 异常不吞、不按节点名凑通过
+PASS 69 | 手动 restore 清缓存错误不吞
+PASS 70 | 手动 restore 清缓存失败不跳过 v0.1 恢复
+PASS 71 | 手动 restore 清缓存失败保留恢复点
+PASS 72 | 手动 restore 重试成功并清恢复点
+PASS 73 | 手动核心失败仍执行最终清缓存
+PASS 74 | 手动核心失败仍恢复 v0.1 并保留恢复点
+PASS 75 | 手动核心恢复重试闭环
+PASS 76 | Windows 清缓存使用 ErrorAction Stop
+PASS 77 | Windows 清缓存异常向上传递
+PASS 78 | Windows set_region 拒绝节点名兜底
+PASS 79 | Kill Switch 删除后回读非零即失败
+PASS 80 | Kill Switch 回读查询错误不被 SilentlyContinue 吞掉
+PASS 81 | Clash 回读允许新增默认字段
+PASS 82 | Clash 回读拒绝原值不一致
+PASS 83 | Windows kill 失败只保留对应错误
+PASS 84 | Windows kill 失败不跳过后续地区/Clash 撤销
+PASS 85 | Windows region 失败只保留对应错误
+PASS 86 | Windows region 失败不跳过后续地区/Clash 撤销
+PASS 87 | Windows verify 缺真实时区保持失败
+=== GAP-1/2 离线故障矩阵 87/87 PASS ===
+SCOPE: 内存 DryRun + RealPathFixture + 假 PowerShell/Clash 回读；未访问真实 GeoIP，未修改 Windows。

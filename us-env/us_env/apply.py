@@ -209,7 +209,7 @@ def _contains_sensitive(value: Any, key: str = "") -> bool:
     return False
 
 
-# ---- dry-run 后端：记录完整七步与故障回滚，不触系统、不编真实数据 -----------
+# ---- dry-run 后端：记录完整九步与故障回滚，不触系统、不编真实数据 -----------
 
 
 class DryRunBackend:
@@ -224,8 +224,10 @@ class DryRunBackend:
         }
         self.fail_on = ""
         self.snapshot_data: dict[str, Any] = {}
+        self.events: list[str] = []
 
     def _step(self, name: str) -> None:
+        self.events.append(name)
         if self.fail_on == name:
             raise ApplyError(f"dry-run 注入失败：{name}")
 
@@ -248,20 +250,31 @@ class DryRunBackend:
         self._step("set_dns")
         self.current["dns"] = {"mode": "tun-dns-hijack", "servers": ["127.0.0.1"]}
 
-    def set_region(self, node: Node) -> None:
+    def set_region(self, node: Node, target_tz: str | None = None) -> None:
         self._step("set_region")
-        if node.timezone not in WINDOWS_TZ:
-            raise ApplyError(f"未映射的节点时区：{node.timezone}")
-        self.current.update(timezone=node.timezone, culture="en-US", home_location=244)
+        iana_tz = target_tz or node.timezone
+        if iana_tz not in WINDOWS_TZ:
+            raise ApplyError(f"未映射的出口时区：{iana_tz}")
+        self.current.update(timezone=iana_tz, culture="en-US", home_location=244)
+
+    def flush_dns_cache(self) -> None:
+        self._step("flush_dns_cache")
+
+    def live_geo(self, node: Node) -> dict[str, str]:
+        """仅给 dry-run 提供合成出口；真实路径不得调用该 fixture。"""
+        self._step("live_geo")
+        return {"ip": "DRY-RUN", "country_code": "US", "timezone": node.timezone,
+                "geo": "DRY-RUN US（未查询）", "purity": "DRY-RUN"}
 
     def enable_kill_switch(self) -> None:
         self._step("enable_kill_switch")
         self.current["kill_switch"] = True
 
-    def verify(self, node: Node) -> ApplyReport:
+    def verify(self, node: Node, expected_tz: str | None = None) -> ApplyReport:
         self._step("verify")
+        target_tz = expected_tz or node.timezone
         consistent = (self.current["proxy"]["selected"] == node.name and self.current["tun"]
-                      and self.current["timezone"] == node.timezone
+                      and self.current["timezone"] == target_tz
                       and self.current["culture"] == "en-US"
                       and self.current["home_location"] == 244
                       and self.current["dns"]["mode"] == "tun-dns-hijack"
@@ -270,9 +283,10 @@ class DryRunBackend:
         return ApplyReport(node=node, ip="DRY-RUN（未查询）", geo="DRY-RUN US（未查询）",
                            timezone=self.current["timezone"], dns_leak=False,
                            tun=self.current["tun"], ok=consistent, latency_ms=None,
-                           dry_run=True, note="dry-run：七步流程与状态断言，未查询真实 IP/DNS，未修改系统")
+                           dry_run=True, note="dry-run：九步流程与状态断言，出口为合成 fixture，未查询真实 IP/DNS，未修改系统")
 
     def restore(self, snapshot: dict[str, Any]) -> list[str]:
+        self.events.extend(["disable_kill_switch", "restore_region", "restore_dns_tun_proxy"])
         self.current = {key: copy.deepcopy(snapshot[key]) for key in
                         ("timezone", "culture", "home_location", "dns", "tun", "proxy", "kill_switch")}
         return []
@@ -375,6 +389,16 @@ class ClashController:
 
 
 # ---- Windows 真后端 --------------------------------------------------------
+
+
+def _matches_expected(actual: Any, expected: Any) -> bool:
+    """回读允许核心补充默认字段，但快照中每个原始键值都必须严格一致。"""
+    if isinstance(expected, dict):
+        return isinstance(actual, dict) and all(
+            key in actual and _matches_expected(actual[key], value)
+            for key, value in expected.items()
+        )
+    return actual == expected
 
 
 class WindowsBackend:
@@ -557,19 +581,18 @@ if (-not $alive) {{ throw "Clash core restart failed: no process after hidden la
         self._mutate_file_and_restart(mutate)
 
     def set_region(self, node: Node, target_tz: str | None = None) -> None:
-        iana_tz = target_tz or node.timezone
+        if not target_tz:
+            raise ApplyError("拒绝按节点名称设置地区：必须提供真实出口时区")
+        iana_tz = target_tz
         windows_tz = _iana_to_windows_tz(iana_tz)
         if not windows_tz:
-            raise ApplyError(f"未映射的节点时区：{iana_tz}")
+            raise ApplyError(f"未映射的出口时区：{iana_tz}")
         self._ps(f"Set-TimeZone -Id {_ps_quote(windows_tz)}; Set-Culture -Name 'en-US'; Set-WinHomeLocation -GeoId 244")
         self._region_values = (windows_tz, "en-US", 244)
 
     def flush_dns_cache(self) -> None:
-        """清理系统 DNS 缓存，防止残留本地/国内解析记录。"""
-        try:
-            self._ps("Clear-DnsClientCache")
-        except Exception:
-            pass
+        """严格清理系统 DNS 缓存；任何命令失败都交由外层回滚并保留错误。"""
+        self._ps("Clear-DnsClientCache -ErrorAction Stop")
 
     def enable_kill_switch(self) -> None:
         core = self.snapshot_data.get("core_program")
@@ -589,9 +612,13 @@ try {{
         self._ps(script)
 
     def disable_kill_switch(self) -> None:
-        self._ps(f"Remove-NetFirewallRule -Group {_ps_quote(KILL_GROUP)} -ErrorAction SilentlyContinue")
+        group = _ps_quote(KILL_GROUP)
+        self._ps(f"Remove-NetFirewallRule -Group {group} -ErrorAction SilentlyContinue")
+        remaining = self._ps(f"@(Get-NetFirewallRule -ErrorAction Stop | Where-Object {{ $_.Group -eq {group} }}).Count")
+        if remaining.strip() != "0":
+            raise ApplyError("Kill Switch 防火墙组回读仍存在或状态未知")
 
-    def _restore_file(self, snapshot: dict[str, Any]) -> None:
+    def _restore_file(self, snapshot: dict[str, Any]) -> bool:
         expected_dns = snapshot.get("dns_config") or {}
         expected_hijack = snapshot.get("tun_dns_hijack") or []
         expected_tun = bool(snapshot.get("tun"))
@@ -625,24 +652,42 @@ try {{
         except Exception as exc:
             errors.append(str(exc))
         try:
-            self._ps(f"Set-TimeZone -Id {_ps_quote(snapshot['timezone'])}; Set-Culture -Name {_ps_quote(snapshot['culture'])}; Set-WinHomeLocation -GeoId {int(snapshot['home_location'])}")
+            expected_tz = _ps_quote(snapshot['timezone'])
+            expected_culture = _ps_quote(snapshot['culture'])
+            expected_home = int(snapshot['home_location'])
+            self._ps(f"""
+Set-TimeZone -Id {expected_tz}; Set-Culture -Name {expected_culture}; Set-WinHomeLocation -GeoId {expected_home}
+$actualTz=(Get-TimeZone).Id; $actualCulture=(Get-Culture).Name; $actualHome=(Get-WinHomeLocation).GeoId
+if ($actualTz -ne {expected_tz} -or $actualCulture -ne {expected_culture} -or $actualHome -ne {expected_home}) {{ throw "region restore readback mismatch" }}
+""")
         except Exception as exc:
             errors.append(str(exc))
         try:
-            file_restarted = self._restore_file(snapshot)
-            if self.controller.try_request("GET", "/configs") is not None:
-                proxy = snapshot.get("proxy") or {}
-                proxy_ok = True
-                if proxy.get("group") and proxy.get("selected"):
-                    proxy_ok = self.controller.select(proxy["group"], proxy["selected"])
-                runtime_ok = self.controller.patch({
-                    "dns": copy.deepcopy(snapshot.get("dns_config") or {}),
-                    "tun": {"enable": bool(snapshot.get("tun")),
-                            "dns-hijack": copy.deepcopy(snapshot.get("tun_dns_hijack") or [])},
-                })
-                # 文件被恢复并重启时，原文件已是运行时原值；否则 API 失败必须报错。
-                if not file_restarted and (not proxy_ok or not runtime_ok):
-                    errors.append("Clash 运行时节点/DNS/TUN 未能通过 API 完整恢复")
+            self._restore_file(snapshot)
+            runtime = self.controller.try_request("GET", "/configs")
+            if runtime is None:
+                raise ApplyError("Clash 运行时回读不可用，恢复状态 UNKNOWN")
+            proxy = snapshot.get("proxy") or {}
+            if proxy.get("group") and proxy.get("selected"):
+                if self.controller.selected(proxy["group"]) != proxy["selected"]:
+                    if not self.controller.select(proxy["group"], proxy["selected"]):
+                        errors.append("Clash 原节点选择回读不一致")
+            payload = {
+                "dns": copy.deepcopy(snapshot.get("dns_config") or {}),
+                "tun": {"enable": bool(snapshot.get("tun")),
+                        "dns-hijack": copy.deepcopy(snapshot.get("tun_dns_hijack") or [])},
+            }
+            runtime_ok = (_matches_expected(runtime.get("dns"), payload["dns"])
+                          and _matches_expected(runtime.get("tun"), payload["tun"]))
+            if not runtime_ok:
+                if not self.controller.patch(payload):
+                    errors.append("Clash DNS/TUN 恢复请求失败")
+                runtime = self.controller.try_request("GET", "/configs")
+                runtime_ok = bool(runtime is not None
+                                  and _matches_expected(runtime.get("dns"), payload["dns"])
+                                  and _matches_expected(runtime.get("tun"), payload["tun"]))
+            if not runtime_ok:
+                errors.append("Clash DNS/TUN 回读与恢复快照不一致或 UNKNOWN")
         except Exception as exc:
             errors.append(str(exc))
         return errors
@@ -652,8 +697,12 @@ try {{
         errors = list(current.errors)
         if current.country_code != "US":
             errors.append(f"出口国家未确认为 US（实际：{current.country_code or '未知'}）")
-        target_tz = expected_tz or current.exit_timezone or node.timezone
-        expected_win_tz = _iana_to_windows_tz(target_tz)
+        target_tz = expected_tz or current.exit_timezone
+        if not target_tz:
+            errors.append("真实出口时区未知，拒绝回退节点名称时区")
+        expected_win_tz = _iana_to_windows_tz(target_tz) if target_tz else None
+        if not expected_win_tz:
+            errors.append(f"真实出口时区无法映射（{target_tz or '未知'}）")
         if expected_win_tz != current.timezone and target_tz != current.timezone:
             errors.append(f"系统时区未与节点真实位置对齐（期望：{expected_win_tz or target_tz}，当前：{current.timezone}）")
         if current.dns_leak is not False:
@@ -669,7 +718,7 @@ try {{
                            note="真实验证：已按出口 IP 真实位置对齐时区；任何未知/不一致都会失败并触发回滚")
 
 
-# ---- 七步编排与回滚 --------------------------------------------------------
+# ---- 九步编排与回滚 --------------------------------------------------------
 
 
 def _isolation_state() -> dict[str, Any]:
@@ -716,38 +765,41 @@ def _apply_with_backend(node: Node, backend: Any) -> ApplyReport:
     dns_core_applied = False
 
     def set_dns_with_core() -> None:
-        """第 4 步内部组合：v0.1 TUN DNS 先执行，DNS 核心后执行。"""
+        """TUN DNS 先执行，DNS 核心后执行；核心部分失败由其自身事务回滚。"""
         nonlocal dns_core_applied
         backend.set_dns()
         dns_core.apply()
         dns_core_applied = True
 
+    def flush_dns_cache_strict() -> None:
+        flush = getattr(backend, "flush_dns_cache", None)
+        if not callable(flush):
+            raise ApplyError("后端缺少严格 DNS 缓存清理能力")
+        flush()
+
     try:
         steps = [("switch_node", lambda: backend.switch_node(node)),
                  ("set_tun", lambda: backend.set_tun(True)),
                  ("set_dns", set_dns_with_core),
-                 ("set_region", lambda: backend.set_region(node)),
-                 ("enable_kill_switch", backend.enable_kill_switch)]
+                 ("enable_kill_switch", backend.enable_kill_switch),
+                 ("flush_dns_cache", flush_dns_cache_strict)]
         for name, action in steps:
             action()
             completed.append(name)
 
-        expected_tz = node.timezone
-        if not backend.dry_run:
-            if hasattr(backend, "flush_dns_cache"):
-                backend.flush_dns_cache()
-            # 按节点真实出口 IP 所在地动态刷新系统时区，确保“电脑时区跟着节点真实位置变”
-            try:
-                live_geo = _ip_geo()
-                real_tz = str(live_geo.get("timezone") or "").strip()
-                if real_tz and _iana_to_windows_tz(real_tz):
-                    expected_tz = real_tz
-                    backend.set_region(node, target_tz=real_tz)
-            except Exception:
-                pass
-            report = backend.verify(node, expected_tz=expected_tz)
-        else:
-            report = backend.verify(node)
+        # dry-run 明确使用合成 fixture；真实路径必须取得美国真实出口，不得回退节点名。
+        live_geo = backend.live_geo(node) if backend.dry_run else _ip_geo()
+        completed.append("live_geo")
+        if str(live_geo.get("country_code") or "").upper() != "US":
+            raise ApplyError(f"真实出口国家未确认为 US（{live_geo.get('country_code') or '未知'}）")
+        real_tz = str(live_geo.get("timezone") or "").strip()
+        if not real_tz:
+            raise ApplyError("真实出口缺少时区，拒绝使用节点名称兜底")
+        if not _iana_to_windows_tz(real_tz):
+            raise ApplyError(f"真实出口时区无法映射：{real_tz}")
+        backend.set_region(node, target_tz=real_tz)
+        completed.append("set_region")
+        report = backend.verify(node, expected_tz=real_tz)
         completed.append("verify")
         if not report.ok:
             raise ApplyError("验证未通过：" + "；".join(report.errors))
@@ -765,18 +817,30 @@ def _apply_with_backend(node: Node, backend: Any) -> ApplyReport:
                 dns_core.restore()
             except Exception as core_exc:
                 rollback_errors.append(f"DNS 核心恢复失败：{core_exc}")
-        rollback_errors.extend(backend.restore(snapshot))
-        detail = str(exc)
-        if rollback_errors:
-            detail += "；回滚未完全成功：" + "；".join(rollback_errors)
-        else:
-            detail += "；已执行回滚"
+        try:
+            restore_errors = backend.restore(snapshot)
+            if restore_errors:
+                rollback_errors.extend(str(item) for item in restore_errors)
+        except Exception as restore_exc:
+            rollback_errors.append(f"v0.1 状态恢复失败：{restore_exc}")
+        finally:
+            # 网络撤销无论前面是否失败都尝试清缓存；失败必须保留恢复点。
+            try:
+                flush_dns_cache_strict()
+            except Exception as flush_exc:
+                rollback_errors.append(f"回滚后 DNS 缓存清理失败：{flush_exc}")
         if not rollback_errors:
             try:
                 backend.clear_state()
-            except Exception:
-                pass
-        # 回滚不完整时保留状态文件，供人工核对和再次 restore。
+            except Exception as clear_exc:
+                rollback_errors.append(f"恢复点清理失败：{clear_exc}")
+        detail = str(exc)
+        rollback_errors = list(dict.fromkeys(rollback_errors))
+        if rollback_errors:
+            detail += "；回滚未完全成功：" + "；".join(rollback_errors)
+        else:
+            detail += "；已执行回滚并清理 DNS 缓存"
+        # 回滚不完整或清理状态失败时保留恢复点，供人工核对和再次 restore。
         raise ApplyError(detail) from exc
 
 
@@ -790,7 +854,7 @@ def _is_windows_admin() -> bool:
 
 
 def apply(node: Node) -> ApplyReport:
-    """按七步应用；非 Windows / USENV_DRY_RUN=1 自动安全演练。"""
+    """按九步应用；非 Windows / USENV_DRY_RUN=1 自动安全演练。"""
     global _DRY_BACKEND
     if os.name == "nt" and not _dry_forced():
         if not _is_windows_admin():
@@ -891,33 +955,59 @@ def restore() -> RestoreReport:
         raise ApplyError("当前进程没有 dry-run 应用/时区状态；真实跨进程恢复请在 Windows 上执行")
 
     steps: list[str] = []
+    errors: list[str] = []
     if time_active:
-        # 独立同步发生在 apply 之后，必须先撤到中间点，再由 apply-state 回到最初原值。
-        time_report = time_sync.restore()
-        if not time_report.ok:
-            raise ApplyError("独立时区恢复失败，保留全部剩余快照供重试：" + "；".join(time_report.errors))
-        steps.append("restore_time")
+        # 独立同步发生在 apply 之后，先尝试撤到中间点；失败不阻断其它安全网络撤销。
+        try:
+            time_report = time_sync.restore()
+            if time_report.ok:
+                steps.append("restore_time")
+            else:
+                errors.extend(f"独立时区恢复失败：{item}" for item in time_report.errors)
+        except Exception as exc:
+            errors.append(f"独立时区恢复失败：{exc}")
     if not has_apply:
+        if errors:
+            raise ApplyError("恢复未完全成功，保留快照供重试：" + "；".join(dict.fromkeys(errors)))
         return RestoreReport(ok=True, dry_run=time_report.dry_run, steps=steps,
                              note="独立时区同步已按 time_sync 快照恢复")
 
-    errors: list[str] = []
-    if _dns_core_status()["snapshot_exists"]:
-        try:
+    try:
+        if _dns_core_status()["snapshot_exists"]:
             dns_core.restore()
-        except Exception as exc:
-            errors.append(f"DNS 核心恢复失败：{exc}")
+            steps.append("restore_dns_core")
+        else:
+            steps.append("skip_dns_core_no_snapshot")
+    except Exception as exc:
+        errors.append(f"DNS 核心恢复失败：{exc}")
     # 核心已经干净时视为幂等完成；随后恢复 v0.1 DNS/TUN/节点。
-    errors.extend(backend.restore(snapshot))
-    if hasattr(backend, "flush_dns_cache"):
-        backend.flush_dns_cache()
+    try:
+        backend_errors = backend.restore(snapshot)
+        if backend_errors:
+            errors.extend(str(item) for item in backend_errors)
+        else:
+            steps.extend(["disable_kill_switch", "restore_region", "restore_dns_tun_proxy"])
+    except Exception as exc:
+        errors.append(f"v0.1 状态恢复失败：{exc}")
+    try:
+        flush = getattr(backend, "flush_dns_cache", None)
+        if not callable(flush):
+            raise ApplyError("后端缺少严格 DNS 缓存清理能力")
+        flush()
+        steps.append("flush_dns_cache")
+    except Exception as exc:
+        errors.append(f"恢复后 DNS 缓存清理失败：{exc}")
+    if not errors:
+        try:
+            backend.clear_state()
+        except Exception as exc:
+            errors.append(f"恢复点清理失败：{exc}")
+    errors = list(dict.fromkeys(errors))
     if errors:
-        raise ApplyError("恢复未完全成功：" + "；".join(errors))
-    backend.clear_state()
-    steps.extend(["restore_dns_core", "disable_kill_switch", "restore_region", "restore_dns_tun_proxy"])
+        raise ApplyError("恢复未完全成功，保留快照供重试：" + "；".join(errors))
     time_note = "独立时区与 " if "restore_time" in steps else ""
-    note = f"已先恢复{time_note}DNS 核心，再按记录原值恢复 v0.1" if not backend.dry_run else \
-           f"dry-run：{time_note}DNS 核心先撤，随后验证 v0.1 原值恢复，未修改系统"
+    note = f"已先恢复{time_note}DNS 核心，再按记录原值恢复 v0.1 并清理 DNS 缓存" if not backend.dry_run else \
+           f"dry-run：{time_note}DNS 核心先撤，随后验证 v0.1 原值恢复并清理缓存，未修改系统"
     return RestoreReport(ok=True, dry_run=backend.dry_run, steps=steps, note=note)
 
 
@@ -1128,15 +1218,18 @@ def _selftest_body() -> int:
     _DRY_BACKEND = backend
     original = copy.deepcopy(backend.current)
     report = _apply_with_backend(node, backend)
-    assert report.ok and report.dry_run and len(report.steps) == 7
-    assert report.steps == ["snapshot", "switch_node", "set_tun", "set_dns", "set_region",
-                            "enable_kill_switch", "verify"]
+    assert report.ok and report.dry_run and len(report.steps) == 9
+    assert report.steps == ["snapshot", "switch_node", "set_tun", "set_dns",
+                            "enable_kill_switch", "flush_dns_cache", "live_geo",
+                            "set_region", "verify"]
     assert backend.current["kill_switch"] and backend.current["tun"]
     assert report.ip.startswith("DRY-RUN") and report.latency_ms is None
     core_backend = dns_core._DRY_BACKEND
     assert core_backend is not None and core_backend.snapshot_data
     assert len(core_backend.current["firewall"]) == 4
-    print("[1/7] OK 七步 dry-run：DNS 核心并入第 4 步且未增加步数，未编真实 IP")
+    assert backend.events == ["switch_node", "set_tun", "set_dns", "enable_kill_switch",
+                              "flush_dns_cache", "live_geo", "set_region", "verify"]
+    print("[1/9] OK 九步 dry-run：防泄漏/清缓存先于真实地区，未编真实 IP")
 
     sequence: list[str] = []
     real_core_restore = dns_core.restore
@@ -1160,8 +1253,11 @@ def _selftest_body() -> int:
     assert restored.ok and restored.dry_run and backend.current == original
     assert sequence == ["dns_core", "v0.1"], sequence
     assert restored.steps[0] == "restore_dns_core"
+    assert restored.steps[-1] == "flush_dns_cache"
+    assert backend.events[-4:] == ["disable_kill_switch", "restore_region",
+                                   "restore_dns_tun_proxy", "flush_dns_cache"]
     assert not core_backend.snapshot_data
-    print("[2/7] OK dry-run restore：DNS 核心先撤，v0.1 随后完整恢复原值")
+    print("[2/9] OK dry-run restore：DNS 核心先撤，v0.1 随后完整恢复原值")
 
     failing = DryRunBackend()
     failing.fail_on = "enable_kill_switch"
@@ -1174,7 +1270,7 @@ def _selftest_body() -> int:
         raise AssertionError("故障注入必须失败")
     assert failing.current == before, (failing.current, before)
     assert dns_core._DRY_BACKEND is not None and not dns_core._DRY_BACKEND.snapshot_data
-    print("[3/7] OK 第 4 步之后失败：DNS 核心与 v0.1 已改项均完整回滚")
+    print("[3/9] OK 第 4 步之后失败：DNS 核心与 v0.1 已改项均完整回滚")
 
     bad = Node("bad-timezone", "dry-run.invalid", 443, "ss", "US", "Mars/Olympus")
     try:
@@ -1183,10 +1279,10 @@ def _selftest_body() -> int:
         pass
     else:
         raise AssertionError("未知时区必须失败")
-    print("[4/7] OK 未映射时区明确失败，不硬改系统")
+    print("[4/9] OK 未映射时区明确失败，不硬改系统")
     assert all(value not in json.dumps(report_to_dict(report), ensure_ascii=False)
                for value in (node.server, "password", "secret", "raw"))
-    print("[5/7] OK 报告序列化不含节点地址/raw/secret/password")
+    print("[5/9] OK 报告序列化不含节点地址/raw/secret/password")
 
     # 6) DNS 核心自身失败：其核心事务先回滚，外层还必须回滚已执行的 v0.1 TUN DNS。
     real_dns_apply = dns_core.apply
@@ -1211,7 +1307,7 @@ def _selftest_body() -> int:
         dns_core.apply = real_dns_apply
     assert core_failing.current == core_before, (core_failing.current, core_before)
     assert dns_core._DRY_BACKEND is not None and not dns_core._DRY_BACKEND.snapshot_data
-    print("[6/7] OK 第 4 步 DNS 核心失败：核心与 v0.1 TUN DNS 均回滚，无半成品")
+    print("[6/9] OK 第 4 步 DNS 核心失败：核心与 v0.1 TUN DNS 均回滚，无半成品")
 
     # 7) status 只增加核心子状态，不替代原出口/TUN/时区/延迟字段。
     status_backend = DryRunBackend()
@@ -1231,7 +1327,7 @@ def _selftest_body() -> int:
     assert clean.dns_core["apply_active"] is False
     assert clean.dns_core["snapshot_exists"] is False
     assert clean.dns_core["restore_clean"] is True
-    print("[7/7] OK status 含 DNS 核心快照/应用/恢复清洁段，原验证字段保持未知")
+    print("[7/9] OK status 含 DNS 核心快照/应用/恢复清洁段，原验证字段保持未知")
 
     mapped = _geo_from_ipapi_com({"status": "success", "country": "Japan",
                                   "countryCode": "jp", "city": "Tokyo",
@@ -1251,7 +1347,7 @@ def _selftest_body() -> int:
             pass
         else:
             raise AssertionError("ip-api 兜底映射应拒绝异常响应")
-    print("[8/8] OK ip-api.com 兜底映射：正常字段/非 success/非法 IP 均按口径处理")
+    print("[8/9] OK ip-api.com 兜底映射：正常字段/非 success/非法 IP 均按口径处理")
 
     # 隐藏窗口重启：注入假 _ps 捕获脚本，零真实进程/系统操作。
     captured: list[str] = []

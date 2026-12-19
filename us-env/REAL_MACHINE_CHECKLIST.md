@@ -20,7 +20,7 @@
    python -m us_env.main --restore
    ```
 
-   正确顺序是先撤 DNS 核心（报告首步 `restore_dns_core`），再恢复 v0.1 的 DNS/TUN/节点。若 restore 报错，不要删除两个状态文件或重启掩盖现场；保留 `%LOCALAPPDATA%/UsEnv/dns-state.json`、`%LOCALAPPDATA%/UsEnv/apply-state.json`（或 `USENV_STATE_DIR` 下对应文件），重复 restore 并记录每次原始输出，必要时按预检 DNS 快照人工核对。
+   正确顺序是先撤 DNS 核心（报告首步 `restore_dns_core`；若核心无快照则为 `skip_dns_core_no_snapshot`），再恢复 v0.1 的 Kill Switch、地区、DNS/TUN/节点，最后严格清理 DNS 缓存（末步 `flush_dns_cache`）。若任一步报错，不要删除两个状态文件或重启掩盖现场；保留 `%LOCALAPPDATA%/UsEnv/dns-state.json`、`%LOCALAPPDATA%/UsEnv/apply-state.json`（或 `USENV_STATE_DIR` 下对应文件），重复 restore 并记录每次原始输出，必要时按预检 DNS 快照人工核对。
 5. 哈希统一为 **SHA-256、LF 归一化**：先把 CRLF/CR 换成 LF，再计算，其它字节不变。预检记录附有同名 `.sha256`；手工修改后需重算。可用：
 
    ```powershell
@@ -43,15 +43,15 @@
   python -m us_env.main --status
   ```
 
-- **预期判据**：apply 为真实模式且 `ok=true`，成功步骤严格为 `snapshot → switch_node → set_tun → set_dns → set_region → enable_kill_switch → verify`；两个 DoH 项均为 `AutoUpgrade=true`、`UdpFallback=false`，独立组中 IPv4/IPv6 × TCP/UDP 共四条出站 Block 规则。restore 首步为 `restore_dns_core`，随后恢复原 DNS/TUN/节点，目标防火墙组移除；自动 DNS 与手工静态 DNS 均按各自原值恢复。
+- **预期判据**：apply 为真实模式且 `ok=true`，成功步骤严格为 `snapshot → switch_node → set_tun → set_dns → enable_kill_switch → flush_dns_cache → live_geo → set_region → verify`；`set_region` 必须位于防泄漏、清缓存和真实美国 GeoIP 之后，真实出口非 US、GeoIP 异常或时区缺失/不可映射均不得成功。两个 DoH 项均为 `AutoUpgrade=true`、`UdpFallback=false`，独立组中 IPv4/IPv6 × TCP/UDP 共四条出站 Block 规则。restore 先撤 DNS 核心，随后回读 Kill Switch/地区/DNS/TUN/节点恢复，末步为 `flush_dns_cache`；自动 DNS 与手工静态 DNS 均按各自原值恢复。
 - **未知口径**：公网国家、DNS 国家、节点延迟或 TUN 任一未获得时保持未知，`ok` 不得据此伪报成功；`status.dns_core` 的状态文件检查不等于 Windows 配置已回读。
 - **记录位置**：生成记录文件的 `01. 管理员 apply/restore`。
 - **失败回滚**：停止后续项，执行共同 restore；保存失败阶段及核心先撤、v0.1 后恢复的原始输出。
 
 ## 2. 断网 / 命令失败回滚
 
-- **操作**：先保存第 1 项预检快照。断网子项由老大手动禁用测试网络后执行 `python -m us_env.main --apply`，保存错误和退出码，再恢复网络并执行 restore。命令失败子项须在可恢复快照测试机上，由老大选择一个可控的真实命令失败点，记录失败发生在七步中的哪一步及完整错误；随后 restore。非管理员早期拒绝、DoH 预检失败只能证明“修改前失败”，不能冒充“部分应用后的回滚”。
-- **预期判据**：核心在第 4 步失败时核心先自回滚，外层继续恢复 v0.1；核心成功后若地区、断网保护或 verify 失败，外层先 `dns_core.restore()` 再 `backend.restore(snapshot)`。最终无本轮新增 DNS/DoH/四条防火墙规则或 v0.1 TUN/节点残留；恢复失败时状态文件必须保留供重试。
+- **操作**：先保存第 1 项预检快照。断网子项由老大手动禁用测试网络后执行 `python -m us_env.main --apply`，保存错误和退出码，再恢复网络并执行 restore。命令失败子项须在可恢复快照测试机上，由老大选择一个可控的真实命令失败点，记录失败发生在九步中的哪一步及完整错误；随后 restore。非管理员早期拒绝、DoH 预检失败只能证明“修改前失败”，不能冒充“部分应用后的回滚”。
+- **预期判据**：核心在第 4 步失败时核心先自回滚，外层继续恢复 v0.1；核心成功后若 Kill Switch、清缓存、GeoIP、地区或 verify 失败，外层先 `dns_core.restore()` 再 `backend.restore(snapshot)`，最后仍必须尝试 `flush_dns_cache`。任一撤销失败不得跳过后续安全项；最终无本轮新增 DNS/DoH/四条防火墙规则或 v0.1 TUN/节点残留，且清缓存成功才清理恢复点。恢复或清缓存失败、回读 UNKNOWN 时状态文件必须保留供重试。
 - **未知口径**：若没有安全可控的真实命令失败注入手段，该子项保持 `UNKNOWN`，不得用 dry-run 故障注入判真机 PASS。
 - **记录位置**：`02. 断网或命令失败回滚`。
 - **失败回滚**：保留现场并执行共同 restore；重复恢复也必须遵循核心先撤、v0.1 后恢复，不得手删状态文件冒充成功。

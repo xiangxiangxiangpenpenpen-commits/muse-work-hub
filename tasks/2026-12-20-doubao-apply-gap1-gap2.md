@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-20T02:30:00+08:00
+updated_at: 2026-12-20T02:33:00+08:00
 ---
 
 # 任务：核心 apply GAP-1/2 顺序与回滚实施

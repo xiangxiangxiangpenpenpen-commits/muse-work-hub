@@ -67,7 +67,7 @@ flowchart LR
 | `tray.py` | 零依赖 Win32 `ctypes` 系统托盘图标、右键菜单与单实例 TCP 唤醒 | `WindowsTray`, `SingleInstanceServer`, `try_focus_existing()` |
 | `nodes.py` | 自动发现 Clash Verge / Meta / Hiddify 配置、解析节点、过滤伪节点与纯净度评分 | `discover_configs()`, `load_nodes()`, `is_noise_node()`, `node_purity_score()` |
 | `health.py` | 并发 TCP 延迟探测、测速缓存、延迟 60% + 速度 40% + 纯净度加权排序 | `probe()`, `rank()`, `best()`, `score_breakdown()` |
-| `apply.py` | 七步隔离编排、快照保存与失败回滚、`apply_clean`、真实出口反查与动态时区同步 | `apply()`, `apply_clean()`, `restore()`, `status()`, `sync_timezone_to_exit()` |
+| `apply.py` | 九步隔离编排、快照保存与失败回滚、`apply_clean`、真实出口反查与动态时区同步 | `apply()`, `apply_clean()`, `restore()`, `status()`, `sync_timezone_to_exit()` |
 | `dns.py` | Windows 系统 DoH 配置、双栈 TCP/UDP 53 端口防火墙阻断与快照恢复 | `apply()`, `restore()`, `query_doh()` |
 | `time_sync.py` | Windows 时区与 `w32time` NTP 同步（`time.nist.gov` 等）及状态回读恢复 | `apply()`, `restore()`, `status()` |
 | `browser_profile.py` | 独立 Chrome / Edge 档案（隔离 `user-data-dir`、`en-US`、禁 WebRTC UDP 泄漏/定位）与一键启动 | `apply()`, `restore()`, `status()`, `launch()` |
@@ -93,12 +93,12 @@ flowchart LR
 - **出口 IP 纯净度**：`_ip_geo()` 与 `_geo_from_ipapi_com()` 解析 `hosting` / `proxy` / `isp` / `org`，在状态面板显示为 `较纯净/ISP`、`机房/数据中心` 或 `代理/VPN节点`。
 
 ### 4.2 时区跟随真实出口位置（`apply.py`）
-- **不盲信节点名称**：切换节点并开启 TUN/DoH 后，在 `WindowsBackend` 上执行 `_ip_geo()` 获取实际出口 IP 的 `timezone`（如 `America/Los_Angeles`、`America/Chicago`、`America/New_York`）。
+- **不盲信节点名称**：严格顺序为切换节点、TUN、DoH/53 阻断、Kill Switch、`Clear-DnsClientCache`、真实 GeoIP，最后才设置地区；真实出口必须确认为 `US`，且必须取得可映射的 `timezone`，异常、非美国或时区缺失均失败回滚，绝不回退 `node.timezone`。
 - **IANA → Windows 时区映射**：`_iana_to_windows_tz()` 优先查主表 `WINDOWS_TZ` 与扩展表 `_EXTRA_WINDOWS_TZ`，未命中时在 Windows 上通过 `.NET` `[System.TimeZoneInfo]::TryConvertIanaIdToWindowsId` 动态转换，并调用 `Set-TimeZone`、`Set-Culture -Name 'en-US'`、`Set-WinHomeLocation -GeoId 244`。
 
 ### 4.3 防泄漏与回滚安全边界
 - **快照目录**：`%LOCALAPPDATA%\UsEnv\`（包含 `apply-state.json`、`dns-state.json`、`time-state.json`、`browser-profiles\`），仅保存非敏感配置（绝不写入节点密码、`secret`、`uuid`）。
-- **原子回滚**：任一步骤或 `verify()` 失败时，自动按逆序撤销防火墙 Kill Switch、恢复 DoH 与 53 端口规则、恢复原时区/文化/地区、恢复 Clash 配置并清理 DNS 缓存；若回滚未完全成功，保留状态文件供用户再次点击 **“恢复”** 重试。
+- **原子回滚**：任一步骤或 `verify()` 失败时，自动先撤 DNS 核心，再尽力恢复 Kill Switch、原时区/文化/地区及 Clash 配置并回读；前面任一项失败不跳过后续安全撤销，最后始终尝试 `Clear-DnsClientCache`。清缓存或任一回读失败/UNKNOWN 都保留状态文件供再次恢复，只有全项成功才清理恢复点。手动 **“恢复”** 使用同一严格错误语义。
 
 ---
 
