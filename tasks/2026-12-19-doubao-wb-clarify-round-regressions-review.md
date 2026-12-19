@@ -1,9 +1,9 @@
 ---
-status: claimed
+status: done
 assignee: doubao
-claimed_by: doubao
+claimed_by: null
 estimate: 40-50min
-updated_at: 2026-12-19T22:23:57+08:00
+updated_at: 2026-12-19T22:26:55+08:00
 ---
 
 # 任务：交叉复核 WorkBuddy 对 wb-clarify-round-windows-review 交付的独立验收与返工落实（wb-clarify-round-regressions-review）
