@@ -76,11 +76,11 @@ check("NO_PRODUCT_CODE_CHANGED_THIS_TASK", git_lines("diff", "--name-only", TASK
 changed = git_lines("diff", "--name-only", TASK_BASE, "--", "us-env")
 check("ONLY_DESIGN_CHANGED_THIS_TASK", changed == [REL])
 prior_result = ROOT / "results/2026-12-20-doubao-design-v04-r1-r2.result.md"
-prior_base = subprocess.run(["git", "show", f"{TASK_BASE}:{prior_result.relative_to(ROOT)}"], cwd=ROOT,
+prior_base = subprocess.run(["git", "show", f"{TASK_BASE}:{prior_result.relative_to(ROOT).as_posix()}"], cwd=ROOT,
                             check=True, capture_output=True).stdout.decode("utf-8")
 prior_current = prior_result.read_text(encoding="utf-8")
 check("PRIOR_RESULT_PREFIX_PRESERVED", prior_current.startswith(prior_base))
-check("PRIOR_RESULT_APPEND_ONLY", subprocess.run(["git", "diff", "--numstat", TASK_BASE, "--", str(prior_result.relative_to(ROOT))], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()[1] == "0")
+check("PRIOR_RESULT_APPEND_ONLY", subprocess.run(["git", "diff", "--numstat", TASK_BASE, "--", prior_result.relative_to(ROOT).as_posix()], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()[1] == "0")
 check("NO_CONFLICT_MARKERS", not any(line.startswith(("<<<<<<<", "=======", ">>>>>>>")) for line in current.splitlines()))
 check("SINGLE_H1", sum(line.startswith("# ") for line in current.splitlines()) == 1)
 for name, passed in checks:
