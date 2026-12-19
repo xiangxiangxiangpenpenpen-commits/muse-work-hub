@@ -1,0 +1,44 @@
+WB_VERIFYREF_CLOSEOUT_REVIEW · fixed-commit third-party audit
+PLATFORM=Linux · PYTHON=3.12.11
+FIXED_REVIEW=fdc6b63 · FIXED_DISPATCH=71aec74 · FIXED_DELIVERY=4d3d0cc
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE
+NATIVE_RERUN=LINUX_BY_RUNNER
+WINDOWS_OUTPUT lines=45 sha=47de5c7b73526665deba1019b62bf366ba3346eebb7f4eb12788ed1aa9a05f37
+CHECK current Windows output 45-line hash and native header PASS
+CHECK current Windows output 24 CHECK all PASS and failures zero PASS
+CHECK Linux output hash and 24 CHECK sequence identical PASS
+PLATFORM_DIFF_LINES=[2, 5, 44]
+CHECK Windows Linux outputs differ at exactly 2/5/44 PASS
+CHECK three platform differences have exact guarded content PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-pathcount-verify-review.py aa6f5cdd032684674a3af25390b111660f684e7f4ae6dfbd64bb547a9a523c3f · lines=291
+CHECK replayed script 291-line hash PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-pathcount-verify-review.txt cd36bbeae6014a2de6138228ec7353d3149c5fd79dbff3a29b49eafe7ec0c86d · lines=45
+CHECK Linux evidence 45-line hash PASS
+CURRENT_REF_WINDOWS lines=39 sha=40d0595c3bbc39724923406a2a90faa27c1f52fd0b3a67853068e93e9641e494
+CHECK current 39-line Windows reference hash PASS
+PREVIOUS_REF_WINDOWS lines=50 sha=e9508b6344a4e8f79175555cedf3aebae78a6a868c6a58172f3f4febdf151220
+CHECK previous 50-line Windows reference hash PASS
+REFERENCE_CORRECTION_NOTE numstat=8/0
+CHECK reference correction note 8/0 pure append with parent prefix PASS
+CHECK correction note names both files and exact hashes PASS
+CHECK correction note retains independent verdict and prior third-party bytes PASS
+WORKBUDDY_INDEPENDENT_APPEND=15/0
+CHECK WorkBuddy independent review 15/0 pure append PASS
+CHECK independent review format self score and verdict retained PASS
+CHECK authorized Windows handoff precedent supports no delivery deduction PASS
+CHECK independent PASS 40 and acceptance of reference deduction are justified PASS
+CHECK Doubao delivery commit exact nine-path scope PASS
+CHECK WorkBuddy review commit exact five-path scope PASS
+CHECK WorkBuddy dispatch commit exact three-path scope PASS
+FIXED_REVIEW_BOARD tasks=105 independent=76 pending=25
+CHECK fixed review board 105/76/25 PASS
+FIXED_DISPATCH_BOARD tasks=106 independent=76 pending=25
+CHECK fixed dispatch board 106/76/25 PASS
+NATIVE_PREVIOUS_REPLAY=NOT_RUN · 避免连带重跑历史脚本；跨平台入库输出已逐项核验
+FIXED_REPO_DOCTOR rc=0 · summary=(106, 0, 58, 0)
+CHECK fixed dispatch repo doctor 106 tasks zero deterministic issues PASS
+CHECK fixed worktree cleanup PASS
+FINDING=NONE · 四项申报全部属实；证据指代更正完整；独立PASS40无放水或过严
+THIRD_PARTY_SCORE=40/40 · 完成度10 正确性10 证据质量10 合规10 · 无返工点
+WINDOWS_NATIVE_LIMIT=本脚本当前平台为Linux；未在另一平台重开进程
+WB_VERIFYREF_CLOSEOUT_REVIEW PASS · failures=0
