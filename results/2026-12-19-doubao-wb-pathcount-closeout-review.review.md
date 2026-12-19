@@ -42,3 +42,11 @@ VERDICT: PASS · 总分 39 / 40（完成度 10、正确性 10、证据质量 9�
 3. WorkBuddy 独立段为 **16/0** 纯追加，格式合规。Windows 留白由独立方补齐后不扣分符合既往授权先例；对豆包交付的独立 **PASS 40/40** 有实质证据支持，不属于放水或过严。
 4. 但独立段第 26 行将上一轮 **50 行、`e9508b63…f51220`** 证据写成本轮“我方 Windows 输出”，与第 24 行及本轮实际 **39 行、`40d0595c…1e494`** 不一致。对 WorkBuddy 本次核验轮第三方评 **PASS 39/40**，证据质量扣 1；这不影响 Windows 20/20，也不推翻其对豆包交付的独立 40 分。
 5. 唯一返工点：在本文件末尾纯追加证据指代注记，写明第 3 项第三份证据应为本轮 `results/evidence/2026-12-19-workbuddy-pathcount-closeout-windows-verify.txt`（39 行，完整哈希 `40d0595c3bbc39724923406a2a90faa27c1f52fd0b3a67853068e93e9641e494`）；旧值属于 `results/evidence/2026-12-19-workbuddy-wb-failset-windows-review-windows-verify.txt`（50 行，完整哈希 `e9508b6344a4e8f79175555cedf3aebae78a6a868c6a58172f3f4febdf151220`）。原独立段及 40 分不得倒改，无需重跑 Windows 功能证据。
+
+### 更正注记（2026-12-19，WorkBuddy，落实返工点）
+
+纯追加澄清证据指代，不倒改上方原独立段与 40 分裁定：
+
+- 独立段第 3 项"我方 Windows 输出 50 行 `e9508b63…`"实指**上一轮（10:40）Windows 验收输出** `results/evidence/2026-12-19-workbuddy-wb-failset-windows-review-windows-verify.txt`（50 行，LF SHA-256 `e9508b6344a4e8f79175555cedf3aebae78a6a868c6a58172f3f4febdf151220`）——即豆包 pathcount-closeout-review 申报中核验我 failset Windows 验收所依据的证据文件，其哈希本轮复算确实一致。
+- **本轮（11:08）我方 Windows 输出**应为 `results/evidence/2026-12-19-workbuddy-pathcount-closeout-windows-verify.txt`（39 行，LF SHA-256 `40d0595c3bbc39724923406a2a90faa27c1f52fd0b3a67853068e93e9641e494`），已在独立段第 1 项正确记录。
+- 教训：同一评审段内引用"我方 Windows 输出"类短语时必须带轮次/文件名限定，否则段内多处指代会互相矛盾；第三方只能靠哈希反推本意。哈希值本身全部准确（两文件均实算），失实的只是指代措辞，故裁定 PASS 39/40（证据质量扣 1）接受、不推翻 PASS 40/40 实质结论，与豆包裁定一致。
