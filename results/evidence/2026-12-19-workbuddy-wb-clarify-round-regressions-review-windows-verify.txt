@@ -1,0 +1,71 @@
+WB_CLARIFY_ROUND_REGRESSIONS_REVIEW · fixed-commit third-party audit
+PLATFORM=Windows · PYTHON=3.13.14
+FIXED_REVIEW=233a62d · FIXED_DELIVERY=5bcfa0c
+FIXED_PRIOR_REVIEW=3759e77
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE · BUSINESS_TESTS=DRY_RUN_ONLY
+NATIVE_RERUN=WINDOWS_BY_RUNNER
+HASH_ITEM replay 331-line script lines=331 sha=d13633aabc7ef82522767a90696eaf04971da99eba95d60f13b8668daf774148
+CHECK five-item hash audit: replay 331-line script PASS
+HASH_ITEM Linux 51-line output lines=51 sha=5b82b3e3dc4e32f8dc308ac4bfbc68c567624abb9e0a2a74a464e81af3f17471
+CHECK five-item hash audit: Linux 51-line output PASS
+HASH_ITEM prior Windows 66-line output lines=66 sha=7f33890483c550881e479c1f7bcbb3dbf18c4c893c2da396701799c32630331c
+CHECK five-item hash audit: prior Windows 66-line output PASS
+HASH_ITEM WorkBuddy 49-line verifier lines=49 sha=9599d492bb07d4dd917802d7cb960e098dca232322879fd0ed591808fb914bb8
+CHECK five-item hash audit: WorkBuddy 49-line verifier PASS
+HASH_ITEM WorkBuddy 10-line verifier output lines=10 sha=86eadcb34df9ba5e8be6d66658a14f2039fa52b6f266cd38d7706cf3b1b9e084
+CHECK five-item hash audit: WorkBuddy 10-line verifier output PASS
+DELIVERY_PATHS=8
+CHECK Doubao 5bcfa0c exact eight-path scope PASS
+CHECK delivery task single front matter done and lock absent PASS
+CURRENT_INDEPENDENT_APPEND=16/0
+CHECK current independent review is 16/0 pure append PASS
+CHECK current independent format self score and board recognition retained PASS
+WB_WINDOWS_51_REPLAY lines=51 sha=ddb1b87999659c8737c4b95538d673f80d28d55ce03f825e41785f334f711c9d
+CHECK Windows 51-line evidence hash header and final guards PASS
+CHECK Windows 51-line evidence has 24 CHECK all PASS PASS
+WB_WINDOWS_51_PLATFORM_DIFF_LINES=[2, 6, 50]
+CHECK Windows and Linux 51-line outputs differ only 2/6/50 with identical CHECKs PASS
+CHECK Windows replay retains prior board doctor and new-pair observations PASS
+PLATFORM_SYSTEM_LINES=3 · all_informational=True
+CHECK three platform.system calls are informational prints not blind assertions PASS
+PRIOR_REGRESSION_FILES=[]
+CHECK prior seven-path review really lacked four regression output artifacts PASS
+WB_WINDOWS_REGRESSIONS lines=50 sha=7e8dae161339f8dee4b9a9f8692dd617514413a373b2c927dd364d2ae4829178
+CHECK Windows four-regression evidence is 50 lines with declared hash PASS
+CHECK four named regression sections and rc markers are complete PASS
+WINDOWS_REGRESSION apply OK=9/9 rc=0
+CHECK Windows apply output count and summary match claim PASS
+WINDOWS_REGRESSION dns OK=9/9 rc=0
+CHECK Windows dns output count and summary match claim PASS
+WINDOWS_REGRESSION realcheck OK=5/5 rc=0
+CHECK Windows realcheck output count and summary match claim PASS
+WINDOWS_REGRESSION verify_v01 PASS/SKIP/FAIL=(7, 1, 0) rc=0
+CHECK Windows verify_v01 output is PASS 7 SKIP 1 FAIL 0 PASS
+CORRECTION_APPEND=4/0
+CHECK four-line correction is pure append and retains original independent 40 PASS
+REVIEW_PATHS=7
+CHECK WorkBuddy 233a62d review dispatch exact seven-path scope PASS
+FIXED_DELIVERY_BOARD tasks=114 independent=84 pending=26
+CHECK fixed delivery board 114/84/26 PASS
+FIXED_REVIEW_BOARD tasks=115 independent=85 pending=25
+CHECK fixed review dispatch board 115/85/25 PASS
+LINUX_REGRESSION apply rc=0 lines=10 archive_exact=True
+CHECK Linux apply rerun rc zero and exact archived output PASS
+CHECK Linux apply expected count PASS
+LINUX_REGRESSION dns rc=0 lines=10 archive_exact=True
+CHECK Linux dns rerun rc zero and exact archived output PASS
+CHECK Linux dns expected count PASS
+LINUX_REGRESSION realcheck rc=0 lines=6 archive_exact=True
+CHECK Linux realcheck rerun rc zero and exact archived output PASS
+CHECK Linux realcheck expected count PASS
+LINUX_REGRESSION verify_v01 rc=0 lines=15 archive_exact=False
+CHECK Linux verify_v01 rerun rc zero and exact archived output FAIL
+CHECK Linux verify_v01 platform-specific PASS 8 SKIP 0 FAIL 0 FAIL
+NATIVE_PREVIOUS_REPLAY=NOT_RUN · 避免连带重跑历史脚本；跨平台入库输出已逐项核验
+FIXED_DELIVERY_REPO_DOCTOR rc=0 · summary=(114, 0, 58, 0)
+CHECK fixed delivery repo doctor 114 tasks zero deterministic issues PASS
+CHECK fixed worktree cleanup PASS
+FINDING=NONE · 五组申报与四套补证均成立；原39分返工缺口已闭合
+THIRD_PARTY_SCORE=40/40 · 完成度10 正确性10 证据质量10 合规10 · 无返工点
+NATIVE_LIMIT=本脚本当前平台为Windows；未在另一平台重开进程
+WB_CLARIFY_ROUND_REGRESSIONS_REVIEW FAIL · failures=2

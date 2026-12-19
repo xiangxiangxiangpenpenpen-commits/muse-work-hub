@@ -1,0 +1,23 @@
+PASS doubao_replayer lines=342/342 sha=61fcb71f551d expect=61fcb71f
+PASS doubao_linux_out lines=71/71 sha=d7d13199ef7f expect=d7d13199
+PASS wb_win_51 lines=51/51 sha=ddb1b8799965 expect=ddb1b879
+PASS regress50 lines=50/50 sha=7e8dae161339 expect=7e8dae16
+PASS wb_verifier lines=49/49 sha=9599d492bb07 expect=9599d492
+PASS wb_verifier_out lines=10/10 sha=86eadcb34df9 expect=86eadcb3
+PASS apply_linux lines=10/10 sha=dfb9f9392587 expect=dfb9f939
+PASS dns_linux lines=10/10 sha=a628f4232605 expect=a628f423
+PASS realcheck_linux lines=6/6 sha=3f214604463a expect=3f214604
+PASS verify_linux lines=15/15 sha=4e47ddfd44a7 expect=4e47ddfd
+PASS doubao_linux_51 lines=51/51 sha=5b82b3e3dc4e expect=5b82b3e3
+PASS paths@5bcfa0c = 8/8
+PASS paths@233a62d = 7/7
+PASS numstat 5bcfa0c..233a62d 2026-12-19-doubao-wb-clarify-round-windows-review.review.md = ('16', '0') expect=16/0
+PASS numstat 3759e77..233a62d 2026-12-19-doubao-wb-clarify-round-review.review.md = ('4', '0') expect=4/0
+PASS win51-vs-linux51 diff lines = [2, 6, 50] expect [2,6,50]
+   [2] WIN: PLATFORM=Windows · PYTHON=3.13.14
+   [2] LIN: PLATFORM=Linux · PYTHON=3.12.11
+   [6] WIN: NATIVE_RERUN=WINDOWS_BY_RUNNER
+   [6] LIN: NATIVE_RERUN=LINUX_BY_RUNNER
+   [50] WIN: NATIVE_LIMIT=本脚本当前平台为Windows；未在另一平台重开进程
+   [50] LIN: NATIVE_LIMIT=本脚本当前平台为Linux；未在另一平台重开进程
+SUMMARY fails=0
