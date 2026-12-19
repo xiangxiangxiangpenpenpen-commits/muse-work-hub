@@ -1,0 +1,17 @@
+RECOUNT_GUARD_FAILSET · offline behavioral fixtures
+WINDOWS_NATIVE=NOT_CLAIMED · NETWORK=NOT_USED · SYSTEM_CHANGES=NONE
+ continued=10-13 · 本轮新增linux_only/失败集行为级用例
+CHECK FIXTURE 01 Windows expected tuple PASS
+CHECK FIXTURE 02 Linux expected tuple PASS
+CHECK FIXTURE 03 unsupported platform rejected PASS
+CHECK FIXTURE 04 Windows summary parsed PASS
+CHECK FIXTURE 05 Linux summary parsed PASS
+CHECK FIXTURE 06 malformed summary rejected PASS
+CHECK FIXTURE 07 Windows FAIL not accepted PASS
+CHECK FIXTURE 08 Linux FAIL not accepted PASS
+CHECK FIXTURE 09 Linux exact and split actual/expected source anchors PASS
+CHECK FIXTURE 10 linux_only follows actually emitted platform branches PASS
+CHECK FIXTURE 11 fourth failure follows inner predicate behavior PASS
+CHECK FIXTURE 12 actual and expected failures share one normalized name domain PASS
+CHECK FIXTURE 13 missing fourth item and order changes are rejected PASS
+FAILSET_FIXTURES=PASS 13/13 · behavior=10-13
