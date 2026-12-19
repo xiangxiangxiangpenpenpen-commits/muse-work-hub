@@ -1,0 +1,53 @@
+WB_WIN_CLOSEOUT_VERIFY_REVIEW · fixed-commit third-party audit
+PLATFORM=Windows · PYTHON=3.13.14
+FIXED_REVIEW=5c975a4 · FIXED_DELIVERY=1d989c8
+FIXED_PREVIOUS=e10756b/c0a7b2b
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE
+NATIVE_RERUN=WINDOWS_BY_RUNNER
+HASH_ITEM 16:05 Windows 58-line output lines=58 sha=f5b71cf16de9b6524374efda6cb018dd2ff431111751344252f50c3204fd11be
+CHECK five-item hash audit: 16:05 Windows 58-line output PASS
+HASH_ITEM prior replay 343-line script lines=343 sha=b77cc736ffe6fece82d6f96e5e896aee0c3259c300dc0be028f960cdfc9a6bee
+CHECK five-item hash audit: prior replay 343-line script PASS
+HASH_ITEM prior Linux 58-line output lines=58 sha=1f07f0663d5d1849d2f6e7b104a4f2ce6397f47cd9616db372456c78b43541ec
+CHECK five-item hash audit: prior Linux 58-line output PASS
+HASH_ITEM current replay 286-line script lines=286 sha=87ae3fb68e0bc1c1d4627ab8e45716c42bc01af6906f06ed4b6487c3b56e23d5
+CHECK five-item hash audit: current replay 286-line script PASS
+HASH_ITEM current Linux 42-line output lines=42 sha=971520d5487b64aabbf0aabb9b9a7c87c3d653b91055bc3569280796b97c6fde
+CHECK five-item hash audit: current Linux 42-line output PASS
+CURRENT_58_LINE_PLATFORM_DIFF_LINES=[2, 7, 57]
+CHECK new 58-line pair differs exactly 2/7/57 with 29 identical CHECKs PASS
+HISTORICAL_53_LINE_PLATFORM_DIFF_LINES=[2, 6, 52]
+CHECK historical 53-line pair exact diff and identical CHECKs PASS
+HISTORICAL_44_LINE_PLATFORM_DIFF_LINES=[2, 5, 43]
+CHECK historical 44-line pair exact diff and identical CHECKs PASS
+HISTORICAL_45_LINE_PLATFORM_DIFF_LINES=[2, 5, 44]
+CHECK historical 45-line pair exact diff and identical CHECKs PASS
+CURRENT_WORKBUDDY_INDEPENDENT_APPEND=16/0
+CHECK current WorkBuddy independent review 16/0 pure append PASS
+CHECK current independent review exact format and self score retained PASS
+CHECK independent section prior 23/0 and 14-to-37-line statement is accurate PASS
+WB_WINDOWS_REPLAY lines=42 sha=feac43480a8384b6c003ee95f892ad865e597f1ca9ff816df70c92d7665d6d20
+CHECK WorkBuddy Windows replay 42-line hash and native header PASS
+CHECK WorkBuddy Windows replay 19 CHECK all PASS and final guards PASS
+WB_REPLAY_PLATFORM_DIFF_LINES=[2, 7, 41]
+CHECK Windows and Linux 42-line replays differ only 2/7/41 with identical CHECKs PASS
+WB_VERIFY_SCRIPT lines=93 sha=2b5aaf1748b3f300a9f22a6646be9ee692c94e59ce077b2c41c6f20f73f45bd2
+WB_VERIFY_OUTPUT lines=14 sha=d102fc5507a9e11621c153de9febace14510675b5fdcba2e8acdf7815c1a3cfc
+CHECK WorkBuddy final verifier 93 lines and 13-of-13 output PASS
+CHECK final verifier historical pair mapping is corrected exactly PASS
+CHECK authorized Windows handoff supports no delivery deduction PASS
+CHECK corrected final 13-of-13 evidence supports 40 without initial-draft deduction PASS
+CHECK Doubao delivery commit exact eight-path scope PASS
+CHECK WorkBuddy review dispatch commit exact seven-path scope PASS
+FIXED_DELIVERY_BOARD tasks=109 independent=79 pending=26
+CHECK fixed delivery board 109/79/26 PASS
+FIXED_REVIEW_BOARD tasks=110 independent=80 pending=25
+CHECK fixed review dispatch board 110/80/25 PASS
+NATIVE_PREVIOUS_REPLAY=NOT_RUN · 避免连带重跑历史脚本；跨平台入库输出已逐项核验
+FIXED_REPO_DOCTOR rc=0 · summary=(110, 0, 58, 0)
+CHECK fixed review dispatch repo doctor 110 tasks zero deterministic issues PASS
+CHECK fixed worktree cleanup PASS
+FINDING=NONE · 五条申报全部属实；最终配对正确；16/0追加与独立PASS40成立
+THIRD_PARTY_SCORE=40/40 · 完成度10 正确性10 证据质量10 合规10 · 无返工点
+NATIVE_LIMIT=本脚本当前平台为Windows；未在另一平台重开进程
+WB_WIN_CLOSEOUT_VERIFY_REVIEW PASS · failures=0
