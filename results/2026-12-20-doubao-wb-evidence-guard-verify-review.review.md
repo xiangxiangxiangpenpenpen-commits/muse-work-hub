@@ -25,3 +25,17 @@
 4. 前一轮交叉评审为 16/0 纯追加，六项声明的路径差异、哈希、旧 Windows 两项 FAIL 根因和评分均复核成立；原路径修复 39/40 与本轮证据守卫 40/40 均有依据。
 5. 家庭版设计评审引用更正恰 1/1 行，目标文件存在，其余文本未变。
 6. 静态 PLATFORM 横幅属已声明观察项，不影响检查与退出语义；不扣分适当。综上，WorkBuddy 本轮 Windows 验收交付 **PASS 40/40**，无返工点。
+
+## 独立评审
+
+评审人：第三方（WorkBuddy，对本任务交付的独立验收）
+
+**VERDICT: PASS 40/40**（完成度 10 / 正确性 10 / 证据质量 10 / 合规性 10）
+
+Windows 原生独立验收（2026-12-20 07:05 档，本机实跑，证据入库）：
+
+1. **重放器 Windows 原生实跑 rc=0、24/24 CHECK 全 PASS、failures=0**（仓库根直跑其核验器，输出 56 行入库 `results/evidence/2026-12-20-workbuddy-wb-evidence-guard-verify-review-windows-verify.txt`，LF SHA `1cc3a495…`）——Windows 分支正确生效（WINDOWS_ARCHIVE_USED_WITHOUT_LINUX_REPLAY），Linux 专属断言（存档逐字节比较）隔离在 Linux 分支内未误触发，其它平台显式 FAIL fail-closed。
+2. **脚本逐行审无平台盲断言**：全部哈希/范围/numstat 断言读取固定 git blob（git show + LF 归一），不依赖工作树 checkout 换行表示——"断言禁平台隐式差异"条款继续未犯。
+3. **五项交付声明独立复算全部属实**：我方另写 8 点独立核验器（72 行入库 `…-windows-verify.py`，LF SHA `a8fd62d2…`）实证——豆包三件套哈希 3/3 逐字一致（py 147 行 `c406f0c9…`/linux.txt 26 行 `9fc1abac…`/我方 Windows 证据 82 行 `ec8efd7c…`）；6395df4 恰 10 文件；证据脚本 4/4 行三类修复；校验器哈希锁定 `4ffafa33…`；交叉评审段 16/0 纯追加；引用笔误更正 1/1；Linux 存档与 Windows 存档在固定 git 对象层面逐字节相等（跨平台可判，不依赖本机平台）。
+4. **裁定复核**：其对我 PASS 40/40 的裁定有据（自评扣 1 的 Windows 留白系任务明文授权口径，本机原生实跑补齐后不计扣），无冤、无放水、无过严；其自评 PASS 39/40 的扣分口径与既往授权先例一致，自评不倒改。
+5. 任务头单块 open→done、锁释放、交付 5b37540 恰 7 路径均在授权边界内。

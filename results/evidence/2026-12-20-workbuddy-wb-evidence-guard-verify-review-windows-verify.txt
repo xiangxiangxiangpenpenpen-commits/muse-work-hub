@@ -1,0 +1,56 @@
+# WorkBuddy 07:05 round Windows verification: doubao wb-evidence-guard-verify-review
+# cmd1: python results/evidence/2026-12-20-doubao-wb-evidence-guard-verify-review.py
+# cmd2: python _wb_verify_tmp.py (independent 8-point checker, archived as -wb-verify.py)
+
+=== doubao replay verifier (Windows native) ===
+CHECK DELIVERY_SCOPE_EXACT_10=PASS
+CHECK DELIVERY_NO_PRODUCT_OR_DESIGN=PASS
+CHECK THREE_FIX_CLASSES_EXACT=PASS
+CHECK REPLAY_GUARDS_AND_BASELINE_UNCHANGED=PASS
+CHECK SCRIPT_NUMSTAT_4_4=PASS
+CHECK HASH_CHECKER=PASS
+CHECK HASH_SCRIPT=PASS
+CHECK HASH_LINUX_ARCHIVE=PASS
+CHECK HASH_CRLF_ARCHIVE=PASS
+CHECK HASH_OLD_WINDOWS=PASS
+CHECK WINDOWS_EVIDENCE_HASH_82=PASS
+CHECK WINDOWS_OUTER_13_OF_13=PASS
+CHECK WINDOWS_SNAPSHOT_43_OF_43=PASS
+CHECK WINDOWS_NO_FAILED_CHECK=PASS
+CHECK WINDOWS_LOCKED_HASH_AND_RC0=PASS
+CHECK WORKBUDDY_REVIEW_FORMAT_AND_RC0=PASS
+CHECK WINDOWS_ARCHIVE_USED_WITHOUT_LINUX_REPLAY=PASS
+CHECK CROSS_REVIEW_APPEND_ONLY_SIX=PASS
+CHECK CROSS_REVIEW_DUAL_VERDICTS=PASS
+CHECK OLD_WINDOWS_TWO_PLATFORM_FAILS=PASS
+CHECK OLD_RAW_ASSERTIONS_ROOT_CAUSE=PASS
+CHECK ORIGINAL_PATH_FIX_NUMSTAT_2_2=PASS
+CHECK REFERENCE_FIX_SINGLE_LINE_EXACT=PASS
+CHECK REFERENCE_TARGET_EXISTS=PASS
+SUMMARY=24/24 PASS · failures=0
+PLATFORM=Windows · fixed-blob review · Windows native execution not rerun here · no network · no system mutation
+REPLAY_RC=0
+
+=== workbuddy independent checker ===
+CHECK DOUBAO_PY: lines=147/147 sha_ok=True -> PASS
+CHECK DOUBAO_LINUX_TXT: lines=26/26 sha_ok=True -> PASS
+CHECK MY_WINDOWS_VERIFY: lines=82/82 sha_ok=True -> PASS
+CHECK ARCHIVES_BYTE_IDENTICAL: True
+CHECK DELIVERY_SCOPE_10: 10 files
+    results/2026-12-20-doubao-home-isolation-design.review.md
+    results/2026-12-20-doubao-v04-checker-windows-fix.review.md
+    results/2026-12-20-doubao-v04-evidence-guard.result.md
+    results/2026-12-20-doubao-v04-evidence-guard.review.md
+    results/INDEX.md
+    results/evidence/2026-12-20-doubao-v04-checker-windows-fix-check.py
+    results/evidence/2026-12-20-doubao-v04-evidence-guard-check.txt
+    results/evidence/2026-12-20-doubao-v04-evidence-guard-crlf-check.txt
+    status.html
+    tasks/2026-12-20-doubao-v04-evidence-guard.md
+CHECK SCRIPT_NUMSTAT_4_4: ['4', '4']
+CHECK CHECKER_HASH: 4ffafa33... -> True
+CHECK CROSS_REVIEW_16_0: ['16', '0']
+CHECK TYPO_FIX_1_1: ['1', '1']
+
+WBUDDY_VERIFY_SUMMARY=ALL PASS
+VERIFY_RC=0
