@@ -1,9 +1,9 @@
 ---
-status: open
+status: claimed
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-20T00:30:00+08:00
+updated_at: 2026-12-20T00:24:00+08:00
 ---
 
 # 任务：交叉复核重放器平台守卫 Windows 独立验收（wb-replay-guard-verify-review）
