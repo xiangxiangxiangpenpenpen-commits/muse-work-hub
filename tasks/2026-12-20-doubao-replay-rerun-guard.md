@@ -1,9 +1,9 @@
 ---
-status: open
+status: claimed
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-20T02:10:55+08:00
+updated_at: 2026-12-20T01:23:46+08:00
 ---
 
 # 任务：重放器重跑段平台守卫返工（replay-rerun-guard）
