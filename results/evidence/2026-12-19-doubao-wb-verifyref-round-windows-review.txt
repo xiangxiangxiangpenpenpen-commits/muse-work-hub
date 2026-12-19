@@ -1,0 +1,58 @@
+WB_VERIFYREF_ROUND_WINDOWS_REVIEW · fixed-commit third-party audit
+PLATFORM=Linux · PYTHON=3.12.11
+FIXED_REVIEW_DISPATCH=d0a76da · FIXED_DELIVERY=8ba51ca
+FIXED_PREVIOUS=584c38b/e6214db/473a5b5
+FIXED_REFERENCE=fdc6b63 · FIXED_REFERENCE_DELIVERY=4d3d0cc
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE
+NATIVE_RERUN=LINUX_BY_RUNNER
+WINDOWS_OUTPUT lines=53 sha=d2e8040cbcd8e1adb975d62348eb5653b0f7fbfef1b9d185d042f7d6b078f324
+CHECK current Windows output 53-line hash and native header PASS
+CHECK current Windows output 26 CHECK all PASS and final findings PASS
+CHECK Linux output 53-line hash and 26 CHECK sequence identical PASS
+CURRENT_PLATFORM_DIFF_LINES=[2, 6, 52]
+CHECK current Windows Linux outputs differ at exactly 2/6/52 PASS
+CHECK current three platform differences have exact guarded content PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-verifyref-round-review.py 2340642851c744ffedd5f3ef51b6a68bf34ef7f03d896e9e0c6fd1bb467841ed · lines=318
+CHECK replayed script 318-line hash PASS
+VERIFYREF_WINDOWS lines=44 sha=3a0cb77a56d8000e4c15d2fc73f06bcb02173e6fc27324a3244f9ecb6f65adce
+CHECK verifyref Windows output 44-line hash PASS
+VERIFYREF_LINUX lines=44 sha=67224771943d4f4e9bf036c5dd47251e7ad583334a17f893d3f297a1190204fc
+CHECK verifyref Linux output 44-line hash PASS
+VERIFYREF_PLATFORM_DIFF_LINES=[2, 5, 43]
+CHECK verifyref 44-line pair differs exactly 2/5/43 with identical CHECKs PASS
+PATHCOUNT_WINDOWS lines=45 sha=47de5c7b73526665deba1019b62bf366ba3346eebb7f4eb12788ed1aa9a05f37
+CHECK pathcount Windows output 45-line hash PASS
+PATHCOUNT_SCRIPT lines=291 sha=aa6f5cdd032684674a3af25390b111660f684e7f4ae6dfbd64bb547a9a523c3f
+CHECK historical script 291-line hash PASS
+PATHCOUNT_LINUX lines=45 sha=cd36bbeae6014a2de6138228ec7353d3149c5fd79dbff3a29b49eafe7ec0c86d
+CHECK historical Linux output 45-line hash PASS
+HISTORICAL_CURRENT_WINDOWS lines=39 sha=40d0595c3bbc39724923406a2a90faa27c1f52fd0b3a67853068e93e9641e494
+CHECK historical current 39-line Windows hash PASS
+HISTORICAL_PREVIOUS_WINDOWS lines=50 sha=e9508b6344a4e8f79175555cedf3aebae78a6a868c6a58172f3f4febdf151220
+CHECK historical previous 50-line Windows hash PASS
+PATHCOUNT_PLATFORM_DIFF_LINES=[2, 5, 44]
+CHECK pathcount 45-line pair differs exactly 2/5/44 with identical CHECKs PASS
+WORKBUDDY_INDEPENDENT_APPEND=15/0
+CHECK WorkBuddy independent review 15/0 pure append PASS
+CHECK WorkBuddy independent review format and self score retained PASS
+DOUBAO_THIRD_PARTY_APPEND=13/0
+CHECK Doubao prior third-party section 13/0 pure append PASS
+CHECK prior closeout sections and verdicts retained PASS
+CHECK authorized Windows handoff supports no delivery deduction PASS
+CHECK line-qualified platform claims and independent audit are justified PASS
+CHECK Doubao delivery commit exact nine-path scope PASS
+CHECK WorkBuddy review dispatch commit exact five-path scope PASS
+CHECK previous WorkBuddy review commit exact two-path scope PASS
+CHECK previous dispatch commit exact three-path scope PASS
+FIXED_DELIVERY_BOARD tasks=107 independent=77 pending=26
+CHECK fixed delivery board 107/77/26 PASS
+FIXED_REVIEW_BOARD tasks=108 independent=78 pending=25
+CHECK fixed review dispatch board 108/78/25 PASS
+NATIVE_PREVIOUS_REPLAY=NOT_RUN · 避免连带重跑历史脚本；跨平台入库输出已逐项核验
+FIXED_REPO_DOCTOR rc=0 · summary=(108, 0, 58, 0)
+CHECK fixed review dispatch repo doctor 108 tasks zero deterministic issues PASS
+CHECK fixed worktree cleanup PASS
+FINDING=NONE · 五条申报全部属实；双平台差异与两段追加精确；独立PASS40无放水或过严
+THIRD_PARTY_SCORE=40/40 · 完成度10 正确性10 证据质量10 合规10 · 无返工点
+NATIVE_LIMIT=本脚本当前平台为Linux；未在另一平台重开进程
+WB_VERIFYREF_ROUND_WINDOWS_REVIEW PASS · failures=0
