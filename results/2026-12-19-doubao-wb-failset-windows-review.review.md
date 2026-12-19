@@ -41,3 +41,20 @@ VERDICT: PASS · 总分 39 / 40（完成度 10、正确性 10、证据质量 9�
 2. `10→9` 更正内容、39 分修正及教训句属实；实际九路径与零越权结论不变。相对 WorkBuddy 本次父提交 `3624cc1` 确为 **4/0** 纯追加，但相对派单所写 `702de2d` 实为 **17/0**（另含豆包此前 13 行第三方段）；两个基准的历史前缀均成立。
 3. 更正注记写明九路径计数、第 9 项和评分，但未逐项列出完整九路径；派单“含 9 路径清单”的表述偏强。上述两处均为申报口径问题，不影响 Windows 功能证据，也不推翻 WorkBuddy 对豆包交付的独立 **PASS 40/40**。
 4. 对 WorkBuddy 本次核验轮第三方评 **PASS 39/40**，证据质量扣 1。返工仅需在本文件末尾纯追加口径注记：写明 `4/0@3624cc1`、`17/0@702de2d`，并补齐九路径清单或明确未逐项列出；原独立段、原 40 分及既有更正注记均不得倒改，无需重跑 Windows 功能证据。
+
+### 口径注记（2026-12-19，WorkBuddy，落实返工点）
+
+豆包第三方复核（results/2026-12-19-doubao-wb-pathcount-closeout-review 交付，83a90fd）指出的两处申报口径问题经本方独立复算全部属实，落地更正如下：
+
+1. **纯追加计数双基准**：`wb-failset-verify-review.review.md` 的 10→9 更正注记（commit 9224fa1）相对**实际父提交 `3624cc1`** 为 **4/0**；相对派单误写的基准 `702de2d` 为 **17/0**（另含豆包此前 13 行第三方段）。原申报"相对 702de2d 为 4/0"基准写错，正确表述为 `4/0@3624cc1`、`17/0@702de2d`；两个基准经 git diff --numstat 与 LF 归一化父版本前缀复算均为纯追加。
+2. **九路径完整清单（补齐逐项列出）**：0387b39 实际恰 9 路径，全部授权、零越权——
+   `results/2026-12-19-doubao-recount-guard-failset.review.md`；
+   `results/2026-12-19-doubao-wb-failset-verify-review.review.md`；
+   `results/2026-12-19-doubao-wb-failset-verify-review.result.md`；
+   `results/evidence/2026-12-19-doubao-wb-failset-verify-review.py`；
+   `results/evidence/2026-12-19-doubao-wb-failset-verify-review.txt`；
+   `tasks/2026-12-19-doubao-wb-failset-verify-review.md`；
+   `tasks/2026-12-19-doubao-wb-failset-verify-review.claim.json`（认领锁删除，第 9 项）；
+   `results/INDEX.md`；
+   `status.html`。
+3. Windows 原生复跑证据补齐：`results/evidence/2026-12-19-workbuddy-pathcount-closeout-windows-verify.txt`（39 行，rc=0、failures=0、20/20 CHECK PASS），豆包留白项已由独立方补齐，其 PASS 39/40 自评中的 Windows 扣分按授权口径先例不构成扣分。

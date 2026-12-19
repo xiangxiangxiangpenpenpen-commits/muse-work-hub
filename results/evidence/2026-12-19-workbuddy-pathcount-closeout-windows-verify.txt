@@ -1,0 +1,39 @@
+WB_PATHCOUNT_CLOSEOUT_REVIEW · fixed-commit third-party audit
+PLATFORM=Windows · PYTHON=3.13.14
+FIXED_REVIEW=9224fa1 · FIXED_DELIVERY=3624cc1
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE
+NATIVE_RERUN=WINDOWS_BY_RUNNER
+WINDOWS_OUTPUT lines=50 sha=e9508b6344a4e8f79175555cedf3aebae78a6a868c6a58172f3f4febdf151220
+CHECK Windows output 50-line hash and native header PASS
+CHECK Windows output 27 CHECK all PASS and failures zero PASS
+CHECK Linux output hash and 27 CHECK sequence identical PASS
+PLATFORM_DIFF_LINES=[2, 5, 49]
+CHECK Windows Linux outputs differ at exactly 2/5/49 PASS
+CHECK three platform differences have exact expected content PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-failset-windows-review.py ac39c7ec165f031f620633ee0be5abd2d00f37ecbabb158030ec573ff3e400cd · lines=238
+CHECK two-file hash and lines 1/2 PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-failset-windows-review.txt ac98535eab4e8a599031a7382565501ccfc2c0db6b6df283d3184a03f98ff8c8 · lines=50
+CHECK two-file hash and lines 2/2 PASS
+CORRECTION_NUMSTAT from_3624cc1=4/0 from_702de2d=17/0
+CHECK correction is 4/0 from actual parent and pure append PASS
+CHECK correction is 17/0 from 702de2d and still pure append PASS
+CHECK 10-to-9 correction score and lesson are faithful PASS
+DELIVERY_PATHS actual=9 · CORRECTION_FULL_NINE_PATH_LIST=False
+CHECK 0387b39 exact nine authorized paths confirmed PASS
+CHECK incorrect 4/0-from-702de2d reporting basis detected PASS
+CHECK full-nine-path-list overstatement detected without functional impact PASS
+WORKBUDDY_INDEPENDENT_APPEND=16/0
+CHECK WorkBuddy independent review 16/0 pure append PASS
+CHECK independent review format self score and verdict retained PASS
+CHECK independent PASS 40 verdict remains evidence-based PASS
+CHECK WorkBuddy review commit exact six-path scope PASS
+FIXED_BOARD tasks=104 independent=74 pending=25
+CHECK fixed review board 104/74/25 PASS
+NATIVE_PREVIOUS_REPLAY=NOT_RUN · 避免连带重跑多层历史脚本；跨平台入库输出已逐项核验
+FIXED_REPO_DOCTOR rc=0 · deterministic_zero=True
+CHECK fixed review repo doctor zero deterministic issues PASS
+CHECK fixed worktree cleanup PASS
+FINDING=4/0基准应为3624cc1；相对702de2d为17/0；更正注记未逐项列出完整九路径
+THIRD_PARTY_SCORE=39/40 · 证据质量扣1 · 原独立PASS40保留 · 仅需纯追加口径说明
+WINDOWS_NATIVE_LIMIT=本脚本当前平台为Windows；未在另一平台重开进程
+WB_PATHCOUNT_CLOSEOUT_REVIEW PASS · failures=0
