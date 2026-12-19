@@ -1,0 +1,47 @@
+=== 1. doubao verifier Windows native rerun ===
+CHECK WORKBUDDY_SCOPE_EXACT_6=PASS · 6
+CHECK DOUBAO_PRIOR_SCOPE_EXACT_7=PASS · 7
+CHECK BOTH_DELIVERIES_NO_PRODUCT_OR_DESIGN=PASS
+CHECK HASH_DOUBAO_VERIFIER=PASS
+CHECK HASH_DOUBAO_LINUX_ARCHIVE=PASS
+CHECK HASH_OLD_WINDOWS_ARCHIVE=PASS
+CHECK HASH_WORKBUDDY_CHECKER=PASS
+CHECK HASH_WORKBUDDY_WINDOWS_OUTPUT=PASS
+CHECK WINDOWS_REPLAY_24_OF_24=PASS
+CHECK WINDOWS_REPLAY_NO_FAILED_CHECK=PASS
+CHECK WINDOWS_BRANCH_USED=PASS
+CHECK WINDOWS_REPLAY_RC0=PASS
+CHECK WORKBUDDY_INDEPENDENT_OUTPUT_COMPLETE=PASS
+CHECK WORKBUDDY_CHECKER_FIXED_GIT_INPUTS=PASS
+CHECK EVIDENCE_GUARD_SCOPE_STILL_10=PASS
+CHECK EVIDENCE_SCRIPT_NUMSTAT_4_4=PASS
+CHECK COUNT_CHECKER_HASH_LOCKED=PASS
+CHECK PRIOR_CROSS_REVIEW_16_0=PASS
+CHECK REFERENCE_FIX_1_1=PASS
+CHECK REFERENCE_TARGET_EXISTS=PASS
+CHECK WORKBUDDY_REVIEW_APPEND_14_0=PASS
+CHECK WORKBUDDY_REVIEW_FORMAT_AND_FIVE_POINTS=PASS
+CHECK SELF_REVIEW_39_UNCHANGED=PASS
+CHECK PREVIOUS_DONE_AND_NEW_TASK_ASSIGNED=PASS
+SKIP LINUX_ONLY_ARCHIVES_BYTE_IDENTICAL · Windows branch does not replay Linux-only assertion
+SUMMARY=24/24 PASS · failures=0
+PLATFORM=Windows · fixed-blob cross-review · no system mutation
+
+VERIFY_RC=0
+=== 2. LF SHA-256 of doubao new deliveries (worktree files, LF-normalized) ===
+results/evidence/2026-12-20-doubao-wb-evidence-guard-verify-round-review.py: lines=133/133 sha=1523e042... match=True
+results/evidence/2026-12-20-doubao-wb-evidence-guard-verify-round-review-linux.txt: lines=27/27 sha=f0a59583... match=True
+=== 3. delivery scope of 014d732 ===
+014d732 paths=7
+   results/2026-12-20-doubao-wb-evidence-guard-verify-round-review.result.md
+   results/2026-12-20-doubao-wb-evidence-guard-verify-round-review.review.md
+   results/INDEX.md
+   results/evidence/2026-12-20-doubao-wb-evidence-guard-verify-round-review-linux.txt
+   results/evidence/2026-12-20-doubao-wb-evidence-guard-verify-round-review.py
+   status.html
+   tasks/2026-12-20-doubao-wb-evidence-guard-verify-round-review.md
+=== 4. task header single-block done + lock released ===
+status_done='status: done' in head: True
+second_frontmatter_block: False
+
+WORKBUDDY_VERIFY_SUMMARY=ALL PASS
