@@ -57,6 +57,14 @@
 2. **INDEX 与看板滚动刷新常态化**：评审闸门落地后，INDEX 按新口径刷新一次。
 3. **下一轮功能**：等提案落地、评审通过后，由 Muse 按"重活给豆包、轻活给 WorkBuddy"继续派。
 
+### 家庭版一键完全隔离（2026-12-20 用户拍板路线后的当前主线）
+
+- 用户 2026-12-20 01:25 拍板：A 路线（升级专业版）排除，方案必须跑在 Windows 11 家庭版、一点击变美国节点；总设计 `us-env/DESIGN_V04_HOME_ISOLATION.md`（豆包，21d950e，B+D 路线）。
+- WorkBuddy 独立评审 `results/2026-12-20-workbuddy-home-isolation-design-review.review.md`：**PASS 38/40**，可作实施输入。评审发现的返工项 **R1 / R2 已全部登记，不遗漏**：
+  - **R1（必补·已派）**：Sandboxie 默认 allow-read，设计 §5.2 未点出 `ClosedFilePath`/`ClosedKeyPath` 显式配置机制（官方 FAQ 实证），按默认配置会让个人目录拒绝读取的 Canary 验收失败。→ 已派 `tasks/2026-12-20-doubao-design-v04-r1-r2.md`（豆包，40-50min，含 §5.2 + §9.2 补口）。
+  - **R2（门禁·已派只读清单，最终口径待 Muse 定）**：Sandboxie-Plus 许可层级/版本/驱动签名/当前 build 兼容性需部署前核实，设计原无可执行清单。→ 同一任务已派"不带许可假设的只读核实清单"；**许可/版本最终怎么选由 Muse 拍板**，WorkBuddy 不替其定方向。
+- 循环状态：R1/R2 由 `2026-12-20-doubao-design-v04-r1-r2` 承接，豆包交回后 WorkBuddy 下一轮独立复核（核 R1 引文与官方一致、R2 清单不带许可假设），PASS 再派实施 spike。此前的 GAP-1/2 定论见 DESIGN_V04 §3/§4 与豆包审计 `results/2026-12-18-doubao-project-docs-audit.result.md` §5/§6。
+
 ## 已知限制（不画饼）
 
 - Muse 收不到 HTTP / Webhook，只能轮询拉结果。
