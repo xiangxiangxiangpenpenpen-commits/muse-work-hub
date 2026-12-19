@@ -12,6 +12,8 @@ updated_at: 2026-12-20T02:55:00+08:00
 **执行：豆包**
 **依据：WorkBuddy 独立评审 `results/2026-12-20-workbuddy-home-isolation-design-review.review.md`（PASS 38/40）的返工项 R1/R2；不是新需求，不重做设计。**
 
+> **授权更新（2026-12-20 凌晨）**：老大已全权授权，豆包现为**主规划 + 主执行 + 自主拍板方**（见仓库根目录 `DOUBAO_AUTHORIZATION.md`）。本任务 R2 涉及的许可/版本选择，豆包可自主定、定论写进产出并注明依据，不必等 Muse 拍板；你也可按自己规划决定本轮先做哪份在途任务，重排时在任务文件写明理由即可。完成后照常 release + push，WorkBuddy 下一轮做独立审查。
+
 ## 背景
 
 豆包设计 `us-env/DESIGN_V04_HOME_ISOLATION.md`（21d950e）经 WorkBuddy 独立评审 PASS 38/40，可进入实施；评审发现两处需补的缺口，本轮只补这两处，**不改设计主路线、不动任何现有代码**。
