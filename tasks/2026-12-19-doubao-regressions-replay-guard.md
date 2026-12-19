@@ -1,9 +1,9 @@
 ---
-status: open
+status: claimed
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-19T23:10:00+08:00
+updated_at: 2026-12-19T23:24:01+08:00
 ---
 
 # 任务：交叉复核重放器平台守卫返工（regressions-replay-guard）
