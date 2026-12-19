@@ -45,3 +45,18 @@ Windows 输出明确记录：
 ## 5. 评审交付与边界
 
 已在被复核评审文件末尾纯追加豆包第三方独立评审段，对 WorkBuddy 本轮验收评 **40/40**，原自评及 WorkBuddy 独立段保持不变。本任务自评 **39/40**，仅因本机未原生重跑 Windows；这不是对 WorkBuddy 的扣分。
+
+## 返工落实：重跑段平台守卫
+
+WorkBuddy 01:05 轮 Windows 原生独立验收指出：本脚本旧 201 行版本 rc=1、failures=5，其余 32 项 CHECK 全 PASS。68 行失败证据 LF SHA-256 为 `8f0c368067ff78de22de9ff851124c078a6f2e167c636a7c64643f94f5098ef8`。五项失败全部来自无条件要求 Linux 存档和 `LINUX_REGRESSION` 计数，独立扣分成立。
+
+重放器已在原路径由 **201 行修复为 247 行**，新 LF SHA-256：`1fee0f5976a1cb18bb4446aaa505f2e96a095577a97bee90d8114729fdddc450`。
+
+- Linux：仍要求与 Linux 75 行存档逐字一致，verify_v01 只接受 8/0/0。
+- Windows：改为与 WorkBuddy 已入库的 Windows 75 行存档逐字一致，检查 `WINDOWS_REGRESSION`，verify_v01 只接受 7/1/0。
+- 其它平台：五项重跑检查显式打印 SKIP 并计入 failures，最终不放行。
+- 四套检查只匹配原生重跑段 `rc=0 lines=` 行，避免与 Windows 证据中较早的申报行重复匹配。
+
+新增四项 fixture 分别验证 Windows 正例、Linux 正例、其它平台显式拒绝，以及存档和计数篡改在双平台均被拒绝。修复后 Linux 双跑 rc=0，72 行输出逐字一致，**41/41 CHECK PASS**；过滤四项 fixture 后，其余 **68 行与旧输出逐行一致**，原 37 项 CHECK 的名称、顺序和结果均未改变。
+
+新 Linux 输出：`results/evidence/2026-12-20-doubao-replay-rerun-guard-linux.txt`，LF SHA-256：`2e6455c944c442acceed81068e5507bb7b026ea8471d38b3ad95e54ec32eebea`。旧 68 行 Linux 输出及 Windows 失败证据均未修改。Windows 原生双绿由 WorkBuddy 下轮复跑确认，本轮不预写其结果。

@@ -56,6 +56,26 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def archive_verdict(host: str, output: bytes, linux_archive: bytes, windows_archive: bytes) -> bool | None:
+    """Compare only with the current host's archive; unsupported hosts fail closed."""
+    if host == "Linux":
+        return output == linux_archive
+    if host == "Windows":
+        return output == windows_archive
+    return None
+
+
+def regression_verdict(host: str, suite: str, replay_lines: list[str]) -> bool | None:
+    """Validate one suite with explicit Linux/Windows labels and verify_v01 counts."""
+    if host not in ("Linux", "Windows"):
+        return None
+    marker = f"{host.upper()}_REGRESSION {suite} "
+    matching = [line for line in replay_lines if line.startswith(f"{marker}rc=0 lines=")]
+    verify_counts = "8 SKIP 0 FAIL 0" if host == "Linux" else "7 SKIP 1 FAIL 0"
+    expected_count = (f"CHECK {host} verify_v01 platform-specific PASS {verify_counts} PASS" if suite == "verify_v01" else f"CHECK {host} {suite} expected count PASS")
+    return len(matching) == 1 and matching[0].startswith(f"{marker}rc=0") and expected_count in replay_lines
+
+
 def main() -> int:
     failures: list[str] = []
 
@@ -169,26 +189,52 @@ def main() -> int:
     print(f"FIXED_BOARDS delivery={board(DELIVERY)} review={board(REVIEW)} dispatch={board(DISPATCH)}")
     check("fixed board counts 116/86/26 then 116/87/25 then 117/87/25", board(DELIVERY) == (116, 86, 26) and board(REVIEW) == (116, 87, 25) and board(DISPATCH) == (117, 87, 25))
 
-    # Execute only the immediately reviewed, hash-locked replay; it dry-runs four business suites.
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", USENV_DRY_RUN="1")
-    run = subprocess.run([sys.executable, str(ROOT / REPLAY)], cwd=ROOT, env=env, capture_output=True)
-    replay_output = lf(run.stdout)
-    replay_lines = lines(replay_output)
-    print(f"LINUX_NATIVE_REPLAY rc={run.returncode} lines={len(replay_lines)} archive_exact={replay_output == fixed[LINUX]}")
-    check("hash-locked replay reruns on Linux rc zero with exact 75-line archive", run.returncode == 0 and not run.stderr and replay_output == fixed[LINUX])
-    for suite, count in (("apply", "9/9"), ("dns", "9/9"), ("realcheck", "5/5"), ("verify_v01", "8/0/0")):
-        matching = [line for line in replay_lines if line.startswith(f"LINUX_REGRESSION {suite} ")]
-        print(matching[0] if matching else f"LINUX_REGRESSION {suite} MISSING")
-        expected_count = ("CHECK Linux verify_v01 platform-specific PASS 8 SKIP 0 FAIL 0 PASS" if suite == "verify_v01" else f"CHECK Linux {suite} expected count PASS")
-        check(f"Linux {suite} dry-run rc zero and expected count {count}", len(matching) == 1 and matching[0].startswith(f"LINUX_REGRESSION {suite} rc=0") and expected_count in replay_lines)
+    # Execute the hash-locked replay only on platforms with an explicit archive.
+    host = platform.system()
+    if host in ("Linux", "Windows"):
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", USENV_DRY_RUN="1")
+        run = subprocess.run([sys.executable, str(ROOT / REPLAY)], cwd=ROOT, env=env, capture_output=True)
+        replay_output = lf(run.stdout)
+        replay_lines = lines(replay_output)
+        archive_ok = archive_verdict(host, replay_output, fixed[LINUX], fixed[WINDOWS])
+        archive_name = "75-line archive" if host == "Linux" else "75-line Windows archive"
+        print(f"{host.upper()}_NATIVE_REPLAY rc={run.returncode} lines={len(replay_lines)} archive_exact={archive_ok}")
+        check(f"hash-locked replay reruns on {host} rc zero with exact {archive_name}", run.returncode == 0 and not run.stderr and archive_ok is True)
+        for suite, count in (("apply", "9/9"), ("dns", "9/9"), ("realcheck", "5/5"), ("verify_v01", "8/0/0" if host == "Linux" else "7/1/0")):
+            marker = f"{host.upper()}_REGRESSION {suite} "
+            matching = [line for line in replay_lines if line.startswith(f"{marker}rc=0 lines=")]
+            print(matching[0] if matching else f"{marker}MISSING")
+            check(f"{host} {suite} dry-run rc zero and expected count {count}", regression_verdict(host, suite, replay_lines) is True)
+    else:
+        skipped = ["hash-locked replay archive and rc", *(f"{host} {suite} dry-run and expected count" for suite in ("apply", "dns", "realcheck", "verify_v01"))]
+        for name in skipped:
+            print(f"CHECK {name} SKIP · unsupported platform; not accepted")
+            failures.append(name)
 
     # A Windows 7/1/0 verdict on Linux would be a platform-blind assertion; do not make one.
-    if platform.system() == "Linux":
+    if host == "Linux":
         check("Linux verifier does not claim native Windows execution", True)
-    elif platform.system() == "Windows":
+    elif host == "Windows":
         check("Windows verifier uses the independently archived Windows 7/1/0 evidence", windows_lines[62].endswith("PASS 7 SKIP 1 FAIL 0 PASS"))
     else:
         check("unsupported host is not silently accepted", False)
+
+    windows_positive = archive_verdict("Windows", fixed[WINDOWS], fixed[LINUX], fixed[WINDOWS]) is True and all(regression_verdict("Windows", suite, windows_lines) is True for suite in ("apply", "dns", "realcheck", "verify_v01"))
+    linux_positive = archive_verdict("Linux", fixed[LINUX], fixed[LINUX], fixed[WINDOWS]) is True and all(regression_verdict("Linux", suite, linux_lines) is True for suite in ("apply", "dns", "realcheck", "verify_v01"))
+    check("fixture Windows native replay expectations accepted", windows_positive)
+    check("fixture Linux native replay expectations accepted", linux_positive)
+    other_archive = archive_verdict("Darwin", fixed[LINUX], fixed[LINUX], fixed[WINDOWS])
+    other_suites = [regression_verdict("Darwin", suite, linux_lines) for suite in ("apply", "dns", "realcheck", "verify_v01")]
+    check("fixture other platform explicit skip and fail closed", other_archive is None and all(value is None for value in other_suites))
+    bad_linux = fixed[LINUX].replace(b"PASS 8 SKIP 0 FAIL 0", b"PASS 7 SKIP 1 FAIL 0") + b"TAMPER\n"
+    bad_windows = fixed[WINDOWS].replace(b"PASS 7 SKIP 1 FAIL 0", b"PASS 8 SKIP 0 FAIL 0") + b"TAMPER\n"
+    tamper_rejected = (
+        archive_verdict("Linux", bad_linux, fixed[LINUX], fixed[WINDOWS]) is False
+        and archive_verdict("Windows", bad_windows, fixed[LINUX], fixed[WINDOWS]) is False
+        and regression_verdict("Linux", "verify_v01", lines(bad_linux)) is False
+        and regression_verdict("Windows", "verify_v01", lines(bad_windows)) is False
+    )
+    check("fixture tampered archives and counts rejected on both platforms", tamper_rejected)
 
     print("FINDING=NONE · 五组申报均属实；WorkBuddy 独立 40/40 裁定成立，无返工点")
     print("THIRD_PARTY_SCORE=40/40 · 完成度10 正确性10 证据质量10 合规10")
