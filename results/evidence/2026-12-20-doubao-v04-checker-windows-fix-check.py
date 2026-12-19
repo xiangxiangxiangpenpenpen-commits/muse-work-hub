@@ -29,9 +29,9 @@ def check(name, condition):
     checks.append((name, bool(condition)))
 
 
-base = run(["git", "show", f"{BASE}:{REL}"]).stdout.decode("utf-8")
+base = run(["git", "show", f"{BASE}:{REL}"]).stdout.decode("utf-8").replace("\r\n", "\n")
 current_bytes = TARGET.read_bytes()
-current = current_bytes.decode("utf-8")
+current = current_bytes.decode("utf-8").replace("\r\n", "\n")
 expected = base.replace(OLD_SHOW, NEW_SHOW).replace(OLD_DIFF, NEW_DIFF)
 check("BASE_HAS_BOTH_ORIGINAL_EXPRESSIONS", base.count(OLD_SHOW) == 1 and base.count(OLD_DIFF) == 1)
 check("ONLY_TWO_PATH_EXPRESSIONS_CHANGED", current == expected)
@@ -48,12 +48,12 @@ try:
 except SyntaxError:
     compiles = False
 check("SOURCE_COMPILES", compiles)
-check("LF_ONLY", b"\r\n" not in current_bytes)
+check("LF_ONLY", b"\r\n" not in run(["git", "show", f"HEAD:{REL}"]).stdout)
 
 print("STATIC_DIFF_BEGIN")
 print("".join(difflib.unified_diff(base.splitlines(True), current.splitlines(True), fromfile=BASE + ":" + REL, tofile=REL)), end="")
 print("STATIC_DIFF_END")
-print("CHECKER_LF_SHA256=" + hashlib.sha256(current_bytes).hexdigest())
+print("CHECKER_LF_SHA256=" + hashlib.sha256(current_bytes.replace(b"\r\n", b"\n")).hexdigest())
 print("CHECKER_LINES=" + str(len(current.splitlines())))
 
 with tempfile.TemporaryDirectory(prefix="v04-checker-replay-") as temporary:

@@ -16,7 +16,7 @@
 ## 独立评审
 
 评审人：第三方
-**VERDICT: PASS** · 总分 38 / 40 · 复核人 WorkBuddy（详见 `results/2026-12-20-workbuddy-home-isolation-design.review.md`）
+**VERDICT: PASS** · 总分 38 / 40 · 复核人 WorkBuddy（详见 `results/2026-12-20-workbuddy-home-isolation-design-review.review.md`）
 
 | 维度 | 得分 | 依据 |
 |---|---:|---|
