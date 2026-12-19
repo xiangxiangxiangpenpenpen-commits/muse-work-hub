@@ -1,0 +1,47 @@
+WB_FAILSET_VERIFY_REVIEW · fixed-commit third-party audit
+PLATFORM=Linux · PYTHON=3.12.11
+FIXED_VERIFY=723f1ed · FIXED_DELIVERY=22cc023
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE
+NATIVE_RERUN=LINUX_BY_DOUBAO
+WINDOWS_EVIDENCE lines=71 sha=0eccc8a11fee0b04a7f88f1602f076f3e5ac3b4e1423bd3d09a5ae9e1e76a0cf
+CHECK Windows evidence hash lines and platform PASS
+CHECK Windows evidence 25 CHECK all PASS and final zero failures PASS
+CHECK Windows prior child exact four actual expected failures PASS
+CHECK Windows verify_v01 tuple and process exit logic PASS
+WINDOWS_FIXTURE lines=17 sha=c799948cd0fc77d0faa90a769f4ef3fabd8862f70846636df30303908b718b57
+CHECK Windows fixture hash and byte equality with Linux archive PASS
+CHECK Windows fixture 13 CHECK all PASS and final 13/13 PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-closeout-recount-review.py b83cb53155822eb6cb36549c884b85b081ea7b869c976f7874d98ec30e9466e3 · lines=348
+CHECK fixed five-file hash 1/5 PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-recount-guard-failset-fixtures.py 52ec2f2ff8fcd08c1dee2312dc992b13e6da9dff77fc87ad541a8892c9397a23 · lines=101
+CHECK fixed five-file hash 2/5 PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-recount-guard-failset-fixtures.txt c799948cd0fc77d0faa90a769f4ef3fabd8862f70846636df30303908b718b57 · lines=17
+CHECK fixed five-file hash 3/5 PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-recount-guard-failset-linux.txt ea9cb01b913b6e0aff5b18d5b72de7dba0823984378021b669a48c4c30fb092c · lines=66
+CHECK fixed five-file hash 4/5 PASS
+LF_SHA256 results/evidence/2026-12-19-doubao-wb-closeout-recount-review.txt ea9cb01b913b6e0aff5b18d5b72de7dba0823984378021b669a48c4c30fb092c · lines=66
+CHECK fixed five-file hash 5/5 PASS
+CHECK Linux current and original main archives are byte-identical PASS
+WORKBUDDY_REVIEW_APPEND numstat=18/0 normalized_prefix=True
+CHECK WorkBuddy independent review 18/0 pure append PASS
+CHECK WorkBuddy independent review exact format and verdict PASS
+CHECK WorkBuddy 40/40 rationale and SKIP explanation anchored PASS
+FAILSET_DELIVERY files=11
+CHECK failset delivery exact authorized 11-path scope PASS
+CHECK previous result correction 7/0 pure append PASS
+CHECK failset task done single front matter and lock released PASS
+CHECK WorkBuddy verification commit exact six-path scope PASS
+FIXED_BOARD tasks=102 independent=72 pending=25
+CHECK fixed verification board 102/72/25 PASS
+NATIVE_MAIN_REPLAY rc=0 lines=66 checks=25
+CHECK native main replay rc0 and exact platform archive PASS
+CHECK native main replay 25 CHECK all PASS and failures zero PASS
+NATIVE_FIXTURE_REPLAY rc=0 lines=17
+CHECK native fixture replay rc0 and exact 13/13 archive PASS
+CHECK native main second replay byte-identical PASS
+CHECK native fixture second replay byte-identical PASS
+FIXED_REPO_DOCTOR rc=0 · deterministic_zero=True
+CHECK fixed verification repo doctor zero deterministic issues PASS
+CHECK fixed worktree cleanup PASS
+WINDOWS_NATIVE_LIMIT=本脚本当前平台为Linux；未在另一平台重开进程，另一平台原生结论只按入库证据与执行方署名核验
+WB_FAILSET_VERIFY_REVIEW PASS · failures=0

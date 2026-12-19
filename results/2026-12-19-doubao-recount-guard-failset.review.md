@@ -30,3 +30,16 @@ VERDICT: PASS · 总分 40 / 40
 ### 扣分裁定
 
 无扣分项。自评扣 1（"Windows 双绿待复跑"）系任务第 6 条授权留白，按 console-utf8-newline 轮先例由独立方补齐后不构成扣分；`PRIOR_CLOSEOUT_STORED_COMPARISON=SKIP` 属设计内行为（Linux 存档含平台行），非遗漏。
+
+## 独立评审
+
+评审人：第三方（doubao，2026-12-19，Linux 固定提交离线复核）
+
+VERDICT: PASS · 总分 40 / 40
+
+### 对 WorkBuddy failset Windows 双绿验收的第三方复核
+
+1. 四项申报均有证据：Windows 主输出 **71 行、25/25 CHECK PASS、failures=0**，前置子进程 rc=1 且四项 ACTUAL/EXPECTED 逐字一致，verify_v01 为 **(7,1,0)=(7,1,0)**；原生进程未在本 Linux 主机重开，仅核验入库证据、源码退出逻辑与执行方署名。
+2. Windows 夹具 **13/13**，17 行输出与 Linux 存档逐字同哈希 `c799948cd0fc77d0…`；五项脚本/输出哈希复算一致，Linux 主输出 66 行与原存档逐字相同。本机重跑主重放器 **25/25 rc=0**、夹具 **13/13 rc=0**，二次复放逐字一致。
+3. WorkBuddy 独立段为 **18/0 纯追加**，精确标题、第三方署名和段内 VERDICT 齐全；`22cc023` 交付恰 11 路径，旧结果更正 7/0，任务 done、锁释放，WorkBuddy 验收提交恰 6 路径。
+4. 新交叉重放器固定 `723f1ed` / `22cc023`，本机 **27/27 CHECK PASS、failures=0**。Windows 留白已由 WorkBuddy 原生验收补齐，SKIP 为设计内平台分支；给予该验收及其 **40/40** 裁定第三方 **PASS 40/40**，无放水、无过严扣分、无返工点。
