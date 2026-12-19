@@ -1,0 +1,66 @@
+WB_WIN_CLOSEOUT_VERIFY_ROUND_REVIEW · fixed-commit third-party audit
+PLATFORM=Linux · PYTHON=3.12.11
+FIXED_REVIEW=136b26a · FIXED_DELIVERY=e14323e
+FIXED_PREVIOUS=5c975a4/1d989c8
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE
+NATIVE_RERUN=LINUX_BY_RUNNER
+HASH_ITEM 16:05 Windows 58-line output lines=58 sha=f5b71cf16de9b6524374efda6cb018dd2ff431111751344252f50c3204fd11be
+CHECK eight-item hash audit: 16:05 Windows 58-line output PASS
+HASH_ITEM prior replay 343-line script lines=343 sha=b77cc736ffe6fece82d6f96e5e896aee0c3259c300dc0be028f960cdfc9a6bee
+CHECK eight-item hash audit: prior replay 343-line script PASS
+HASH_ITEM prior Linux 58-line output lines=58 sha=1f07f0663d5d1849d2f6e7b104a4f2ce6397f47cd9616db372456c78b43541ec
+CHECK eight-item hash audit: prior Linux 58-line output PASS
+HASH_ITEM previous replay 286-line script lines=286 sha=87ae3fb68e0bc1c1d4627ab8e45716c42bc01af6906f06ed4b6487c3b56e23d5
+CHECK eight-item hash audit: previous replay 286-line script PASS
+HASH_ITEM previous Linux 42-line output lines=42 sha=971520d5487b64aabbf0aabb9b9a7c87c3d653b91055bc3569280796b97c6fde
+CHECK eight-item hash audit: previous Linux 42-line output PASS
+HASH_ITEM new replay 330-line script lines=330 sha=2d2bda2b5aae83ce654116756edc6ad53de68b043cc77eb56b210e1d38d78357
+CHECK eight-item hash audit: new replay 330-line script PASS
+HASH_ITEM new Linux 53-line output lines=53 sha=ffa1a7caf6315432e2fe0e6262183192b1fef32459e048d48c08a1bd8f6ba59e
+CHECK eight-item hash audit: new Linux 53-line output PASS
+HASH_ITEM WorkBuddy Windows 42-line replay lines=42 sha=feac43480a8384b6c003ee95f892ad865e597f1ca9ff816df70c92d7665d6d20
+CHECK eight-item hash audit: WorkBuddy Windows 42-line replay PASS
+PAIR_58_LINE_PLATFORM_DIFF_LINES=[2, 7, 57]
+CHECK 58-line pair exact diff and identical CHECKs PASS
+PAIR_53_LINE_PLATFORM_DIFF_LINES=[2, 6, 52]
+CHECK 53-line pair exact diff and identical CHECKs PASS
+PAIR_44_LINE_PLATFORM_DIFF_LINES=[2, 5, 43]
+CHECK 44-line pair exact diff and identical CHECKs PASS
+PAIR_45_LINE_PLATFORM_DIFF_LINES=[2, 5, 44]
+CHECK 45-line pair exact diff and identical CHECKs PASS
+PAIR_42_LINE_PLATFORM_DIFF_LINES=[2, 7, 41]
+CHECK 42-line pair exact diff and identical CHECKs PASS
+CURRENT_ROUND_INDEPENDENT_APPEND=16/0
+CHECK current round e14323e-to-136b26a independent review is 16/0 pure append PASS
+CHECK current independent format self score and board recognition retained PASS
+HISTORICAL_ROUND_INDEPENDENT_APPEND=16/0
+CHECK historical 1d989c8-to-5c975a4 review is a separate 16/0 pure append PASS
+MIXED_BASE_CURRENT_REVIEW exists_at_1d989c8=False numstat_1d989c8_to_136b26a=30/0
+CHECK round-mixed baseline is not the claimed current 16/0 append PASS
+CURRENT_DELIVERY_PATHS=8
+CHECK current Doubao e14323e delivery exact eight-path scope PASS
+CURRENT_REVIEW_PATHS=5
+CHECK current WorkBuddy 136b26a acceptance exact five-path scope PASS
+HISTORICAL_REVIEW_PATHS=7
+CHECK historical WorkBuddy 5c975a4 acceptance exact seven-path scope PASS
+WB_WINDOWS_53_REPLAY lines=53 sha=1cf031e726612d4ee98a2b11dbe09ed4caedb0ebe1fbbe51a7037d89eed0e23f
+CHECK WorkBuddy Windows 53-line hash native header and final guards PASS
+CHECK WorkBuddy Windows 53-line replay has 25 CHECK all PASS PASS
+WB_WINDOWS_53_PLATFORM_DIFF_LINES=[2, 6, 52]
+CHECK Windows and Linux 53-line outputs differ only 2/6/52 with identical CHECKs PASS
+CHECK Doubao independent 40 score remains supported by authorized Windows handoff PASS
+CHECK extra Windows regression statement was prudently excluded from scoring PASS
+FIXED_DELIVERY_BOARD tasks=110 independent=80 pending=26
+CHECK fixed delivery board 110/80/26 PASS
+FIXED_REVIEW_BOARD tasks=111 independent=81 pending=25
+CHECK fixed review dispatch board 111/81/25 PASS
+NATIVE_PREVIOUS_REPLAY=NOT_RUN · 避免连带重跑历史脚本；跨平台入库输出已逐项核验
+FIXED_DELIVERY_REPO_DOCTOR rc=0 · summary=(110, 0, 58, 0)
+CHECK fixed delivery repo doctor 110 tasks zero deterministic issues PASS
+CHECK fixed worktree cleanup PASS
+FINDING=ROUND_BASE_MIXUP · 第3条混用上一轮与本轮；其余申报属实
+DOUBAO_DELIVERY_INDEPENDENT_SCORE=40/40_UPHELD · Windows留白已补齐，观察项划界审慎
+THIRD_PARTY_SCORE=39/40 · 完成度10 正确性9 证据质量10 合规10 · 轮次/基准指代扣1
+REWORK=纯追加澄清e14323e→136b26a为16/0且136b26a为5路径；历史1d989c8→5c975a4另列；无需重跑Windows
+NATIVE_LIMIT=本脚本当前平台为Linux；未在另一平台重开进程
+WB_WIN_CLOSEOUT_VERIFY_ROUND_REVIEW PASS · failures=0
