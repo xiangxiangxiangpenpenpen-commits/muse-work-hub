@@ -1,0 +1,14 @@
+PASS | S1 hash/lines 2026-12-19-workbuddy-verifyref-round-windows-review-windows-verify.txt | sha=f5b71cf16de9 lines=58 want f5b71cf16de9/58
+PASS | S1 hash/lines 2026-12-19-doubao-wb-verifyref-round-windows-review.py | sha=b77cc736ffe6 lines=343 want b77cc736ffe6/343
+PASS | S1 hash/lines 2026-12-19-doubao-wb-verifyref-round-windows-review.txt | sha=1f07f0663d5d lines=58 want 1f07f0663d5d/58
+PASS | S1 hash/lines 2026-12-19-doubao-wb-verifyref-win-closeout-review.py | sha=87ae3fb68e0b lines=286 want 87ae3fb68e0b/286
+PASS | S1 hash/lines 2026-12-19-doubao-wb-verifyref-win-closeout-review.txt | sha=971520d5487b lines=42 want 971520d5487b/42
+PASS | S2 新对差异行 | diffs=[2, 7, 57] lines=58/58
+PASS | S3 新对 CHECK 行一致 | CHECK 行数 29/29
+PASS | S4 历史53对[2-6-52] | diffs=[2, 6, 52]
+PASS | S4 历史44对[2-5-43] | diffs=[2, 5, 43]
+PASS | S4 历史45对[2-5-44] | diffs=[2, 5, 44]
+PASS | S5 numstat 23/0 | 23	0	results/2026-12-19-doubao-wb-verifyref-round-windows-review.review.md
+PASS | S6 父版本前缀(纯追加) | 14->37 lines
+PASS | S7 交付恰 8 路径 | 8 paths
+SUMMARY: total=13 pass=13 fail=0
