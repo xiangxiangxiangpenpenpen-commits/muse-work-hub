@@ -1,0 +1,46 @@
+HOME_ISOLATION_DESIGN_CHECK · offline design and source facts
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE · WINDOWS_VALIDATION=NOT_RUN
+CHECK new v0.4 design exists and identifies design-only status PASS
+CHECK primary route is B plus narrowed D PASS
+CHECK D alone is rejected for lack of application isolation PASS
+CHECK C is rejected for current lightweight one-click goal PASS
+CHECK professional edition upgrade is excluded without reopening decision PASS
+CHECK one-click runtime has no manual selection beyond UAC PASS
+CHECK one-time driver deployment is separated from daily one-click PASS
+CHECK single-exit limitation is explicit PASS
+CHECK Sandboxie application-level boundary is explicit PASS
+CHECK mermaid one-click flow contains every required stage PASS
+CHECK GAP-1 target order is exact and kill switch precedes real region PASS
+CHECK early node-name set_region is explicitly rejected PASS
+CHECK GeoIP fallback exception is not accepted as success PASS
+CHECK browser profile is brought into the outer transaction PASS
+CHECK old checklist expectations are flagged for implementation-time update PASS
+CHECK GAP-2 flush follows network restoration and precedes state clearing PASS
+CHECK rollback flush failure is recorded and remaining actions continue PASS
+CHECK outer rollback closes guest before profile and network restoration PASS
+CHECK process ownership requires PID StartTime image and sandbox identity PASS
+CHECK residential IP cannot be manufactured by isolation PASS
+CHECK 95/70/30 are described only as pre-connect name heuristics PASS
+CHECK residential unknown is neither confirmed nor faked as network failure PASS
+CHECK nodes come only from the user's local VPN software PASS
+CHECK all mandated honesty boundaries have a dedicated section PASS
+CHECK current host can share the session exit and no parallel dual exit is promised PASS
+CHECK rollback cannot undo external effects or securely erase disk PASS
+CHECK module integration is specified: nodes.py PASS
+CHECK module integration is specified: health.py PASS
+CHECK module integration is specified: apply.py PASS
+CHECK module integration is specified: dns.py PASS
+CHECK module integration is specified: time_sync.py PASS
+CHECK module integration is specified: browser_profile.py PASS
+CHECK module integration is specified: tray.py PASS
+CHECK module integration is specified: diagnostics.py PASS
+CHECK new adapter and coordinator modules are named PASS
+CHECK DESIGN_V01 public signatures are preserved PASS
+CHECK real Windows acceptance is mandatory before enabling the GUI PASS
+CHECK source fact: current apply still has early node region before kill switch PASS
+CHECK source fact: current core failure rollback lacks flush_dns_cache PASS
+CHECK source fact: manual restore has a later flush to mirror in failure path PASS
+CHECK source fact: purity scores are 95/70/30 PASS
+CHECK interface source contains the unchanged public apply/restore/status contract PASS
+CHECK no existing product code or historical design file was edited PASS
+HOME_ISOLATION_DESIGN_CHECK PASS · failures=0
