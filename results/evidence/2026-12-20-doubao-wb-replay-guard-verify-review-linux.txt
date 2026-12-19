@@ -1,0 +1,68 @@
+WB_REPLAY_GUARD_VERIFY_REVIEW · fixed-commit third-party audit
+PLATFORM=Linux · PYTHON=3.12.11
+FIXED_DELIVERY=867a0c4 · FIXED_REVIEW=3bbe197 · FIXED_DISPATCH=b0426a5
+FIXED_PRIOR_REVIEW=56c02d2
+NETWORK=NOT_USED · SYSTEM_CHANGES=NONE · BUSINESS_TESTS=DRY_RUN_ONLY
+NATIVE_RERUN=LINUX_BY_RUNNER
+HASH_ITEM results/evidence/2026-12-19-doubao-wb-clarify-round-regressions-review.py lines=429 sha=17d1167a32518fb811b2a7ee07e0b687ea457b01365815361921be5591371ead
+CHECK fixed hash and line count: 2026-12-19-doubao-wb-clarify-round-regressions-review.py PASS
+CHECK current evidence remains identical: 2026-12-19-doubao-wb-clarify-round-regressions-review.py PASS
+HASH_ITEM results/evidence/2026-12-19-doubao-regressions-replay-guard-linux.txt lines=75 sha=cbd079a8587aa28182e88248626cd6e82224d1b02ff63d08730e601f56bca9bd
+CHECK fixed hash and line count: 2026-12-19-doubao-regressions-replay-guard-linux.txt PASS
+CHECK current evidence remains identical: 2026-12-19-doubao-regressions-replay-guard-linux.txt PASS
+HASH_ITEM results/evidence/2026-12-19-doubao-wb-clarify-round-regressions-review.txt lines=71 sha=d7d13199ef7f01e34f24f347aaab1d378aad1df4e715065ec2ce9615651fa7ad
+CHECK fixed hash and line count: 2026-12-19-doubao-wb-clarify-round-regressions-review.txt PASS
+CHECK current evidence remains identical: 2026-12-19-doubao-wb-clarify-round-regressions-review.txt PASS
+HASH_ITEM results/evidence/2026-12-19-workbuddy-regressions-replay-guard-windows-verify.txt lines=75 sha=34a4ee9c589b71d02af14a668f3d1d96797ec0596679e1bec8e34193adb47752
+CHECK fixed hash and line count: 2026-12-19-workbuddy-regressions-replay-guard-windows-verify.txt PASS
+CHECK current evidence remains identical: 2026-12-19-workbuddy-regressions-replay-guard-windows-verify.txt PASS
+CHECK Windows evidence declares native Windows runner PASS
+CHECK Windows native replay final rc-zero equivalent and failures zero PASS
+CHECK Windows native replay has 39 CHECK all PASS PASS
+WINDOWS_EVIDENCE line=52 WINDOWS_REGRESSION apply rc=0 lines=10 archive_exact=True archive_policy=PLATFORM
+CHECK Windows evidence line 52 exact PASS
+WINDOWS_EVIDENCE line=55 WINDOWS_REGRESSION dns rc=0 lines=10 archive_exact=True archive_policy=PLATFORM
+CHECK Windows evidence line 55 exact PASS
+WINDOWS_EVIDENCE line=58 WINDOWS_REGRESSION realcheck rc=0 lines=6 archive_exact=True archive_policy=PLATFORM
+CHECK Windows evidence line 58 exact PASS
+WINDOWS_EVIDENCE line=61 WINDOWS_REGRESSION verify_v01 rc=0 lines=15 archive_exact=False archive_policy=PLATFORM
+CHECK Windows evidence line 61 exact PASS
+WINDOWS_EVIDENCE line=63 CHECK Windows verify_v01 platform-specific PASS 7 SKIP 1 FAIL 0 PASS
+CHECK Windows evidence line 63 exact PASS
+WINDOWS_EVIDENCE line=69 FIXED_DELIVERY_REPO_DOCTOR rc=0 · summary=(114, 0, 58, 0)
+CHECK Windows evidence line 69 exact PASS
+CHECK three Windows business archives exact and verify platform archive policy PASS
+CHECK four platform and tamper fixtures all PASS PASS
+CHECK fixed-tree doctor and worktree cleanup recorded PASS
+WINDOWS_LINUX_DIFF_LINES=[2, 6, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 74]
+CHECK Windows and Linux differ only at explicit platform lines PASS
+LINUX_ZERO_REGRESSION old=35 new=39 fixtures=4 retained=35
+CHECK Linux output retains original 35 CHECK exactly after four fixtures removed PASS
+CHECK Linux 39 CHECK all PASS and final failures zero PASS
+INDEPENDENT_REVIEW_APPEND=19/0
+CHECK WorkBuddy independent review is 19/0 pure append PASS
+CHECK independent review has exact heading signature and verdict PASS
+CHECK self 39 and original text retained without rewrite PASS
+PRIOR_RESULT_APPEND=15/0
+CHECK prior task result remains 15/0 prefix-preserving append PASS
+DELIVERY_PATHS=9 · REVIEW_PATHS=5 · DISPATCH_PATHS=2
+CHECK fixed delivery has exact authorized nine paths PASS
+CHECK WorkBuddy review commit has exact five paths PASS
+CHECK dispatch followup only refreshes board and index PASS
+FIXED_BOARDS delivery=(116, 86, 26) review=(116, 87, 25) dispatch=(117, 87, 25)
+CHECK fixed board counts 116/86/26 then 116/87/25 then 117/87/25 PASS
+LINUX_NATIVE_REPLAY rc=0 lines=75 archive_exact=True
+CHECK hash-locked replay reruns on Linux rc zero with exact 75-line archive PASS
+LINUX_REGRESSION apply rc=0 lines=10 archive_exact=True
+CHECK Linux apply dry-run rc zero and expected count 9/9 PASS
+LINUX_REGRESSION dns rc=0 lines=10 archive_exact=True
+CHECK Linux dns dry-run rc zero and expected count 9/9 PASS
+LINUX_REGRESSION realcheck rc=0 lines=6 archive_exact=True
+CHECK Linux realcheck dry-run rc zero and expected count 5/5 PASS
+LINUX_REGRESSION verify_v01 rc=0 lines=15 archive_exact=True
+CHECK Linux verify_v01 dry-run rc zero and expected count 8/0/0 PASS
+CHECK Linux verifier does not claim native Windows execution PASS
+FINDING=NONE · 五组申报均属实；WorkBuddy 独立 40/40 裁定成立，无返工点
+THIRD_PARTY_SCORE=40/40 · 完成度10 正确性10 证据质量10 合规10
+NATIVE_LIMIT=本脚本当前平台为Linux；Windows 原生事项只核验入库证据，未伪装本机复跑
+WB_REPLAY_GUARD_VERIFY_REVIEW PASS · failures=0
