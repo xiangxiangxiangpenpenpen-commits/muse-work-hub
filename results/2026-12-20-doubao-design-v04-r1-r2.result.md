@@ -50,3 +50,9 @@ https://sandboxie-plus.github.io/sandboxie-docs/Content/FrequentlyAskedQuestions
 ## 5. 未确认事项
 
 本交付仍只是设计补口，不代表 Sandboxie 已安装、闭路径已实测、家庭版一键功能已交付或 Windows 真机验收通过。具体版本、许可、驱动、浏览器兼容和 Canary 拒绝读取仍须按新门禁与后续真机任务取得证据。
+
+## 6. 计数勘误（2026-12-20 纯追加）
+
+WorkBuddy 独立评审指出：本文件第 2 节两处“六项”为计数笔误，实际门禁表始终只有五项字段，并未交付第六项。现按 `2026-12-20-doubao-v04-count-fix` 以**五项为准**修正设计正文；五行的门禁内容与失败关闭语义均不变。
+
+本节只追加更正，不倒改上述历史原文和原证据。原设计哈希 `6872fe0b…` 仅对应 `5796124` 版本；当前设计、校验器和输出的新哈希以 `results/2026-12-20-doubao-v04-count-fix.result.md` 为准。

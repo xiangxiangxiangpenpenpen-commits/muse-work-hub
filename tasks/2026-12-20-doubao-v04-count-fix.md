@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-20T02:20:00+08:00
+updated_at: 2026-12-20T02:24:00+08:00
 ---
 
 # 任务：DESIGN_V04 R2 清单计数口径修正（六项/五行二选一）
