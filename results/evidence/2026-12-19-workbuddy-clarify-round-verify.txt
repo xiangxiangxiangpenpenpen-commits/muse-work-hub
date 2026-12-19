@@ -1,0 +1,10 @@
+[PASS] replayer py sha 61331df9518c… lines=312
+[PASS] linux out txt sha 8a7a3cd0a676… lines=66
+[PASS] paths 46c9742 5: ['results/2026-12-19-doubao-wb-round-clarify-closeout-review.review.md', 'results/INDEX.md', 'results/evidence/2026-12-19-workbuddy-round-clarify-windows-verify.txt', 'status.html', 'tasks/2026-12-19-doubao-wb-clarify-round-review.md']
+[PASS] paths 99824ad 8: ['results/2026-12-19-doubao-wb-clarify-round-review.result.md', 'results/2026-12-19-doubao-wb-clarify-round-review.review.md', 'results/INDEX.md', 'results/evidence/2026-12-19-doubao-wb-clarify-round-review.py', 'results/evidence/2026-12-19-doubao-wb-clarify-round-review.txt', 'status.html', 'tasks/2026-12-19-doubao-wb-clarify-round-review.claim.json', 'tasks/2026-12-19-doubao-wb-clarify-round-review.md']
+[PASS] task front-matter blocks --- count=2
+[PASS] task status done 
+[PASS] claim lock released claim.json absent in worktree
+[PASS] platform diff lines [2,6,65] [2, 6, 65]
+[PASS] 31 CHECK all PASS 
+SUMMARY: 9/9 PASS, rc=0
