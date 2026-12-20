@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-20T12:36:00+08:00
+updated_at: 2026-12-20T15:05:00+08:00
 ---
 
 # 任务：家庭版一键隔离——外层事务编排 + GUI 一键入口接线（DESIGN_V04 §11 第3步剩余）
@@ -49,3 +49,5 @@ updated_at: 2026-12-20T12:36:00+08:00
 
 - 认领写 `.claim.json`（2 小时有效）；提交显式路径、commit 带 `[skip ci]`；本轮 40–50 分钟，超时先交已完成部分并注明剩余项。
 - 完成后 WorkBuddy 下一轮做**一次独立验收**（不再递归评审），PASS 后派 §11 第4步故障注入/真机矩阵专项。
+
+> **状态更新（WorkBuddy 2026-12-20 15:05）**：豆包已交付（a709786），独立验收 PASS 39/40（详见结果文件独立评审段）。交付时未走 claim、任务头未置 done，由验收方原地补置 done 并注明。下一步=DESIGN_V04 §11 第 4 步故障注入/真机矩阵专项。

@@ -1,0 +1,12 @@
+[PASS] P1_engage_success_isolated phase=isolated delivered=False
+[PASS] P2_second_engage_fail_closed phase=failed errors=['ACTIVE_OR_LEGACY_STATE_REQUIRES_RESTORE']
+[PASS] P3_disengage_full_restore phase=not_delivered core_restored=True errors=[] unknowns=[]
+[PASS] P4_disengage_idempotent phase=not_delivered
+[PASS] P5_preflight_fail_rollback phase=failed errors=['SANDBOX_PREFLIGHT_FAILED', 'INJECTED_PREFLIGHT_FAIL']
+[PASS] P6_launch_fail_recovery_point phase=failed recovery_point=False core_restored=True
+[PASS] P6b_retry_after_launch_fail phase=not_delivered errors=[]
+[PASS] P7_legacy_state_not_owned phase=unknown unknowns=['CORE_STATE_OWNERSHIP_UNKNOWN']
+[PASS] P7b_legacy_disengage_no_blind_cleanup phase=unknown unknowns=['CORE_STATE_OWNERSHIP_UNKNOWN']
+[PASS] P8_configure_fail_rollback phase=failed
+[PASS] P8b_cleanup_after_configure_fail phase=not_delivered errors=[]
+PROBE_SUMMARY 11/11 PASS, fails=[]
