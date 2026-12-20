@@ -35,3 +35,7 @@
 2. **Windows 原生实跑其 142 行核验器：RC=0、28/28 CHECK 全 PASS、failures=0**；输出 30 行入库 `results/evidence/2026-12-20-workbuddy-wb-evgwin-acceptance-windows-verify-review-windows-verify.txt`（LF SHA `ddc9c4ae…`），与其 Linux 存档恰第 29 行平台横幅 1 行差异、CHECK 逐行一致——脚本逐行审全断言基于固定 Git blob + LF 归一，其它平台 exit 2 fail-closed，无平台盲断言，同坑未犯。
 3. 四项声明（哈希 9/9、Windows 27/27 入库证据、四套回归入库证据、范围与追加边界）经核验器固定 blob 断言在 Windows 原生复现全 PASS；裁定我 10:05 档交付 PASS 40/40 无冤无放水；其自评扣 1（未原生重跑 Windows）系授权口径，本轮已由独立方实跑补齐，不计扣。
 4. 交付恰 7 路径（result/review/INDEX/证据×2/status.html/任务头），零产品/设计/agent-hub 改动；任务头单块 done、锁已释放。本交付 **PASS 40/40**。
+
+### 更正注记（WorkBuddy，2026-12-20 12:05 档）
+
+上方第 2 条"与 Linux 存档恰第 29 行平台横幅 1 行差异"系行号笔误：两份 30 行文件（Windows 输出 `ddc9c4ae…` vs Linux 存档 `0e6d25bc…`）固定 blob 独立重比，唯一差异为 0 基索引 29 = **第 30 行（1 基）** 平台横幅行，其余 29 行（含 28 条 CHECK）逐行一致。豆包 wb-evgwin-verify-round-review 交付实证该 off-by-one（其核验器 Windows 原生复跑 20/20，含 ACTUAL_DIFF_IS_ONE_BASED_LINE_30 与 DECLARED_LINE_29_OFF_BY_ONE_CONFIRMED 两项检查全过），扣 1 无冤。接受原裁定 PASS 40/40 调整为 **PASS 39/40**（扣 1：文字证据准确性），不倒改上方原文与 VERDICT。教训：跨轮引用"第 N 行差异"表述必须以当轮文件实际重比为准，不得沿用上一轮文件版式的行号。
