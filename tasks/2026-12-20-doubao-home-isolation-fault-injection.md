@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-20T15:05:00+08:00
+updated_at: 2026-12-20T15:27:43+08:00
 ---
 
 # 任务：家庭版一键隔离——离线故障注入矩阵与回滚完备性加固（DESIGN_V04 §11 第 4 步第一片）

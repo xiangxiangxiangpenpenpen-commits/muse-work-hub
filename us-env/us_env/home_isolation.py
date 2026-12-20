@@ -320,7 +320,6 @@ class SandboxieLifecycle:
 
     def configure(self, *, spec: sb.SandboxSpec, tools: Mapping[str, Any]) -> dict[str, Any]:
         start, ini = self._tools(tools)
-        self._run(sb.box_inventory_command(ini))
         inventory = self._run(sb.box_inventory_command(ini))
         sb.assert_box_absent(inventory, spec.box_name)
         for command in sb.configuration_plan(spec, ini):
@@ -411,10 +410,13 @@ def _core_restore() -> dict[str, Any]:
             errors.extend(str(item) for item in getattr(report, "errors", []) or ["CORE_RESTORE_FAILED"])
         else:
             steps.append("core_restore")
-    except Exception as exc:
+    except apply_engine.ApplyError:
+        # restore() 抛出该稳定异常类型时，均无法确认核心已完整恢复；
+        # 不依赖可能被翻译或改写的异常消息文本。
         errors.append("CORE_RESTORE_FAILED")
-        if "无法" in str(exc) or "状态" in str(exc):
-            unknowns.append("CORE_RESTORE_READBACK_UNKNOWN")
+        unknowns.append("CORE_RESTORE_READBACK_UNKNOWN")
+    except Exception:
+        errors.append("CORE_RESTORE_FAILED")
     return {"steps": steps, "errors": _unique(errors), "unknowns": _unique(unknowns)}
 
 
