@@ -76,10 +76,37 @@ def _home_deployment_record_summary() -> dict[str, Any]:
 
 
 def _home_isolation_summary() -> dict[str, Any]:
-    """家庭版外层事务只读摘要；不执行预检、命令或状态目录创建。"""
+    """家庭版外层事务只读摘要；非法上游形态失败关闭，不穿透诊断采集。"""
     try:
         from . import home_isolation
         report = home_isolation.status()
+        unknowns = list(report.get("unknowns") or [])
+        checks_valid = True
+        try:
+            guest_network_checks = dict(report.get("guest_network_checks") or {})
+        except Exception:
+            # 非映射或不可构造映射只降级来宾网络分节，不让异常穿透 collect()。
+            checks_valid = False
+            guest_network_checks = {}
+            unknowns.append("HOME_GUEST_NETWORK_CHECKS_INVALID")
+        return {
+            "available": True,
+            "phase": str(report.get("phase") or "unknown"),
+            "phase_label": str(report.get("phase_label") or "UNKNOWN"),
+            "ok": report.get("ok") is True,
+            "delivered": report.get("delivered") is True,
+            "active": report.get("active") is True,
+            "dry_run": report.get("dry_run") is True,
+            "recovery_point": report.get("recovery_point") is True,
+            "recovery_required": report.get("recovery_required") is True,
+            "core_restored": report.get("core_restored") is True,
+            "guest_network_verified": checks_valid and report.get("guest_network_verified") is True,
+            "guest_network_source": str(report.get("guest_network_source") or "NONE") if checks_valid else "NONE",
+            "guest_host_source": str(report.get("guest_host_source") or "NONE") if checks_valid else "NONE",
+            "guest_network_checks": guest_network_checks,
+            "errors": list(report.get("errors") or []),
+            "unknowns": unknowns,
+        }
     except Exception as exc:
         return {
             "available": False, "phase": "unknown", "phase_label": "UNKNOWN",
@@ -90,24 +117,6 @@ def _home_isolation_summary() -> dict[str, Any]:
             "guest_network_verified": False, "guest_network_source": "NONE",
             "guest_host_source": "NONE", "guest_network_checks": {},
         }
-    return {
-        "available": True,
-        "phase": str(report.get("phase") or "unknown"),
-        "phase_label": str(report.get("phase_label") or "UNKNOWN"),
-        "ok": report.get("ok") is True,
-        "delivered": report.get("delivered") is True,
-        "active": report.get("active") is True,
-        "dry_run": report.get("dry_run") is True,
-        "recovery_point": report.get("recovery_point") is True,
-        "recovery_required": report.get("recovery_required") is True,
-        "core_restored": report.get("core_restored") is True,
-        "guest_network_verified": report.get("guest_network_verified") is True,
-        "guest_network_source": str(report.get("guest_network_source") or "NONE"),
-        "guest_host_source": str(report.get("guest_host_source") or "NONE"),
-        "guest_network_checks": dict(report.get("guest_network_checks") or {}),
-        "errors": list(report.get("errors") or []),
-        "unknowns": list(report.get("unknowns") or []),
-    }
 
 
 def collect(*, sandbox_report: dict[str, Any] | None = None,
@@ -237,24 +246,24 @@ def _selftest() -> int:
     assert set(report["home_deployment_record"]) == {"status", "valid", "reason"}
     assert report["home_deployment_record"]["status"] in {"missing", "present", "valid"}
     assert report["features"]["home_isolation_orchestration"].startswith("IMPLEMENTED_OFFLINE")
-    print("[1/6] OK doctor() 包装 collect()；节点脱敏且家庭版只读摘要未交付")
+    print("[1/7] OK doctor() 包装 collect()；节点脱敏且家庭版只读摘要未交付")
 
     empty = collect(sandbox_report=sandbox, source_loader=lambda: [], node_loader=lambda _: [])
     assert "NO_US_NODE_AVAILABLE" in empty["blockers"] and empty["ok"]
-    print("[2/6] OK 无节点是环境阻塞，不伪造成诊断采集失败")
+    print("[2/7] OK 无节点是环境阻塞，不伪造成诊断采集失败")
 
     broken = collect(sandbox_report=sandbox, source_loader=lambda: [source],
                      node_loader=lambda _: (_ for _ in ()).throw(ValueError("secret config")))
     assert broken["configuration"]["errors"] == ["CONFIG_PARSE_FAILED"]
     assert "secret config" not in str(broken)
-    print("[3/6] OK 配置解析错误稳定脱敏，不回显订阅内容")
+    print("[3/7] OK 配置解析错误稳定脱敏，不回显订阅内容")
 
     failed = collect(sandbox_report=sandbox,
                      source_loader=lambda: (_ for _ in ()).throw(OSError("private path")),
                      node_loader=lambda _: [])
     assert not failed["ok"] and failed["collection_errors"] == ["CONFIG_DISCOVERY_FAILED"]
     assert "private path" not in str(failed)
-    print("[4/6] OK 发现后端异常与采集 ok 分离，诊断过程不泄露路径")
+    print("[4/7] OK 发现后端异常与采集 ok 分离，诊断过程不泄露路径")
 
     assert report["unknowns"] == UNKNOWN_FULL_VALIDATION + (["WINDOWS_REAL_VALIDATION_REQUIRED"] if report["dry_run"] else [])
     assert report["features"]["per_app_routing"] == "BACKEND_CAPABILITY_PENDING"
@@ -275,7 +284,7 @@ def _selftest() -> int:
     assert "HOME_RECOVERY_REQUIRED" in recovery["blockers"]
     assert recovery["home_isolation"]["core_restored"] is False
     assert any("一键恢复" in item for item in recovery["next_actions"])
-    print("[5/6] OK 全流程 UNKNOWN 与家庭版恢复点不冒充真机可用/已恢复")
+    print("[5/7] OK 全流程 UNKNOWN 与家庭版恢复点不冒充真机可用/已恢复")
 
     from . import home_isolation
     original_status = home_isolation.status
@@ -308,8 +317,30 @@ def _selftest() -> int:
         assert "private status" not in str(fallback)
     finally:
         home_isolation.status = original_status
-    print("[6/6] OK 摘要透出来宾网络四字段、复制布尔映射且异常兜底不缺键")
-    print("=== diagnostics 自测通过 6/6（原回归口径 5/5 + 新增 1/1；合成输入；零网络/零系统修改）===")
+    print("[6/7] OK 摘要透出来宾网络四字段、复制布尔映射且异常兜底不缺键")
+
+    original_status = home_isolation.status
+    try:
+        for malformed in (["invalid"], "invalid"):
+            home_isolation.status = lambda malformed=malformed: {
+                "phase": "isolated", "guest_network_verified": True,
+                "guest_network_source": "sandboxie_start",
+                "guest_host_source": "core_apply_live_geo",
+                "guest_network_checks": malformed, "errors": [], "unknowns": [],
+            }
+            degraded = collect(sandbox_report=sandbox, source_loader=lambda: [source],
+                               node_loader=lambda _: [node])
+            guest = degraded["home_isolation"]
+            assert degraded["ok"] and guest["available"] is True
+            assert guest["guest_network_verified"] is False
+            assert guest["guest_network_source"] == "NONE"
+            assert guest["guest_host_source"] == "NONE"
+            assert guest["guest_network_checks"] == {}
+            assert "HOME_GUEST_NETWORK_CHECKS_INVALID" in guest["unknowns"]
+    finally:
+        home_isolation.status = original_status
+    print("[7/7] OK 非映射 checks 失败关闭并留痕，异常不穿透 collect()")
+    print("=== diagnostics 自测通过 7/7（原回归口径 5/5 + 新增 2/2；合成输入；零网络/零系统修改）===")
     return 0
 
 

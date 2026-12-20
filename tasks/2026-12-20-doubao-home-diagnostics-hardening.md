@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-20T23:10:00+08:00
+updated_at: 2026-12-20T23:27:23+08:00
 ---
 
 # 任务：诊断摘要防御纵深加固 + 监工提醒文件保护项结构性修复
