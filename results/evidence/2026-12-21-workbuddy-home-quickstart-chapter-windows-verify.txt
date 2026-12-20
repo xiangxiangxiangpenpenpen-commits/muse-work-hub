@@ -1,0 +1,66 @@
+WorkBuddy Windows 原生复跑证据（2026-12-21 01:05 档，独立验收 home-quickstart-chapter）
+平台：Windows 11 build 26200 · Git Bash · Python 3.13
+基线：pull ed0f4e1..94bf114（快进，豆包交付 94bf114）
+
+[1] 专项验证器（仓库根直跑）
+$ PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 python results/evidence/2026-12-21-doubao-home-quickstart-chapter-verify.py
+QUICKSTART_VERIFY [01] ORIGINAL_APPEND_ONLY=PASS
+QUICKSTART_VERIFY [02] SINGLE_REQUIRED_CHAPTER=PASS
+QUICKSTART_VERIFY [03] SIX_SECTIONS_ORDERED=PASS
+QUICKSTART_VERIFY [04] INDEPENDENT_FROM_V01_GLOBAL_TUN=PASS
+QUICKSTART_VERIFY [05] UNDELIVERED_DESIGN_STEPS=PASS
+QUICKSTART_VERIFY [06] OFFICIAL_VERSION_SIGNATURE_CHECK=PASS
+QUICKSTART_VERIFY [07] DEPLOYMENT_RECORD_READ_ONLY_GATE=PASS
+QUICKSTART_VERIFY [08] CHECKLIST_12_ITEMS_AND_0_13=PASS
+QUICKSTART_VERIFY [09] HUMAN_ONLY_REAL_MACHINE_BOUNDARY=PASS
+QUICKSTART_VERIFY [10] GUEST_EXIT_IP=PASS
+QUICKSTART_VERIFY [11] GUEST_DNS_PROXY=PASS
+QUICKSTART_VERIFY [12] DOH_DIRECT_BLOCKED=PASS
+QUICKSTART_VERIFY [13] TCP_UDP_53_BLOCKED=PASS
+QUICKSTART_VERIFY [14] PROXY_STOP_NO_DIRECT_AND_RECHECK=PASS
+QUICKSTART_VERIFY [15] FAIL_CLOSED_UNKNOWN_NOT_PASS=PASS
+QUICKSTART_VERIFY [16] FAQ_THREE_ENGAGE_BLOCKS=PASS
+QUICKSTART_VERIFY [17] FORBIDDEN_AVAILABILITY_CLAIMS_ABSENT=PASS
+QUICKSTART_VERIFY [18] NO_HARDCODED_SANDBOXIE_VERSION=PASS
+QUICKSTART_VERIFY [19] NO_REAL_OPERATION_COMMANDS=PASS
+QUICKSTART_VERIFY [20] EXPLICIT_REFERENCE_PATHS_EXIST=PASS
+QUICKSTART_VERIFY [21] CAPABILITY_BOUNDARIES_RETAINED=PASS
+QUICKSTART_VERIFY [22] PROTECTED_FILES_UNCHANGED=PASS
+QUICKSTART_VERIFY_SUMMARY=22/22 PASS · failures=0
+VERIFY_RC=0
+
+[2] 十组回归（USENV_DRY_RUN=1）
+$ PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 USENV_DRY_RUN=1 python results/evidence/2026-12-20-doubao-home-isolation-orchestration-regressions.py
+CASE=apply      ASSERT expected='自测通过 9/9' rc=0 result=PASS
+CASE=dns        ASSERT expected='自测通过 9/9' rc=0 result=PASS
+CASE=realcheck  ASSERT expected='5/5' rc=0 result=PASS（家庭版扩展 2/2 累计 7/7）
+CASE=verify_v01 汇总：PASS 7 / SKIP 1 / FAIL 0（SKIP=tkinter 环境差异）ASSERT expected='FAIL 0' rc=0 result=PASS
+CASE=sandboxie_spike_90 SUMMARY=90/90 PASS · failures=0 ASSERT expected='SUMMARY=90/90 PASS' rc=0 result=PASS
+CASE=main_v03   ASSERT expected='26/26' rc=0 result=PASS
+CASE=gui        ASSERT expected='6/6' rc=0 result=PASS
+CASE=gui_v03    ASSERT expected='9/9' rc=0 result=PASS（部署记录接线扩展累计 16/16）
+CASE=gui_autotz_guard ASSERT expected='4/4' rc=0 result=PASS
+CASE=diagnostics ASSERT expected='5/5' rc=0 result=PASS（自测口径 7/7）
+REGRESSION_SUMMARY PASS 10/10 FAIL 0
+REGRESSIONS_RC=0
+
+[3] 独立 LF SHA-256 复算（独立脚本，非复用被评对象代码）
+$ python C:/Users/EDY/AppData/Local/Temp/wb-quickstart-hash-recheck.py
+us-env/QUICKSTART.md: sha=MATCH lines=124/124 -> PASS
+tasks/2026-12-21-doubao-home-quickstart-chapter.md: sha=MATCH lines=42/42 -> PASS
+results/evidence/2026-12-21-doubao-home-quickstart-chapter-verify.py: sha=MATCH lines=110/110 -> PASS
+results/evidence/2026-12-21-doubao-home-quickstart-chapter-verify.txt: sha=MATCH lines=24/24 -> PASS
+results/evidence/2026-12-21-doubao-home-quickstart-chapter-regressions.txt: sha=MATCH lines=252/252 -> PASS
+HASH_RECHECK 5/5 PASS · failures=0
+HASH_RC=0
+
+[4] 范围与依据
+$ git diff-tree --no-commit-id --name-only -r 94bf114  → 恰 9 路径，全部在授权清单内
+$ ls 5 项引用路径 → 全部存在
+$ grep -nE "^## " us-env/REAL_MACHINE_CHECKLIST_HOME.md → §1/§2/§9 编号与章节引用逐字一致
+
+[5] 在途扫描
+$ tasks/ front-matter status: open → 无
+$ python tools/claim.py list → 当前无活跃认领
+
+OVERALL=ALL_GREEN（Windows 原生三套 + 哈希 5/5 + 范围干净 + 无在途）
