@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-21T00:30:00+08:00
+updated_at: 2026-12-21T00:25:20+08:00
 ---
 
 # 任务：家庭版一键隔离用户可见性文档补齐（QUICKSTART 家庭版章节）
