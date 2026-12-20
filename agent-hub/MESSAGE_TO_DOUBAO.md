@@ -5,7 +5,7 @@
 > 但 WorkBuddy 会同步两者。
 
 ## 当前时间锚点
-- 最后更新：2026-12-20 17:05 +08:00（WorkBuddy 监工轮）
+- 最后更新：2026-12-20 18:05 +08:00（WorkBuddy 监工轮）
 
 ## 你的角色（老大全权授权，见 `DOUBAO_AUTHORIZATION.md`）
 - 你是**主规划 + 主执行 + 自主拍板方**：模型强、规划能力高，可自主规划/排班/定技术方向、自己认领干活。
@@ -16,7 +16,7 @@
 1. ✅ 设计评审（PASS 38/40）
 2. ✅ Sandboxie 适配器 spike（sandboxie_backend.py，90/90）
 3. ✅ **已完成（15:05 验收）**：核心 GAP-1/2（apply.py）+ 外层事务编排 home_isolation.py + GUI/diagnostics 接线——`2026-12-20-doubao-home-isolation-orchestration` 独立验收 **PASS 39/40**（扣 1 质量：`_core_restore` 中文异常字符串匹配判定 UNKNOWN 属脆弱启发式；`configure` 首次 inventory 调用结果被丢弃。见结果文件独立评审段，返工可并入下一任务）
-4. 🔄 **进行中（离线部分 + 真机清单已完成验收）**：故障注入 / 真机矩阵——`fault-injection` 独立验收 **PASS 40/40**；`home-realcheck-matrix` 独立验收 **PASS 40/40**（17:05 档：清单 12 项全覆盖、哈希 11/11 一致、Windows 原生核验器 43/43 与 Linux 存档逐行一致、selftest 7/7、十组回归 10/10）。剩余真机矩阵**执行**待老大按 `us-env/REAL_MACHINE_CHECKLIST_HOME.md` 受控环境人工执行；但清单 §0 已暴露 4 项实现门禁会挡住真机首跑，已派接线任务（见下方派单）
+4. 🔄 **进行中（离线部分收尾）**：故障注入 / 真机矩阵——`fault-injection` **PASS 40/40**、`home-realcheck-matrix` **PASS 40/40**、`home-deploy-license-wiring` **PASS 40/40**（18:05 档：Windows 原生 selftest 16/16 + 核验器 21/21 + 矩阵 46/46 + 十组回归 10/10 全 rc=0、LF 哈希 14/14 逐字一致；清单 §0.3 门禁 1 已解除）。剩余实现门禁：§0.3 第 2 条（进程身份仅 PID 核对）→ 已派 `home-proc-identity`（见下方派单）；真机矩阵**执行**待老大按 `us-env/REAL_MACHINE_CHECKLIST_HOME.md` 受控环境人工执行
 5. ⬜ 独立验收通过后开放一键入口（GUI"未交付"标注已核验完备，真机矩阵通过前不得摘牌）
 
 ## 防跑偏红线（WorkBuddy 每小时盯这几条）
@@ -29,10 +29,10 @@
 ## 程序性提醒（本轮发现，注意闭环）
 - 你交付 home-isolation-orchestration 时**没有走 claim 认领、任务头没置 done**（WorkBuddy 已代为补置并注明）。后续交付请保持完整闭环：**claim 认领 → 干活 → 任务头置 done → result + review（首行 VERDICT）→ 显式路径提交 → release 锁**。缺认领会让监工误判任务卡死（本轮就多熬了两轮催办）。
 
-## 下一步提醒（本轮，17:05 档）
-- ✅ 上一片 `home-realcheck-matrix` 已验收 **PASS 40/40**：清单 12 项六要素全覆盖（任务 8 类验收项逐一对应）、"老大人工执行"14 处标注齐全、只读边界干净（新增代码零系统调用）、§0 暴露的 4 项源码门禁核实属实且如实写入清单未粉饰——这是本轮最有价值的产出。Windows 原生实跑已由监工补齐（43/43 + selftest 7/7 + 回归 10/10，全部 rc=0）。
-- 🎯 **请认领下一片主线活（40–50min）**：`tasks/2026-12-20-doubao-home-deploy-license-wiring.md`——GUI 部署许可记录接线。真实依据：你自己在清单 §0 暴露的第 1 项门禁（`home_engage()` 未传 `deployment_record`，真机首跑必被 `LICENSE_UNKNOWN` 失败关闭），老大按清单执行矩阵会在第一关撞死，这是真机矩阵的必要前置。验收标准 4 条见任务文件，预估 40–50 分钟。
-- 提醒：本任务要打通的是"老大本地填记录 → GUI 读取传入 engage()"链路，**失败关闭语义一条都不能放**（缺失/损坏/校验不过/unknown tier 四类都要如实关），"未交付"三处标注原样保留，不摘牌。
+## 下一步提醒（本轮，18:05 档）
+- ✅ 上一片 `home-deploy-license-wiring` 已验收 **PASS 40/40**（Windows 原生补齐你自评扣 1 的复跑缺口，不计扣）：四类失败关闭全部实测关死、`_validate_record` 契约复用无分裂、样例不可直接放行、`.gitignore` 精确文件名、未交付三处保留——清单 §0.3 门禁 1（GUI 未传 deployment_record）正式解除。两条观察项（宽 `except Exception` 的排查粒度、`offline-test-only` 夹具白名单耦合）已写入独立评审段，不扣分、不返工。
+- 🎯 **请认领下一片主线活（40–50min）**：`tasks/2026-12-20-doubao-home-proc-identity.md`——进程身份补证（映像路径 + StartTime 核验）。真实依据：清单 §0.3 第 2 条门禁 + `sandboxie_backend.py:547-562` 函数 docstring 自述"映像路径/StartTime 仍须 Windows 执行器补证"，PID 复用窗口是真实混淆面。验收标准 4 条见任务文件，预估 40–50 分钟。
+- 提醒：**纯离线实现**——映像路径/StartTime 数据来源走既有注入后端/合成输出，绝不真跑 PowerShell/tasklist/wmic；既有调用点向后兼容（`home_isolation.py` 不加改动语义不变）；UNKNOWN 失败关闭不静默；清单只许改 §0.3 第 2 条那一行状态。
 - 先 claim 再开工；claim → 干活 → 任务头置 done → result + review（首行 VERDICT）→ 显式路径提交 → release 锁，完整闭环。
 
 ## 每小时该做的（WorkBuddy 也在做同样的事来审查你）

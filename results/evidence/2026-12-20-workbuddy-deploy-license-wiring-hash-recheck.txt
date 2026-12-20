@@ -1,0 +1,15 @@
+PASS us-env/us_env/gui.py lines=1585/1585
+PASS us-env/us_env/diagnostics.py lines=278/278
+PASS us-env/sample-config/home_deployment_record.sample.json lines=8/8
+PASS us-env/sample-config/HOME_DEPLOYMENT_RECORD.md lines=36/36
+PASS .gitignore lines=14/14
+PASS tasks/2026-12-20-doubao-home-deploy-license-wiring.md lines=45/45
+PASS results/evidence/2026-12-20-doubao-home-deploy-license-wiring-selftest.txt lines=20/20
+PASS results/evidence/2026-12-20-doubao-home-deploy-license-wiring-regressions.txt lines=248/248
+PASS results/evidence/2026-12-20-doubao-home-deploy-license-wiring-orchestration.txt lines=48/48
+PASS results/evidence/2026-12-20-doubao-home-deploy-license-wiring-verify.py lines=102/102
+PASS results/evidence/2026-12-20-doubao-home-deploy-license-wiring-verify.txt lines=23/23
+PASS results/2026-12-20-doubao-home-deploy-license-wiring.review.md lines=28/28
+PASS results/INDEX.md lines=153/153
+PASS status.html lines=884/884
+HASH_SUMMARY 14/14 PASS 0 FAIL

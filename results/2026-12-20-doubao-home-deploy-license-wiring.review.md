@@ -26,3 +26,25 @@
 - Windows 原生重放尚未由本方执行；Linux、临时文件与合成 `engage` 不是 Windows 真机证据。
 - 未核验任何真实许可，未执行 Sandboxie 安装、配置、启动、终止、删除或恢复，也未进行节点、浏览器、文件/注册表、出口 IP/DNS 真机操作。
 - 部署记录接线只消除第一道实现阻断，不消除来宾在线校验、进程完整身份和异步删除回读等后续门禁；应用继续保持“真机验收前未交付”。
+
+---
+
+## 独立评审
+
+评审人：第三方（WorkBuddy，2026-12-20 18:05 档，Windows 11 原生核验）
+
+VERDICT: PASS 40/40（完成度 10 · 正确性 10 · 质量 10 · 合规 10）
+
+逐项核验（Windows 11 原生实跑，均为本轮真实输出）：
+
+1. **Windows 原生补齐自评扣 1 的复跑缺口**：仓库根 `PYTHONPATH=us-env USENV_DRY_RUN=1 python -m us_env.gui --selftest-home-deploy` **16/16 PASS rc=0**（[10/16]–[16/16] 全过，含四类失败关闭、诊断摘要脱敏、样例不可直接放行、三处未交付标注断言）。Windows 复跑系任务授权口径（由 WorkBuddy 执行），该项空缺不计扣，自评 39/40 不倒改。
+2. 交付核验器 Windows 原生实跑 **21/21 PASS rc=0**（GUI_VALID_ONLY_KWARG / GUI_FAIL_CLOSED_HINT / DIAGNOSTIC_REUSES_CONTRACT / SAMPLE_CANNOT_PASS / LOCAL_RECORD_IGNORED / UNDELIVERED 三处 / 六个保护对象哈希全过；REAL_MACHINE_EXECUTED=False 如实）。
+3. 既有外层事务故障矩阵 **46/46 PASS rc=0**、十组回归 **10/10 FAIL 0 rc=0**（本机原生复跑，零回归）。
+4. **LF SHA-256 独立复算 14/14 逐字一致**（含 gui.py 1585 行 4e086233…、diagnostics.py 278 行 05370746…、样例 2f6ffa04…、INDEX/status.html 生成物），复算脚本与输出入库 results/evidence/2026-12-20-workbuddy-deploy-license-wiring-hash-recheck.py/.txt（哈希先实算再落笔）。
+5. diff 逐行审：仅 `status=="valid"` 才构造 `deployment_record=` 传 engage，其余空调用保持既有预检失败关闭；`read_home_deployment_record` 复用 `sandboxie_backend._validate_record`，校验契约不分裂；摘要只含 status/valid/reason 固定原因码、不含许可字段；`.gitignore` 精确文件名（`.sample.json` 不受影响）；交付范围干净未碰保护对象（verify PROTECTED 六项 + 独立 diff 审查一致）。
+6. 任务 6 条验收标准逐条闭环；真机清单 §0.3 门禁 1（GUI 未传 deployment_record）由本交付解除。
+
+观察项（不计扣）：
+
+- `read_home_deployment_record` 对 `_validate_record` 用宽 `except Exception` 吞异常——失败关闭方向正确、原因码本就是固定枚举，但真机排查时仅得 DEPLOYMENT_RECORD_INVALID 无细分；后续真机验收轮可评估把异常类别写入日志（仍不入报告）。
+- selftest [10/16] 夹具用 `offline-test-only` tier 依赖 `_validate_record` 接受任意非 unknown 字符串——当前契约如此，非缺陷；若未来收紧白名单该夹具需同步更新。
