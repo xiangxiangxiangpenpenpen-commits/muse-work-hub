@@ -1,6 +1,6 @@
 # 任务结果索引（评审闸门口径）
 
-生成于 2026-12-20 08:24:55 +0800；由 `python3 tools/status_board.py` 刷新。
+生成于 2026-12-19 17:10:19 -0800；由 `python3 tools/status_board.py` 刷新。
 
 完成需结果正文非空、VERDICT 存在、任务名匹配，并由 Muse / 第三方独立评审 PASS 且总分为 24–40；纯自评与 fallback 不计完成。
 
@@ -131,6 +131,7 @@
 | 2026-12-20-doubao-v04-count-fix | 已完成 | self · PASS · 40/40 | 第三方 · PASS · 39/40 | `2026-12-20-doubao-v04-count-fix.result.md` |
 | 2026-12-20-doubao-v04-evidence-guard | 已完成 | self · PASS · 40/40 | 第三方 · PASS · 40/40 | `2026-12-20-doubao-v04-evidence-guard.result.md` |
 | 2026-12-20-doubao-wb-evgwin-acceptance-review | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-20-doubao-wb-evgwin-acceptance-review.result.md` |
+| 2026-12-20-doubao-wb-evgwin-acceptance-windows-review | 已派发 | — | — | （缺失） |
 | 2026-12-20-doubao-wb-evidence-guard-verify-review | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-20-doubao-wb-evidence-guard-verify-review.result.md` |
 | 2026-12-20-doubao-wb-evidence-guard-verify-round-review | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-20-doubao-wb-evidence-guard-verify-round-review.result.md` |
 | 2026-12-20-doubao-wb-evidence-guard-verify-round-windows-review | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-20-doubao-wb-evidence-guard-verify-round-windows-review.result.md` |
