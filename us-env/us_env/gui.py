@@ -27,11 +27,13 @@ import math
 import os
 import queue
 import sys
+import tempfile
 import threading
 import time
 import types
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Callable
 
 # tkinter 是标准库，但部分精简版 Python 未内置。缺它时仍允许导入本模块
@@ -459,11 +461,25 @@ class Backend:
                     "errors": ["HOME_STATUS_READ_FAILED"]}
 
     def home_engage(self) -> dict[str, Any]:
-        """一键家庭版隔离：核心九步 + Sandboxie；失败由外层整体回滚。"""
+        """一键家庭版隔离：读取人工部署记录；无效时仍由预检失败关闭。"""
         node = self.best_node()
         module = self._v03_module("home_isolation")
+        deployment = self._v03_module("diagnostics").read_home_deployment_record()
+        kwargs = ({"deployment_record": deployment["record"]}
+                  if deployment["status"] == "valid" else {})
         with self._v03_guard():
-            report = module.engage(node)
+            report = module.engage(node, **kwargs)
+        report = dict(report)
+        report["deployment_record"] = {
+            "status": deployment["status"], "reason": deployment["reason"],
+        }
+        if deployment["status"] != "valid":
+            hint = ("部署记录缺失或无效；请按 REAL_MACHINE_CHECKLIST_HOME.md §1 "
+                    "在状态目录填写 home_deployment_record.json，未确认前不会放行")
+            report["operator_hint"] = hint
+            self._log("家庭版部署记录未放行：%s；%s", deployment["reason"], hint)
+        else:
+            self._log("家庭版部署记录校验通过并传入 engage；许可内容不进入日志")
         self._log("home_isolation.engage 完成；phase=%s；delivered=%s；dry_run=%s",
                   report.get("phase"), report.get("delivered"), report.get("dry_run"))
         return report
@@ -686,6 +702,128 @@ def v03_selftest() -> int:
     assert any("统一诊断" in line for line in logs)
     print("[9/9] OK 调用后环境变量精确还原，操作摘要进入既有日志通道")
     print("=== GUI v0.3 接线自测通过 9/9（零真实系统/浏览器/NTP 修改）===")
+    home_deploy_selftest()
+    return 0
+
+
+def home_deploy_selftest() -> int:
+    """v0.4 部署记录接线续项 10–16；仅用临时文件与合成 engage。"""
+    print("== us_env.gui 部署记录接线扩展自检（临时目录，不写真实许可）==")
+    diagnostics = Backend._v03_module("diagnostics")
+    home = Backend._v03_module("home_isolation")
+    sandboxie = Backend._v03_module("sandboxie_backend")
+    previous_state = os.environ.get("USENV_STATE_DIR")
+    previous_dry = os.environ.get("USENV_DRY_RUN")
+    original_engage = home.engage
+    calls: list[dict[str, Any] | None] = []
+    with tempfile.TemporaryDirectory(prefix="usenv-home-deploy-selftest-") as temp_dir:
+        try:
+            os.environ["USENV_STATE_DIR"] = temp_dir
+            os.environ["USENV_DRY_RUN"] = "1"
+            backend = Backend(mode="dry-run")
+            backend.best_node = lambda: {"name": "DRY-RUN"}  # type: ignore[method-assign]
+
+            def fake_engage(node: Any, **kwargs: Any) -> dict[str, Any]:
+                record = kwargs.get("deployment_record")
+                calls.append(record)
+                ok = record is not None
+                return {
+                    "ok": ok, "phase": "isolated" if ok else "failed",
+                    "delivered": False, "dry_run": True,
+                    "recovery_required": False,
+                    "errors": [] if ok else ["LICENSE_UNKNOWN"],
+                    "unknowns": [],
+                }
+
+            home.engage = fake_engage
+            path = diagnostics.home_deployment_record_path()
+            record = {
+                "schema_version": 1,
+                "windows_build": "22631",
+                "sandboxie_version": "1.15.0",
+                "license_tier": "offline-test-only",
+                "license_verified": True,
+                "evidence_url": "https://sandboxie-plus.com/downloads/",
+            }
+            path.write_text(json.dumps(record), encoding="utf-8")
+            report = backend.home_engage()
+            assert calls[-1] == record and report["ok"]
+            assert report["deployment_record"]["status"] == "valid"
+            assert "record" not in report["deployment_record"] and "operator_hint" not in report
+            print("[10/16] OK 有效记录读取后逐值透传 engage，报告不回显许可内容")
+
+            path.unlink()
+            report = backend.home_engage()
+            assert calls[-1] is None and not report["ok"]
+            assert "LICENSE_UNKNOWN" in report["errors"]
+            assert report["deployment_record"]["status"] == "missing"
+            assert "REAL_MACHINE_CHECKLIST_HOME.md §1" in report["operator_hint"]
+            print("[11/16] OK 文件缺失不传记录，保留 LICENSE_UNKNOWN 并提示清单 §1")
+
+            path.write_text('{"schema_version":', encoding="utf-8")
+            report = backend.home_engage()
+            assert calls[-1] is None and not report["ok"]
+            assert report["deployment_record"] == {
+                "status": "present", "reason": "DEPLOYMENT_RECORD_INVALID_JSON",
+            }
+            print("[12/16] OK 损坏 JSON 失败关闭，异常正文与路径不进入报告")
+
+            path.write_text(json.dumps(dict(record, license_tier="unknown")), encoding="utf-8")
+            report = backend.home_engage()
+            assert calls[-1] is None and not report["ok"]
+            assert report["deployment_record"]["status"] == "present"
+            assert report["deployment_record"]["reason"] == "DEPLOYMENT_RECORD_INVALID"
+            print("[13/16] OK unknown tier 按既有契约拒绝，不伪造许可放行")
+
+            without_evidence = {key: value for key, value in record.items() if key != "evidence_url"}
+            path.write_text(json.dumps(without_evidence), encoding="utf-8")
+            report = backend.home_engage()
+            assert calls[-1] is None and not report["ok"]
+            assert report["deployment_record"]["status"] == "present"
+            assert "LICENSE_UNKNOWN" in report["errors"]
+            print("[14/16] OK 缺 evidence_url 失败关闭，仍不传部署记录")
+
+            path.write_text(json.dumps(record), encoding="utf-8")
+            sandbox = {"ok": False, "dry_run": True, "errors": ["DRY_RUN"]}
+            doctor = diagnostics.doctor(
+                sandbox_report=sandbox, source_loader=lambda: [], node_loader=lambda _: [],
+            )
+            summary = doctor["home_deployment_record"]
+            assert summary == {"status": "valid", "valid": True, "reason": "DEPLOYMENT_RECORD_VALID"}
+            assert record["license_tier"] not in json.dumps(summary)
+            assert record["evidence_url"] not in json.dumps(summary)
+            path.unlink()
+            missing_doctor = diagnostics.doctor(
+                sandbox_report=sandbox, source_loader=lambda: [], node_loader=lambda _: [],
+            )
+            assert missing_doctor["home_deployment_record"]["status"] == "missing"
+            assert any("REAL_MACHINE_CHECKLIST_HOME.md §1" in item
+                       for item in missing_doctor["next_actions"])
+            print("[15/16] OK 诊断含 valid/missing 摘要行，只含状态与固定原因码")
+
+            root = Path(__file__).resolve().parents[2]
+            sample_path = root / "us-env" / "sample-config" / "home_deployment_record.sample.json"
+            sample = json.loads(sample_path.read_text(encoding="utf-8"))
+            assert set(sample) == set(record)
+            assert sandboxie._validate_record(sample) is None
+            ignore_text = (root / ".gitignore").read_text(encoding="utf-8")
+            assert "home_deployment_record.json" in ignore_text.splitlines()
+            source = Path(__file__).read_text(encoding="utf-8")
+            assert "v0.4 家庭版一键隔离（真机验收前未交付）" in source
+            assert 'self.home_status_var = tk.StringVar(value="未交付")' in source
+            assert "编排阶段完成（真机矩阵未验收，仍未交付）" in source
+            print("[16/16] OK 脱敏样例字段齐且不可直接放行；本地文件忽略；未交付三处保留")
+        finally:
+            home.engage = original_engage
+            if previous_state is None:
+                os.environ.pop("USENV_STATE_DIR", None)
+            else:
+                os.environ["USENV_STATE_DIR"] = previous_state
+            if previous_dry is None:
+                os.environ.pop("USENV_DRY_RUN", None)
+            else:
+                os.environ["USENV_DRY_RUN"] = previous_dry
+    print("=== GUI 部署记录接线扩展自测通过 7/7（累计 16/16；纯离线合成）===")
     return 0
 
 
@@ -1267,6 +1405,8 @@ class App(_TkBase):
         if not ok:
             errors = report.get("errors") or report.get("collection_errors") or []
             detail = "；".join(str(item) for item in errors) or "详见完整报告"
+            if report.get("operator_hint"):
+                detail += "\n\n" + str(report["operator_hint"])
             messagebox.showerror(title, detail, parent=window)
 
     def _run_v03(self, title: str, fn: Callable[[], dict]) -> None:
@@ -1423,6 +1563,8 @@ def autotz_selftest() -> int:
 def main() -> int:
     if "--selftest-autotz-guard" in sys.argv:
         return autotz_selftest()
+    if "--selftest-home-deploy" in sys.argv:
+        return home_deploy_selftest()
     if "--selftest-v03-gui" in sys.argv:
         return v03_selftest()
     if "--selftest" in sys.argv:

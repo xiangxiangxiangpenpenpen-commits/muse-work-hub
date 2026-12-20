@@ -9,3 +9,6 @@ __pycache__/
 *.pyc
 scripts/_probe*
 scripts/_diag*
+
+# 老大在本机状态目录人工填写的部署记录；脱敏样例使用 .sample.json 后缀。
+home_deployment_record.json

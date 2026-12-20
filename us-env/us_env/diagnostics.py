@@ -6,14 +6,17 @@ sandbox/dns/unknowns 分项表达，不能由本报告推断全流程真机验�
 
 from __future__ import annotations
 
+import json
 import os
 import platform as platform_module
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Callable
 
 from . import apply as apply_engine
 from . import preflight as sandbox_preflight
+from . import sandboxie_backend
 from .nodes import ConfigSource, Node, discover_configs, load_nodes
 
 
@@ -26,6 +29,50 @@ UNKNOWN_FULL_VALIDATION = [
 
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+_HOME_DEPLOYMENT_FILENAME = "home_deployment_record.json"
+
+
+def home_deployment_record_path() -> Path:
+    """返回人工部署记录路径；只读，不创建状态目录或文件。"""
+    base = Path(os.environ.get("USENV_STATE_DIR") or
+                (Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "UsEnv"))
+    return base / _HOME_DEPLOYMENT_FILENAME
+
+
+def read_home_deployment_record() -> dict[str, Any]:
+    """读取并按 Sandboxie 既有契约校验记录；任何异常均失败关闭且不回显内容。
+
+    ``missing`` 表示文件不存在，``present`` 表示文件存在但损坏/校验失败，
+    ``valid`` 才在 ``record`` 中返回可传给 ``engage`` 的副本。
+    """
+    path = home_deployment_record_path()
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {"status": "missing", "reason": "DEPLOYMENT_RECORD_MISSING", "record": None}
+    except json.JSONDecodeError:
+        return {"status": "present", "reason": "DEPLOYMENT_RECORD_INVALID_JSON", "record": None}
+    except (OSError, UnicodeError):
+        return {"status": "present", "reason": "DEPLOYMENT_RECORD_UNREADABLE", "record": None}
+    try:
+        record = sandboxie_backend._validate_record(raw)
+    except Exception:
+        record = None
+    if record is None:
+        return {"status": "present", "reason": "DEPLOYMENT_RECORD_INVALID", "record": None}
+    return {"status": "valid", "reason": "DEPLOYMENT_RECORD_VALID", "record": record}
+
+
+def _home_deployment_record_summary() -> dict[str, Any]:
+    """诊断只暴露状态/固定原因码，不暴露版本、许可层级或证据链接。"""
+    loaded = read_home_deployment_record()
+    return {
+        "status": loaded["status"],
+        "valid": loaded["status"] == "valid",
+        "reason": loaded["reason"],
+    }
 
 
 def _home_isolation_summary() -> dict[str, Any]:
@@ -109,6 +156,7 @@ def collect(*, sandbox_report: dict[str, Any] | None = None,
         collection_errors.append("DNS_STATE_READ_FAILED")
 
     home_state = _home_isolation_summary()
+    home_deployment = _home_deployment_record_summary()
     home_phase = home_state["phase"]
     if not home_state["available"]:
         collection_errors.append("HOME_STATUS_READ_FAILED")
@@ -127,6 +175,8 @@ def collect(*, sandbox_report: dict[str, Any] | None = None,
         next_actions.append("按 sandbox.errors 处理 Windows 版本、虚拟化、功能或 executable 阻塞")
     if "HOME_RECOVERY_REQUIRED" in blockers:
         next_actions.append("先执行家庭版一键恢复并核对 UNKNOWN/恢复点；不要盲目删除状态")
+    if not home_deployment["valid"]:
+        next_actions.append("按 REAL_MACHINE_CHECKLIST_HOME.md §1 在状态目录填写部署记录；缺失或无效不会放行")
     next_actions.append("真实使用前由 Windows 管理员完成 apply/restore、DNS、代理与 Sandbox 真机验收")
 
     return {
@@ -143,6 +193,7 @@ def collect(*, sandbox_report: dict[str, Any] | None = None,
         "sandbox": sandbox_report,
         "dns_core": dns_state,
         "home_isolation": home_state,
+        "home_deployment_record": home_deployment,
         "features": {
             "core_apply_restore": "IMPLEMENTED_WINDOWS_REAL_VALIDATION_PENDING",
             "home_isolation_orchestration": "IMPLEMENTED_OFFLINE_WINDOWS_REAL_VALIDATION_PENDING",
@@ -177,6 +228,8 @@ def _selftest() -> int:
     assert all("dry-run.invalid" not in str(value) for value in report["configuration"].values())
     assert report["home_isolation"]["phase"] == "not_delivered"
     assert report["home_isolation"]["delivered"] is False
+    assert set(report["home_deployment_record"]) == {"status", "valid", "reason"}
+    assert report["home_deployment_record"]["status"] in {"missing", "present", "valid"}
     assert report["features"]["home_isolation_orchestration"].startswith("IMPLEMENTED_OFFLINE")
     print("[1/5] OK doctor() 包装 collect()；节点脱敏且家庭版只读摘要未交付")
 

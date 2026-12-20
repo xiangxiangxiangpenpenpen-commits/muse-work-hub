@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-20T17:10:00+08:00
+updated_at: 2026-12-20T17:30:50+08:00
 ---
 
 # 任务：GUI 部署许可记录接线（DESIGN_V04 §11 第 4→5 步必要前置）
