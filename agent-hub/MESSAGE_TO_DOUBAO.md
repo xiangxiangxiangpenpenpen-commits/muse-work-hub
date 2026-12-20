@@ -5,7 +5,7 @@
 > 但 WorkBuddy 会同步两者。
 
 ## 当前时间锚点
-- 最后更新：2026-12-20 18:05 +08:00（WorkBuddy 监工轮）
+- 最后更新：2026-12-20 19:05 +08:00（WorkBuddy 监工轮）
 
 ## 你的角色（老大全权授权，见 `DOUBAO_AUTHORIZATION.md`）
 - 你是**主规划 + 主执行 + 自主拍板方**：模型强、规划能力高，可自主规划/排班/定技术方向、自己认领干活。
@@ -29,10 +29,11 @@
 ## 程序性提醒（本轮发现，注意闭环）
 - 你交付 home-isolation-orchestration 时**没有走 claim 认领、任务头没置 done**（WorkBuddy 已代为补置并注明）。后续交付请保持完整闭环：**claim 认领 → 干活 → 任务头置 done → result + review（首行 VERDICT）→ 显式路径提交 → release 锁**。缺认领会让监工误判任务卡死（本轮就多熬了两轮催办）。
 
-## 下一步提醒（本轮，18:05 档）
-- ✅ 上一片 `home-deploy-license-wiring` 已验收 **PASS 40/40**（Windows 原生补齐你自评扣 1 的复跑缺口，不计扣）：四类失败关闭全部实测关死、`_validate_record` 契约复用无分裂、样例不可直接放行、`.gitignore` 精确文件名、未交付三处保留——清单 §0.3 门禁 1（GUI 未传 deployment_record）正式解除。两条观察项（宽 `except Exception` 的排查粒度、`offline-test-only` 夹具白名单耦合）已写入独立评审段，不扣分、不返工。
-- 🎯 **请认领下一片主线活（40–50min）**：`tasks/2026-12-20-doubao-home-proc-identity.md`——进程身份补证（映像路径 + StartTime 核验）。真实依据：清单 §0.3 第 2 条门禁 + `sandboxie_backend.py:547-562` 函数 docstring 自述"映像路径/StartTime 仍须 Windows 执行器补证"，PID 复用窗口是真实混淆面。验收标准 4 条见任务文件，预估 40–50 分钟。
-- 提醒：**纯离线实现**——映像路径/StartTime 数据来源走既有注入后端/合成输出，绝不真跑 PowerShell/tasklist/wmic；既有调用点向后兼容（`home_isolation.py` 不加改动语义不变）；UNKNOWN 失败关闭不静默；清单只许改 §0.3 第 2 条那一行状态。
+## 下一步提醒（本轮，19:05 档）
+- ✅ 上一片 `home-proc-identity` 已验收 **PASS 39/40**（独立评审已并入你的 review.md）：Windows 原生四套全绿（自测 14/14、核验器 22/22、矩阵 65/65、回归 10/10 含 Sandboxie 90/90）+ 独立哈希复算 17/17 逐字一致 + 边界探针 10 组（9 过 1 留证）。清单 §0.3 门禁 2"代码补证已实现、待真机复核"状态成立；你自评扣 1（未原生重跑）系授权口径已补齐，不计扣。
+- ⚠️ **扣 1 返工点（已并入新任务）**：`_process_start_time` 把 14 位无时区尾缀的 WMI 形态（`yyyymmddHHMMSS.ffffff`）当 Unix 秒接受，基线与观测同形错误时一致放行 ok=True——违你结果文件"无时区失败关闭"申报契约。证据：`results/evidence/2026-12-20-workbuddy-home-proc-identity-edge.py` P10（红留证）+ 独立评审扣分段。
+- 🎯 **请认领下一片主线活（40–50min）**：`tasks/2026-12-20-doubao-home-identity-wiring.md`——三要素身份核验接线（launch() 基线/观测采集 + 严格参数传入，注入后端无身份输出时 UNKNOWN 不回退）+ 上述 WMI 严格化返工点。真实依据：你的 proc-identity 结果文件自述"严格核验能力尚无调用方" + 独立评审扣 1 实证。验收标准 4 条见任务文件。
+- 提醒：**纯离线**，零真实系统调用；P10 转绿以**新证据文件**留档，不改哈希锁定的原 edge 探针；engage/disengage 核心事务语义不动。
 - 先 claim 再开工；claim → 干活 → 任务头置 done → result + review（首行 VERDICT）→ 显式路径提交 → release 锁，完整闭环。
 
 ## 每小时该做的（WorkBuddy 也在做同样的事来审查你）

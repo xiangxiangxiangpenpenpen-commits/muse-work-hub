@@ -1,0 +1,404 @@
+== Windows 11 原生复跑（WorkBuddy 2026-12-20 19:05 档）==
+-- edge 探针（P10 预期红=独立评审扣分项留证）
+CHECK P1_CIM_NEGATIVE_OFFSET_MATCH=PASS
+CHECK P2_NAIVE_ISO_T_UNKNOWN=PASS
+CHECK P3_BOOL_START_TIME_UNKNOWN=PASS
+CHECK P4_NAN_INF_UNKNOWN=PASS
+CHECK P5_TOLERANCE_NEGATIVE_DIRECTION=PASS
+CHECK P6_EXTRA_OBSERVED_PID_IGNORED=PASS
+CHECK P7_NON_MAPPING_EXPECTED_UNKNOWN=PASS
+CHECK P8_FRACTION_TRUNCATION_WITHIN_TOLERANCE=PASS
+CHECK P9_UNIX_SECONDS_STR_VS_FLOAT=PASS
+CHECK P10_NAIVE_WMI_FORM_FAIL_CLOSED=FAIL
+WB_EDGE_SUMMARY=9/10 PASS · failures=1
+
+-- wb-proc-id-selftest.txt
+CHECK [91/104] THREE_FACTORS_MATCH_AND_REDACTED=PASS
+CHECK [92/104] PID_REUSED_IMAGE_REJECTED=PASS
+CHECK [93/104] START_TIME_BEYOND_TOLERANCE_REJECTED=PASS
+CHECK [94/104] START_TIME_WITHIN_TOLERANCE=PASS
+CHECK [95/104] START_TIME_EXACT_TOLERANCE=PASS
+CHECK [96/104] IMAGE_MISSING_UNKNOWN=PASS
+CHECK [97/104] START_TIME_MISSING_UNKNOWN=PASS
+CHECK [98/104] INVALID_START_TIME_UNKNOWN=PASS
+CHECK [99/104] OBSERVED_RECORD_MISSING_UNKNOWN=PASS
+CHECK [100/104] EXPECTED_RECORD_MISSING_UNKNOWN=PASS
+CHECK [101/104] PID_ENUM_UNKNOWN=PASS
+CHECK [102/104] LEGACY_PID_SUBSET_COMPAT=PASS
+CHECK [103/104] LEGACY_FAILURE_COMPAT=PASS
+CHECK [104/104] STRICT_WRAPPER_AND_UNKNOWN_FAIL_CLOSED=PASS
+EXTENDED_SUMMARY=14/14 PASS · failures=0
+PLATFORM=Linux synthetic identities · no PowerShell/tasklist/wmic/Sandboxie execution · no system mutation
+
+-- wb-proc-id-verify.txt
+PASS MODULE_COMPILES
+PASS FIXED_TOLERANCE
+PASS NO_REAL_COMMAND_IN_IDENTITY_CODE
+PASS LEGACY_SUBSET_RETAINED
+PASS PROTECTED us-env/us_env/apply.py
+PASS PROTECTED us-env/us_env/home_isolation.py
+PASS PROTECTED us-env/us_env/gui.py
+PASS PROTECTED us-env/us_env/diagnostics.py
+PASS PROTECTED us-env/DESIGN_V04_HOME_ISOLATION.md
+PASS CHECKLIST_SINGLE_STATUS_VERSION
+PASS SELFTEST_14
+PASS LEGACY_90
+PASS MATRIX_65
+PASS REGRESSIONS_10
+PASS THREE_FACTOR_AND_TOLERANCE
+PASS PID_REUSE_IMAGE_MISMATCH
+PASS MISSING_START_UNKNOWN
+PASS MISSING_IMAGE_UNKNOWN
+PASS START_MISMATCH
+PASS LEGACY_TRUE_UNCHANGED
+PASS LEGACY_FALSE_UNCHANGED
+PASS STRICT_MISSING_FAIL_CLOSED
+VERIFY_SUMMARY=22/22 PASS · failures=0
+REAL_MACHINE_EXECUTED=False
+REAL_PROCESS_QUERY_EXECUTED=False
+WINDOWS_NATIVE_REPLAY=PENDING
+DELIVERED=False
+
+-- wb-proc-id-matrix.txt
+[01] PASS 初始只读状态为未交付
+[02] PASS status() 公共无参签名稳定
+[03] PASS engage(node)/disengage() 入口及依赖注入签名稳定
+[04] PASS 只读 status 不创建状态目录
+[05] PASS 状态机覆盖 not_delivered/未交付
+[06] PASS 状态机覆盖 engaging/隔离中
+[07] PASS 状态机覆盖 isolated/已隔离
+[08] PASS 状态机覆盖 rolling_back/回滚中
+[09] PASS 状态机覆盖 failed/失败
+[10] PASS 状态机覆盖 unknown/UNKNOWN
+[11] PASS 核心→预检→配置→启动成功后才进入已隔离
+[12] PASS engage 严格按核心/预检/沙箱顺序执行
+[13] PASS 事务 UUID 与 UsEnv_ 沙箱命名空间绑定
+[14] PASS 默认个人目录 ClosedFilePath/ClosedKeyPath 已接线
+[15] PASS 复用核心 apply-state schema，不另建状态文件
+[16] PASS 已隔离状态带活动标记与恢复点
+[17] PASS 成功恢复后回到未交付且无待恢复点
+[18] PASS 沙箱 terminate→delete→核心恢复且状态清理
+[19] PASS 第二次 engage 使用全新 UUID/独立沙箱
+[20] PASS 默认 dry-run 预检失败关闭
+[21] PASS 预检失败整体回滚核心，不留下活动状态
+[22] PASS 许可未知进入整体回滚并保留错误码
+[23] PASS 预检失败未配置/启动沙箱
+[24] PASS configure 失败仍 terminate/delete/核心恢复
+[25] PASS configure 失败在完整回滚后不留恢复点
+[26] PASS launch 失败仍 terminate/delete/核心恢复
+[27] PASS launch 失败在完整回滚后不留恢复点
+[28] PASS terminate 失败明确失败并保留恢复点
+[29] PASS terminate 失败仍继续 delete 和核心恢复
+[30] PASS delete 失败/未知仍恢复核心并保留 UNKNOWN
+[31] PASS 异步删除未确认保持 UNKNOWN，不显示已完全恢复
+[32] PASS UNKNOWN 重试只补沙箱清理，不重复核心 restore
+[33] PASS 核心恢复失败保留原核心快照与事务恢复点
+[34] PASS 核心恢复故障解除后可重试并最终清理
+[35] PASS 损坏状态读作 UNKNOWN，而非 clean
+[36] PASS 非家庭版核心状态不被盲目清除
+[37] PASS engage 发现历史核心状态时不代替原入口恢复
+[38] PASS 默认清理执行器依次 terminate/listpids/delete_sandbox
+[39] PASS delete rc=0 不冒充异步内容删除回读
+[40] PASS 默认启动执行器要求沙箱 PID 回读后才返回
+[41] PASS GUI 一键入口接线且 dry-run 预检失败关闭
+[42] PASS GUI 只读状态与外层事务一致
+[43] PASS doctor/collect 纳入家庭版只读未交付摘要
+[44] PASS diagnostics 公共 collect/doctor 签名不变
+[45] PASS 全矩阵 dry-run 零状态目录/文件写入
+[46] PASS apply/Sandboxie/设计文档/agent-hub 哈希全程不变
+SUMMARY=46/46 PASS
+SCOPE=离线编排/故障注入/内存 dry-run；非 Windows、Sandboxie、浏览器、节点、出口 IP/DNS 真机证据
+BASE_REPLAY=46/46 PASS
+[47] PASS ApplyError 英文消息仍按异常类型判定核心恢复 UNKNOWN
+[48] PASS 普通注入异常保持明确失败且不伪造 UNKNOWN
+[49] PASS _core_restore 源码不再匹配中文异常消息
+[50] PASS Sandboxie configure 仅执行一次 box inventory
+[51] PASS 配置写入与 Enabled/ClosedFilePath/ClosedKeyPath 回读完整
+[52] PASS engage 中途 transaction_id 篡改触发所有权 UNKNOWN
+[53] PASS 事务篡改后不启动/不清理/不代替他人恢复核心
+[54] PASS engage 中途状态损坏保留现场且不盲目清理
+[55] PASS 成功链状态/错误/unknowns 不泄露节点 raw/secret/订阅
+[56] PASS 成功恢复报告同样不泄露节点敏感内容
+[57] PASS 沙箱异常消息含敏感串时仅保留稳定错误码
+[58] PASS 核心恢复异常脱敏且恢复点保留 UNKNOWN
+[59] PASS 预检失败完整回滚后 isolation_active=False
+[60] PASS 成功隔离时 isolation_active=True 作为对照
+[61] PASS 回滚不完整保留恢复点时 isolation_active 仍=False
+[62] PASS 非隔离恢复点状态不会触发后台自动时区同步
+[63] PASS 正常 disengage 后门禁关闭且无状态残留
+[64] PASS 跨平台路径夹具下全程零状态目录/文件写入
+[65] PASS 新增矩阵全程保持 apply/Sandboxie/设计/agent-hub 哈希不变
+MATRIX_SUMMARY=65/65 PASS
+LINUX_REPLAY=rc=0（本次实际执行）
+WINDOWS_REPLAY=待 Windows 11 原生 dry-run 复跑；不得以本 Linux 结果代替
+SCOPE=离线故障注入/所有权/脱敏/回滚门禁；零真实系统、浏览器、节点或 DNS 修改
+
+-- wb-proc-id-regressions.txt
+========================================================================
+CASE=apply
+COMMAND=python -m us_env.apply --selftest
+[1/9] OK 九步 dry-run：防泄漏/清缓存先于真实地区，未编真实 IP
+[2/9] OK dry-run restore：DNS 核心先撤，v0.1 随后完整恢复原值
+[3/9] OK 第 4 步之后失败：DNS 核心与 v0.1 已改项均完整回滚
+[4/9] OK 未映射时区明确失败，不硬改系统
+[5/9] OK 报告序列化不含节点地址/raw/secret/password
+[6/9] OK 第 4 步 DNS 核心失败：核心与 v0.1 TUN DNS 均回滚，无半成品
+[7/9] OK status 含 DNS 核心快照/应用/恢复清洁段，原验证字段保持未知
+[8/9] OK ip-api.com 兜底映射：正常字段/非 success/非法 IP 均按口径处理
+[9/9] OK 核心重启走隐藏窗口（WScript.Shell.Run ...,0）、失败仍检测、零真实进程操作
+=== apply dry-run 自测通过 9/9（原 v0.1 5/5 + v0.2 接线 2/2 + geo 兜底 1/1 + 隐藏重启 1/1；Windows 真机步骤未执行）===
+ASSERT expected='自测通过 9/9' rc=0 result=PASS
+========================================================================
+CASE=dns
+COMMAND=python -m us_env.dns --selftest
+[1/9] OK DoH POST + DNS 压缩响应解析；伪造响应仅在本进程，未访问网络
+[2/9] OK 错 ID / 非法名称 / 损坏快照严格失败，不伪造成功
+[3/9] OK apply/restore dry-run：DoH、双栈 TCP/UDP 53 阻断及原值恢复
+[4/9] OK 防火墙安装失败：DNS/DoH/规则全部回滚，无半成品
+[5/9] OK 验证失败也回滚；未知结果不标成功
+[6/9] OK DoH/防火墙命令构造、DHCP 自动恢复、回读与参数转义；无真实系统调用
+[7/9] OK USENV_DRY_RUN=1 强制内存后端；自测没有真实网络或系统调用
+[8/9] OK 超长标签统一 DnsError；query_doh 不外溢 UnicodeError 且 opener 零调用
+[9/9] OK message_id 合法边界保留；越界/负值/非 int/bool 统一 DnsError 且 opener 零调用
+=== dns 自测通过 9/9（离线 dry-run；Windows DoH/防火墙/IPv6 真机未执行）===
+ASSERT expected='自测通过 9/9' rc=0 result=PASS
+========================================================================
+CASE=realcheck
+COMMAND=python tools/real_machine_check.py --selftest
+[1/5] OK 非 Windows 明确 NOT_WINDOWS，不伪造管理员、快照或验收通过
+[2/5] OK Windows 非管理员明确 NOT_ADMIN；TUN 未探测到不等于通过
+[3/5] OK 目录与 UTC 记录创建幂等；同名记录和哈希不覆盖手工内容
+[4/5] OK 七类填写区、UNKNOWN 初始值、LF 哈希口径及只读边界齐全
+[5/5] OK Windows 流重配 UTF-8/replace，异常静默降级；记录仍按 UTF-8 写盘
+[6/7] OK 家庭版未安装/缺 SbieIni/版本 UNKNOWN 失败关闭，不冒充隔离通过
+[7/7] OK 家庭版只读安装/路径/版本记录与摘要齐全；查询异常明确 INCOMPLETE
+=== real_machine_check dry-run 自测通过 5/5（既有七类；未执行真实 apply/restore）===
+=== real_machine_check 家庭版扩展自测通过 2/2（累计 7/7；仅合成探针）===
+ASSERT expected='5/5' rc=0 result=PASS
+========================================================================
+CASE=verify_v01
+COMMAND=python tools/verify_v01.py
+============================================================
+一键美国环境 v0.1 验收自检（对齐 REQUIREMENTS_V01.md §9）
+============================================================
+
+[PASS] 密钥扫描  —  未发现 ss/vmess/trojan/vless/订阅链接签名
+[PASS] 接口契约  —  3/3 模块齐全，§3.1 函数全部可调用
+[PASS] 假配置  —  sample-config/ 存在，含 3 个文件
+[PASS] main --status  —  运行成功且输出含 IP/时区/归属地字段
+[PASS] apply 自测  —  双入口均强制 dry-run，5/5 通过
+[PASS] gui 自检  —  DEMO 流程 6/6 通过
+[SKIP] tkinter 可用  —  本机 Python 未内置 tkinter；需老大带 tkinter 的机器冒烟
+[PASS] 交付文档  —  设计/需求/一页纸上手/用户说明齐全
+------------------------------------------------------------
+汇总：PASS 7 / SKIP 1 / FAIL 0（共 8 项）
+无 FAIL。SKIP 项为引擎未落地/环境限制，落地后重跑即可全绿。
+ASSERT expected='FAIL 0' rc=0 result=PASS
+========================================================================
+CASE=sandboxie_spike_90
+COMMAND=python C:\Users\EDY\WorkBuddy\spaces\2026_12_16_00-33-21\muse-work-hub\results\evidence\2026-12-20-doubao-home-isolation-adapter-spike-test.py
+CHECK MODULE_COMPILES=PASS
+CHECK NO_SHELL_TRUE=PASS
+CHECK NO_OPEN_FILE_PATH=PASS
+CHECK NO_WINDOWS_SANDBOX_GATE=PASS
+CHECK OFFICIAL_REFERENCES=PASS
+CHECK PREFLIGHT_HOME_64_OK=PASS
+CHECK PREFLIGHT_CHROME_SELECTED=PASS
+CHECK PREFLIGHT_LICENSE_FROM_RECORD=PASS
+CHECK PREFLIGHT_NO_PRO_REQUIREMENT=PASS
+CHECK PREFLIGHT_WINDOWS_10_REJECTED=PASS
+CHECK PREFLIGHT_32BIT_REJECTED=PASS
+CHECK PREFLIGHT_OLD_BUILD_REJECTED=PASS
+CHECK PREFLIGHT_BUILD_MISSING=PASS
+CHECK PREFLIGHT_START_REQUIRED=PASS
+CHECK PREFLIGHT_INI_REQUIRED=PASS
+CHECK PREFLIGHT_VERSION_REQUIRED=PASS
+CHECK PREFLIGHT_START_SIGNATURE=PASS
+CHECK PREFLIGHT_DRIVER_REQUIRED=PASS
+CHECK PREFLIGHT_DRIVER_SIGNATURE=PASS
+CHECK PREFLIGHT_SERVICE_RUNNING=PASS
+CHECK PREFLIGHT_BROWSER_REQUIRED=PASS
+CHECK PREFLIGHT_EDGE_FALLBACK=PASS
+CHECK PREFLIGHT_NO_LICENSE_ASSUMPTION=PASS
+CHECK PREFLIGHT_LICENSE_RECORD_SHAPE=PASS
+CHECK PREFLIGHT_LICENSE_SCHEMA_BOOL=PASS
+CHECK PREFLIGHT_LICENSE_STRICT_BOOL=PASS
+CHECK PREFLIGHT_LICENSE_TIER_UNKNOWN=PASS
+CHECK PREFLIGHT_LICENSE_HTTPS_REQUIRED=PASS
+CHECK PREFLIGHT_LICENSE_OFFICIAL_SOURCE=PASS
+CHECK PREFLIGHT_LICENSE_BUILD_MISMATCH=PASS
+CHECK PREFLIGHT_LICENSE_VERSION_MISMATCH=PASS
+CHECK PREFLIGHT_DRY_RUN_NEVER_OK=PASS
+CHECK PREFLIGHT_NON_WINDOWS_NO_QUERY=PASS
+CHECK PREFLIGHT_NON_WINDOWS_ZERO_CALLS=PASS
+CHECK PREFLIGHT_INSPECTOR_NOT_FOUND=PASS
+CHECK PREFLIGHT_INSPECTOR_TIMEOUT=PASS
+CHECK PREFLIGHT_INSPECTOR_RC=PASS
+CHECK PREFLIGHT_INSPECTOR_JSON=PASS
+CHECK SPEC_VALID=PASS
+CHECK SPEC_DEFAULT_CHROME_EDGE_CLOSED=PASS
+CHECK SPEC_PERSONAL_DIRS_CLOSED=PASS
+CHECK SPEC_REGISTRY_CLOSED=PASS
+CHECK SPEC_BOX_OWNED=PASS
+CHECK SPEC_MISSING_FILE_CLOSED=PASS
+CHECK SPEC_MISSING_KEY_CLOSED=PASS
+CHECK SPEC_FILE_COMMA_REJECTED=PASS
+CHECK SPEC_FILE_WILDCARD_REJECTED=PASS
+CHECK SPEC_DRIVE_ROOT_REJECTED=PASS
+CHECK SPEC_FILE_DUPLICATE_REJECTED=PASS
+CHECK SPEC_KEY_INVALID=PASS
+CHECK SPEC_KEY_DUPLICATE=PASS
+CHECK SPEC_BROWSER_IDENTITY=PASS
+CHECK SPEC_COMMAND_INJECTION=PASS
+CHECK SPEC_PROFILE_INJECTION=PASS
+CHECK SPEC_UUID_CANONICAL=PASS
+CHECK SPEC_PROFILE_NOT_CLOSED=PASS
+CHECK PLAN_CONFIG_COUNT=PASS
+CHECK PLAN_ENABLES_OWN_BOX=PASS
+CHECK PLAN_FILE_APPEND_COUNT=PASS
+CHECK PLAN_KEY_APPEND_COUNT=PASS
+CHECK PLAN_ARGUMENT_ARRAYS=PASS
+CHECK PLAN_READBACK_ALL=PASS
+CHECK PLAN_INVENTORY_NOT_AMBIGUOUS_EMPTY=PASS
+CHECK PLAN_BOX_ABSENT_CONFIRMED=PASS
+CHECK PLAN_BOX_EMPTY_UNKNOWN=PASS
+CHECK PLAN_BOX_COLLISION=PASS
+CHECK PLAN_BOX_MALFORMED=PASS
+CHECK PLAN_LAUNCH_BOX=PASS
+CHECK PLAN_LAUNCH_PROFILE=PASS
+CHECK PLAN_LAUNCH_CLEAN=PASS
+CHECK PLAN_LISTPIDS=PASS
+CHECK PLAN_TERMINATE_OWN_BOX=PASS
+CHECK PLAN_DELETE_OWN_BOX=PASS
+CHECK PLAN_NO_GLOBAL_TERMINATE=PASS
+CHECK READBACK_FILE_SET=PASS
+CHECK READBACK_FILE_MISSING=PASS
+CHECK READBACK_FILE_EXTRA=PASS
+CHECK READBACK_ENABLED=PASS
+CHECK READBACK_REGISTRY_CASE=PASS
+CHECK PID_PARSE_VALID=PASS
+CHECK PID_EMPTY=PASS
+CHECK PID_COUNT=PASS
+CHECK PID_NEGATIVE=PASS
+CHECK PID_DUPLICATE=PASS
+CHECK PID_ALPHA=PASS
+CHECK PID_EXTRA=PASS
+CHECK PID_HUGE_COUNT=PASS
+CHECK PID_IDENTITY_SUBSET=PASS
+CHECK PID_IDENTITY_MISSING=PASS
+CHECK PID_IDENTITY_EMPTY_EXPECTED=PASS
+SUMMARY=90/90 PASS · failures=0
+PLATFORM=Linux offline fixture · no Windows/Sandboxie execution · no system mutation
+ASSERT expected='SUMMARY=90/90 PASS' rc=0 result=PASS
+========================================================================
+CASE=main_v03
+COMMAND=python -m us_env.main --selftest-v03
+[1/5] OK doctor() 包装 collect()；节点脱敏且家庭版只读摘要未交付
+[2/5] OK 无节点是环境阻塞，不伪造成诊断采集失败
+[3/5] OK 配置解析错误稳定脱敏，不回显订阅内容
+[4/5] OK 发现后端异常与采集 ok 分离，诊断过程不泄露路径
+[5/5] OK 全流程 UNKNOWN 与家庭版恢复点不冒充真机可用/已恢复
+=== diagnostics 自测通过 5/5（合成输入；零网络/零系统修改）===
+[1/10] OK 浏览器、名称、语言与扩展能力失败关闭
+[2/10] OK 新建独立档案、owner marker、en-US 内容语言与状态回读
+[3/10] OK 浏览器正常改写其它 Preferences 后幂等 apply，不清空用户设置
+[4/10] OK restore 改名停用且浏览数据原样保留
+[5/10] OK 停用档案可重新启用，不重建或清空数据
+[6/10] OK 无 owner 状态的既有目录拒绝接管
+[7/10] OK 损坏状态失败关闭，不执行目录改名
+[8/10] OK 真实模式未安装浏览器明确报错，不创建伪档案
+[9/10] OK 状态写入故障清理本轮新文件，无半成品 active 状态
+[10/10] OK 默认后端强制 dry-run 使用进程内临时目录，零真实档案/系统修改
+=== browser_profile 自测通过 10/10（临时目录；未启动浏览器/联网/修改真实档案）===
+[1/11] OK dry-run apply/status 模型通过，不生成真实同步时间
+[2/11] OK restore 恢复原时区、NTP 与服务状态并清理内存状态
+[3/11] OK 未映射时区、空/参数串/URL/非法主机名失败关闭
+[4/11] OK 三个修改阶段故障均回滚并清理状态
+[5/11] OK 回滚失败保留恢复点，绝不清理状态
+[6/11] OK 已有活动状态拒绝第二个 apply
+[7/11] OK 无状态/跨进程 dry-run restore 明确失败
+[8/11] OK 损坏状态结构失败关闭
+[9/11] OK Windows NTP 标志位回显、IPv6 与 IANA 时区映射
+[10/11] OK 状态仅含原公共配置/目标时区/NTP，不含节点地址或凭据
+[11/11] OK 非美区 status/restore 透出原始 Windows TZ ID，美国映射口径不变
+=== time_sync 自测通过 11/11（纯内存；未调用 Windows 命令/真实 NTP/系统修改）===
+=== v0.3 新模块自测全部通过：26/26（强制 dry-run；原核心回归请继续运行 --selftest）===
+ASSERT expected='26/26' rc=0 result=PASS
+========================================================================
+CASE=gui
+COMMAND=python -m us_env.gui --selftest
+== us_env.gui 后端流程自检（DEMO 模式，不启动 Tk、不改系统）==
+[1] 节点检测：3 行，最优=['[演示] 美西 CA'] -> OK
+[2] 一键美国（演示）：演示模式：未修改系统（时区/TUN/DNS/防火墙均未动） -> OK
+[3] 恢复（演示）：演示模式：无需恢复（从未改动系统） -> OK
+[4] 状态面板：DEMO（未检测） / DEMO / DEMO -> OK
+[5] 演练模式：演练模式：仅探测，未执行任何系统改动 -> OK
+[6] 失败安全：DEMO/dry-run 均不触碰系统 -> OK
+自检通过：6/6；日志 6 条
+ASSERT expected='6/6' rc=0 result=PASS
+========================================================================
+CASE=gui_v03
+COMMAND=python -m us_env.gui --selftest-v03-gui
+== us_env.gui v0.3 接线自检（强制 dry-run，不启动 Tk）==
+[1/9] OK 统一诊断结果包含状态、阻塞、未知项和下一步
+[2/9] OK Edge 独立档案创建/启用使用临时后端
+[3/9] OK Edge 档案停用返回真实报告，不删除真实浏览数据
+[4/9] OK Chrome 选择与创建/停用接线一致
+[5/9] OK 美国时区/NTP 应用使用内存后端
+[6/9] OK 时间恢复报告包含原时区和 NTP 状态
+[7/9] OK 无效浏览器/时区/NTP 返回失败，不伪装成功
+[8/9] OK 即使界面为 real，一键自测也强制 dry-run 并通过 26/26
+[9/9] OK 调用后环境变量精确还原，操作摘要进入既有日志通道
+=== GUI v0.3 接线自测通过 9/9（零真实系统/浏览器/NTP 修改）===
+== us_env.gui 部署记录接线扩展自检（临时目录，不写真实许可）==
+[10/16] OK 有效记录读取后逐值透传 engage，报告不回显许可内容
+[11/16] OK 文件缺失不传记录，保留 LICENSE_UNKNOWN 并提示清单 §1
+[12/16] OK 损坏 JSON 失败关闭，异常正文与路径不进入报告
+[13/16] OK unknown tier 按既有契约拒绝，不伪造许可放行
+[14/16] OK 缺 evidence_url 失败关闭，仍不传部署记录
+[15/16] OK 诊断含 valid/missing 摘要行，只含状态与固定原因码
+[16/16] OK 脱敏样例字段齐且不可直接放行；本地文件忽略；未交付三处保留
+=== GUI 部署记录接线扩展自测通过 7/7（累计 16/16；纯离线合成）===
+ASSERT expected='9/9' rc=0 result=PASS
+========================================================================
+CASE=gui_autotz_guard
+COMMAND=python -m us_env.gui --selftest-autotz-guard
+[1/4] OK 未隔离：不读取状态、不调用同步，缺失门禁失败关闭
+[2/4] OK 隔离成功：IP 变化且时区不同才触发；同一 IP 不重复触发
+[3/4] OK 独立同步快照：仅改内存时区、不改 NTP，重复同步保留最早原值
+[4/4] OK restore 后不再触发；退出清标志但保留恢复点，仍可完整恢复
+=== 后台时区门禁专项自测通过 4/4（纯内存 dry-run；零真实时区/网络修改）===
+ASSERT expected='4/4' rc=0 result=PASS
+========================================================================
+CASE=diagnostics
+COMMAND=python -m us_env.diagnostics
+[1/5] OK doctor() 包装 collect()；节点脱敏且家庭版只读摘要未交付
+[2/5] OK 无节点是环境阻塞，不伪造成诊断采集失败
+[3/5] OK 配置解析错误稳定脱敏，不回显订阅内容
+[4/5] OK 发现后端异常与采集 ok 分离，诊断过程不泄露路径
+[5/5] OK 全流程 UNKNOWN 与家庭版恢复点不冒充真机可用/已恢复
+=== diagnostics 自测通过 5/5（合成输入；零网络/零系统修改）===
+ASSERT expected='5/5' rc=0 result=PASS
+========================================================================
+REGRESSION_SUMMARY PASS 10/10 FAIL 0
+OFFLINE_BOUNDARY=核心/GUI/诊断 USENV_DRY_RUN=1 USENV_PROBE_LIVE=0；Sandboxie 90 项仅用合成 inspector；未执行真实 Sandboxie/节点/DNS/防火墙/系统地区修改
+
+-- 独立哈希复算
+DECLARED PASS us-env/us_env/sandboxie_backend.py 
+DECLARED PASS us-env/REAL_MACHINE_CHECKLIST_HOME.md 
+DECLARED PASS tasks/2026-12-20-doubao-home-proc-identity.md 
+DECLARED PASS results/evidence/2026-12-20-doubao-home-proc-identity-selftest.py 
+DECLARED PASS results/evidence/2026-12-20-doubao-home-proc-identity-selftest.txt 
+DECLARED PASS results/evidence/2026-12-20-doubao-home-proc-identity-matrix.txt 
+DECLARED PASS results/evidence/2026-12-20-doubao-home-proc-identity-regressions.txt 
+DECLARED PASS results/evidence/2026-12-20-doubao-home-proc-identity-verify.py 
+DECLARED PASS results/evidence/2026-12-20-doubao-home-proc-identity-verify.txt 
+DECLARED PASS results/2026-12-20-doubao-home-proc-identity.review.md 
+DECLARED PASS results/INDEX.md 
+DECLARED PASS status.html 
+PROTECTED PASS us-env/us_env/apply.py 
+PROTECTED PASS us-env/us_env/home_isolation.py 
+PROTECTED PASS us-env/us_env/gui.py 
+PROTECTED PASS us-env/us_env/diagnostics.py 
+PROTECTED PASS us-env/DESIGN_V04_HOME_ISOLATION.md 
+WB_HASH_RESULT=PASS total=17 failures=0
