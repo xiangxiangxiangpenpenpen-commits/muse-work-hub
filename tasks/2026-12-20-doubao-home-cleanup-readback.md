@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-20T20:05:00+08:00
+updated_at: 2026-12-20T20:30:00+08:00
 ---
 
 # 任务：cleanup 摘牌回读加固——独立内容根回读 + 配置节移除核验（DESIGN_V04 §11 第 4 步收尾之三）

@@ -37,7 +37,7 @@
 2. **代码补证与外层接线已实现、待真机复核**：`sandboxie_backend.process_identity_report()` 支持 PID + 映像路径 + StartTime 三要素核验，`SandboxieLifecycle.launch()` 已在启动前排除沙箱既有 PID，并对新增 PID 的首次身份与第二次观测执行严格比对；身份接口或输出缺失均按 UNKNOWN 失败关闭，不再回退旧四参数 PID-only 判定。真机仍须复核同名宿主进程/PID 复用及真实 CIM 时间/路径采集，未实测前不得把“同名宿主进程不混淆”判为完整 PASS。
 3. `home_isolation.engage()` 在浏览器 PID 回读后即进入 `phase=isolated`，当前未见独立的来宾出口 IP、DNS、DoH、53 阻断和代理停止无直连校验。宿主结果不得替代来宾结果。
 4. `SandboxieLifecycle.cleanup()` 在真实 `delete_sandbox` 返回成功后仍固定加入 `SANDBOX_CONTENT_DELETE_UNCONFIRMED`。因此当前真实一键恢复应保留 UNKNOWN 和恢复点；这不是可忽略的普通提示，完整恢复不得判 PASS。
-5. 清理计划未体现独立内容根回读和 Sandboxie 配置节移除。验收必须检查本事务内容根、`UsEnv_<事务>` 配置节、事务档案和状态恢复点；有残留就记录，不得手工清理后倒填“自动恢复成功”。
+5. **代码补证与清理双回读已实现、待真机复核**：`SandboxieLifecycle.cleanup()` 已在 `delete_sandbox` 后通过 `queryex FileRootPath` 取得本事务内容根，独立检查原根及 `__Delete_<box>_*` 待删除目录，并对 `spec.box_name` 配置节执行移除前枚举、整节移除和移除后枚举。只有删除发起、内容根为空和配置节移除均确认时才解除 `SANDBOX_CONTENT_DELETE_UNCONFIRMED`；命令失败、输出不可解析或有残留均保持 UNKNOWN。默认根无法展开、真实异步删除时序、事务档案和状态恢复点仍须真机验收，不得手工清理后倒填“自动恢复成功”。
 
 ## 1. Sandboxie 安装、签名、版本及服务核对
 

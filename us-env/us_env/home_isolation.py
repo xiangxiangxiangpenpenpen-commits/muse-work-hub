@@ -419,7 +419,7 @@ class SandboxieLifecycle:
         }
 
     def cleanup(self, *, spec: sb.SandboxSpec, tools: Mapping[str, Any]) -> dict[str, Any]:
-        start, _ = self._tools(tools)
+        start, ini = self._tools(tools)
         steps: list[str] = []
         errors: list[str] = []
         unknowns: list[str] = []
@@ -436,13 +436,74 @@ class SandboxieLifecycle:
                 steps.append("sandbox_terminate_readback")
         except Exception:
             unknowns.append("SANDBOX_TERMINATE_READBACK_UNKNOWN")
+
+        delete_succeeded = False
         try:
             self._run(sb.delete_contents_command(spec, start))
             steps.append("sandbox_delete_contents")
-            # Start 的 rc=0 不是异步内容删除完成证明；spike 未提供本事务文件根回读。
-            unknowns.append("SANDBOX_CONTENT_DELETE_UNCONFIRMED")
+            delete_succeeded = True
         except Exception:
             errors.append("SANDBOX_DELETE_FAILED")
+
+        # delete_sandbox 可能只完成 phase-1 改名；先由 Sandboxie 展开本事务根，
+        # 再独立检查原根和 __Delete_<box>_* 待删除目录，绝不猜测 C:\Sandbox。
+        content_root = None
+        try:
+            content_root = sb.parse_content_root(
+                self._run(sb.content_root_query_command(spec, ini)), spec,
+            )
+            if content_root is None:
+                raise ValueError("SANDBOX_CONTENT_ROOT_UNKNOWN")
+        except Exception:
+            unknowns.append("SANDBOX_CONTENT_ROOT_UNKNOWN")
+        content_empty = False
+        if content_root is not None:
+            try:
+                state = sb.parse_content_root_readback(
+                    self._run(sb.content_root_readback_command(spec, content_root)),
+                )
+                if state is None:
+                    raise ValueError("SANDBOX_CONTENT_READBACK_UNKNOWN")
+                if state["root_present"] or state["pending_count"]:
+                    unknowns.append("SANDBOX_CONTENT_RESIDUE_PRESENT")
+                else:
+                    content_empty = True
+                    steps.append("sandbox_delete_readback")
+            except Exception:
+                unknowns.append("SANDBOX_CONTENT_READBACK_UNKNOWN")
+
+        # 配置节名只取 spec.box_name；移除前后均严格枚举，rc=0 不代替回读。
+        config_inventory_known = False
+        try:
+            sb.box_inventory_contains(self._run(sb.box_inventory_command(ini)), spec.box_name)
+            config_inventory_known = True
+            steps.append("sandbox_config_inventory")
+        except Exception:
+            unknowns.append("SANDBOX_CONFIG_INVENTORY_UNKNOWN")
+        config_remove_succeeded = False
+        try:
+            self._run(sb.remove_box_section_command(spec, ini))
+            config_remove_succeeded = True
+            steps.append("sandbox_config_remove")
+        except Exception:
+            errors.append("SANDBOX_CONFIG_REMOVE_FAILED")
+        config_after_absent = False
+        try:
+            if sb.box_inventory_contains(self._run(sb.box_inventory_command(ini)), spec.box_name):
+                unknowns.append("SANDBOX_CONFIG_SECTION_RESIDUE")
+            else:
+                config_after_absent = True
+                if config_remove_succeeded:
+                    steps.append("sandbox_config_remove_readback")
+        except Exception:
+            unknowns.append("SANDBOX_CONFIG_READBACK_UNKNOWN")
+
+        content_confirmed = delete_succeeded and content_empty
+        config_confirmed = config_inventory_known and config_remove_succeeded and config_after_absent
+        if not config_confirmed:
+            unknowns.append("SANDBOX_CONFIG_REMOVE_UNCONFIRMED")
+        # §0.3 第 4 条失败关闭：删除发起、内容根和配置节全部确认前不得摘牌。
+        if not (content_confirmed and config_confirmed):
             unknowns.append("SANDBOX_CONTENT_DELETE_UNCONFIRMED")
         return {"steps": steps, "errors": _unique(errors), "unknowns": _unique(unknowns)}
 

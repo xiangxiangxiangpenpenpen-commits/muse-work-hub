@@ -475,7 +475,8 @@ def box_inventory_command(sbieini_exe: str) -> list[str]:
     return [sbieini_exe, "query", "*"]
 
 
-def assert_box_absent(output: str, box_name: str) -> None:
+def box_inventory_contains(output: str, box_name: str) -> bool:
+    """严格解析配置节枚举；空输出或无 GlobalSettings 均不能证明目标节不存在。"""
     if not isinstance(output, str) or not re.fullmatch(r"UsEnv_[0-9a-f]{24}", box_name, re.ASCII):
         raise ValueError("BOX_INVENTORY_INVALID")
     sections = [line.strip() for line in output.splitlines() if line.strip()]
@@ -484,7 +485,11 @@ def assert_box_absent(output: str, box_name: str) -> None:
         raise ValueError("BOX_INVENTORY_UNKNOWN")
     if any(not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", section, re.ASCII) for section in sections):
         raise ValueError("BOX_INVENTORY_INVALID")
-    if box_name.casefold() in {section.casefold() for section in sections}:
+    return box_name.casefold() in {section.casefold() for section in sections}
+
+
+def assert_box_absent(output: str, box_name: str) -> None:
+    if box_inventory_contains(output, box_name):
         raise ValueError("BOX_ALREADY_EXISTS")
 
 
@@ -588,6 +593,82 @@ def delete_contents_command(spec: SandboxSpec, start_exe: str) -> list[str]:
     _checked_spec(spec)
     _checked_tools(start_exe, r"C:\Program Files\Sandboxie-Plus\SbieIni.exe")
     return [start_exe, "/box:" + spec.box_name, "delete_sandbox"]
+
+
+def content_root_query_command(spec: SandboxSpec, sbieini_exe: str) -> list[str]:
+    """由 Sandboxie 展开本事务 FileRootPath；不猜测默认 C:\\Sandbox。"""
+    _checked_spec(spec)
+    _checked_tools(r"C:\Program Files\Sandboxie-Plus\Start.exe", sbieini_exe)
+    return [sbieini_exe, "queryex", spec.box_name, "FileRootPath"]
+
+
+def parse_content_root(output: Any, spec: SandboxSpec) -> str | None:
+    """只接受一个已展开、规范且以本事务 box 命名的绝对内容根。"""
+    _checked_spec(spec)
+    if not isinstance(output, str):
+        return None
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    if len(lines) != 1:
+        return None
+    root = lines[0]
+    if "%" in root or not _safe_windows_path(root, spec.box_name):
+        return None
+    return root
+
+
+_PS_CONTENT_ROOT_READBACK = r"""
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$root = [string]$args[0]
+$box = [string]$args[1]
+$rootPresent = Test-Path -LiteralPath $root -ErrorAction Stop
+$parent = Split-Path -Parent $root
+$prefix = '__Delete_' + $box + '_'
+$pending = @()
+if ($parent -and (Test-Path -LiteralPath $parent -PathType Container -ErrorAction Stop)) {
+    $pending = @(Get-ChildItem -LiteralPath $parent -Force -Directory -ErrorAction Stop |
+        Where-Object { $_.Name.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase) })
+}
+[pscustomobject]@{
+    RootPresent=[bool]$rootPresent;
+    PendingCount=[int]$pending.Count
+} | ConvertTo-Json -Compress
+"""
+
+
+def content_root_readback_command(spec: SandboxSpec, content_root: str) -> list[str]:
+    """固定只读 PowerShell 计划；根路径与 box 仅作为参数传入，不拼接脚本。"""
+    _checked_spec(spec)
+    if not _safe_windows_path(content_root, spec.box_name):
+        raise ValueError("SANDBOX_CONTENT_ROOT_INVALID")
+    return [
+        "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
+        "-Command", _PS_CONTENT_ROOT_READBACK, content_root, spec.box_name,
+    ]
+
+
+def parse_content_root_readback(output: Any) -> dict[str, Any] | None:
+    """严格解析根目录和同事务 __Delete_<box>_* 待删除目录计数。"""
+    if not isinstance(output, str) or not output.strip():
+        return None
+    try:
+        value = json.loads(output)
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return None
+    if not isinstance(value, dict) or set(value) != {"RootPresent", "PendingCount"}:
+        return None
+    present = value.get("RootPresent")
+    pending = value.get("PendingCount")
+    if type(present) is not bool or type(pending) is not int or not 0 <= pending <= 4096:
+        return None
+    return {"root_present": present, "pending_count": pending}
+
+
+def remove_box_section_command(spec: SandboxSpec, sbieini_exe: str) -> list[str]:
+    """官方 SbieIni 整节移除形式；仅作用于 spec 事务上下文中的 box_name。"""
+    _checked_spec(spec)
+    _checked_tools(r"C:\Program Files\Sandboxie-Plus\Start.exe", sbieini_exe)
+    return [sbieini_exe, "set", spec.box_name, "*", ""]
 
 
 def parse_pid_list(output: str) -> tuple[int, ...]:
