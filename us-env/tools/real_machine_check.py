@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import ctypes
 import hashlib
 import io
@@ -29,6 +30,7 @@ if str(US_ENV_ROOT) not in sys.path:
     sys.path.insert(0, str(US_ENV_ROOT))
 
 from us_env import apply as apply_engine  # noqa: E402
+from us_env import sandboxie_backend  # noqa: E402
 
 
 CHECK_ITEMS = (
@@ -116,6 +118,48 @@ def load_windows_snapshot(*, runner: Callable[..., Any] | None = None) -> dict[s
     return result
 
 
+def collect_home_sandboxie(
+    *, probe: Callable[[], dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """家庭版 Sandboxie 只读部署探测；READY 也不代表真机验收或通过许可接线。"""
+    run = sandboxie_backend.preflight if probe is None else probe
+    try:
+        report = run()
+        if not isinstance(report, dict):
+            raise TypeError("home Sandboxie preflight root is not an object")
+    except Exception as exc:
+        return {
+            "status": "HOME_COLLECTION_INCOMPLETE",
+            "ready_for_manual_acceptance": False,
+            "acceptance_passed": False,
+            "install_detected": None,
+            "start_exe_present": None,
+            "sbieini_exe_present": None,
+            "sandboxie_version": None,
+            "errors": ["HOME_SANDBOXIE_INSPECTION_FAILED"],
+            "exception_type": type(exc).__name__,
+            "report": None,
+        }
+    errors = [str(item) for item in report.get("errors") or []]
+    start = report.get("start_exe") if isinstance(report.get("start_exe"), str) else ""
+    ini = report.get("sbieini_exe") if isinstance(report.get("sbieini_exe"), str) else ""
+    version = report.get("sandboxie_version") if isinstance(report.get("sandboxie_version"), str) else ""
+    driver = report.get("driver_path") if isinstance(report.get("driver_path"), str) else ""
+    ready = report.get("ok") is True and report.get("dry_run") is False and not errors
+    return {
+        "status": "HOME_READY_FOR_MANUAL_ACCEPTANCE" if ready else "HOME_NOT_READY",
+        "ready_for_manual_acceptance": ready,
+        "acceptance_passed": False,
+        "install_detected": bool(start or ini or version or driver),
+        "start_exe_present": bool(start),
+        "sbieini_exe_present": bool(ini),
+        "sandboxie_version": version or None,
+        "errors": errors,
+        "report": report,
+        "note": "仅只读部署探测；不含 deployment_record 时 LICENSE_UNKNOWN 必须失败关闭，GUI 真机仍待验收",
+    }
+
+
 def collect_precheck(
     *,
     windows: bool | None = None,
@@ -124,6 +168,7 @@ def collect_precheck(
     platform_text: str | None = None,
     snapshot_loader: Callable[[], dict[str, Any]] = load_windows_snapshot,
     tun_probe: Callable[[], bool | None] | None = None,
+    home_probe: Callable[[], dict[str, Any]] | None = None,
     generated_utc: str | None = None,
 ) -> dict[str, Any]:
     """采集预检。status 只表示可否进入人工验收，不表示任何验收项已通过。"""
@@ -152,6 +197,25 @@ def collect_precheck(
             errors.append(f"apply._tun_status 只读探测失败：{exc}")
     else:
         snapshot = None
+
+    home_sandboxie: dict[str, Any]
+    if not is_windows:
+        home_sandboxie = {
+            "status": "NOT_WINDOWS", "ready_for_manual_acceptance": False,
+            "acceptance_passed": False, "install_detected": None,
+            "start_exe_present": None, "sbieini_exe_present": None,
+            "sandboxie_version": None, "errors": ["UNSUPPORTED_OS"], "report": None,
+        }
+    elif home_probe is not None or windows is None:
+        # windows=True 的离线测试只有显式注入 home_probe 才运行；绝不借模拟参数触发真查询。
+        home_sandboxie = collect_home_sandboxie(probe=home_probe)
+    else:
+        home_sandboxie = {
+            "status": "HOME_NOT_COLLECTED", "ready_for_manual_acceptance": False,
+            "acceptance_passed": False, "install_detected": None,
+            "start_exe_present": None, "sbieini_exe_present": None,
+            "sandboxie_version": None, "errors": [], "report": None,
+        }
 
     if not is_windows:
         state = "NOT_WINDOWS"
@@ -183,6 +247,7 @@ def collect_precheck(
             "note": "READY 仅表示只读预检条件齐备；七类真机结果初始均为 UNKNOWN",
         },
         "tun_detected_by_apply": tun_detected,
+        "home_sandboxie": home_sandboxie,
         "snapshot": snapshot,
         "errors": errors,
         "real_apply_or_restore_executed": False,
@@ -231,6 +296,14 @@ def print_summary(report: dict[str, Any]) -> None:
     print(f"[Clash] 进程数={len(clash) if report['windows'] and snapshot else 'UNKNOWN'}")
     print(f"[TUN] apply._tun_status={_value(report['tun_detected_by_apply'])}；"
           f"匹配适配器数={len(tun_adapters) if report['windows'] and snapshot else 'UNKNOWN'}")
+    home = report.get("home_sandboxie") or {}
+    print(f"[家庭版 Sandboxie] {home.get('status') or 'UNKNOWN'}；"
+          f"安装探测={_value(home.get('install_detected'))}；"
+          f"Start.exe={_value(home.get('start_exe_present'))}；"
+          f"SbieIni.exe={_value(home.get('sbieini_exe_present'))}；"
+          f"版本={home.get('sandboxie_version') or 'UNKNOWN'}")
+    if home.get("errors"):
+        print(f"[家庭版门禁] {','.join(home['errors'])}")
     if snapshot:
         print(f"[快照] 适配器={len(data.get('adapters') or [])}；DNS 行={len(data.get('dns') or [])}；详见记录文件")
     else:
@@ -247,6 +320,7 @@ def _record_markdown(report: dict[str, Any]) -> str:
         f"- 预检时间（UTC）：{report['generated_utc']}",
         f"- 预检状态：`{report['precheck']['status']}`",
         "- 执行边界：脚本只读采集；apply/restore/防火墙命令均未由本脚本执行。",
+        "- 家庭版附加项仅探测 Sandboxie 安装、Start.exe/SbieIni.exe、版本、签名、驱动、服务和浏览器；HOME_READY 仍不等于真机验收通过。",
         "- 七类验收初始结果全部为 `UNKNOWN`；dry-run、静态 IP 或运营方国家不得替代真实结果。",
         "- 证据哈希：同名 `.sha256` 文件；SHA-256 在 CRLF/CR 统一为 LF 后计算，其它字节不变。",
         "- 手工补充原始输出后，应重新计算对应文件哈希并保存命令、执行时间（含时区）及退出码。",
@@ -395,16 +469,66 @@ def selftest() -> int:
             assert "\ufffd" not in record_text
             assert "手工填写不得覆盖".encode("utf-8") in record_bytes
             print("[5/5] OK Windows 流重配 UTF-8/replace，异常静默降级；记录仍按 UTF-8 写盘")
+
+        assert non_windows["home_sandboxie"]["status"] == "NOT_WINDOWS"
+        missing_home = collect_home_sandboxie(probe=lambda: {
+            "ok": False, "dry_run": False, "start_exe": None, "sbieini_exe": None,
+            "sandboxie_version": None, "driver_path": None,
+            "errors": ["START_EXE_MISSING", "SBIEINI_EXE_MISSING", "SANDBOXIE_VERSION_UNKNOWN"],
+        })
+        assert missing_home["status"] == "HOME_NOT_READY"
+        assert missing_home["install_detected"] is False
+        assert missing_home["start_exe_present"] is False
+        assert missing_home["sbieini_exe_present"] is False
+        assert missing_home["sandboxie_version"] is None
+        assert missing_home["acceptance_passed"] is False
+        print("[6/7] OK 家庭版未安装/缺 SbieIni/版本 UNKNOWN 失败关闭，不冒充隔离通过")
+
+        ready_report = {
+            "ok": True, "dry_run": False,
+            "start_exe": r"C:\Program Files\Sandboxie-Plus\Start.exe",
+            "sbieini_exe": r"C:\Program Files\Sandboxie-Plus\SbieIni.exe",
+            "sandboxie_version": "1.16.4",
+            "driver_path": r"C:\Windows\System32\drivers\SbieDrv.sys",
+            "errors": [],
+        }
+        home_ready = collect_precheck(
+            windows=True, admin=True, environ={}, platform_text="Windows-home-selftest",
+            snapshot_loader=lambda: sample_snapshot, tun_probe=lambda: True,
+            home_probe=lambda: ready_report, generated_utc="2026-01-01T00:00:02Z",
+        )
+        home = home_ready["home_sandboxie"]
+        assert home["status"] == "HOME_READY_FOR_MANUAL_ACCEPTANCE"
+        assert home["install_detected"] is True
+        assert home["start_exe_present"] is True and home["sbieini_exe_present"] is True
+        assert home["sandboxie_version"] == "1.16.4"
+        assert home["acceptance_passed"] is False
+        assert home_ready["real_apply_or_restore_executed"] is False
+        assert "HOME_READY" in _record_markdown(home_ready) and "1.16.4" in _record_markdown(home_ready)
+        summary = io.StringIO()
+        with contextlib.redirect_stdout(summary):
+            print_summary(home_ready)
+        assert "SbieIni.exe=是" in summary.getvalue() and "版本=1.16.4" in summary.getvalue()
+
+        def failed_home_probe() -> dict[str, Any]:
+            raise OSError("SELFTEST synthetic read failure")
+
+        failed_home = collect_home_sandboxie(probe=failed_home_probe)
+        assert failed_home["status"] == "HOME_COLLECTION_INCOMPLETE"
+        assert failed_home["errors"] == ["HOME_SANDBOXIE_INSPECTION_FAILED"]
+        assert failed_home["acceptance_passed"] is False
+        print("[7/7] OK 家庭版只读安装/路径/版本记录与摘要齐全；查询异常明确 INCOMPLETE")
     except (AssertionError, OSError) as exc:
         print(f"[FAIL] {type(exc).__name__}: {exc}")
         return 1
-    print("=== real_machine_check dry-run 自测通过 5/5（未执行真实 apply/restore）===")
+    print("=== real_machine_check dry-run 自测通过 5/5（既有七类；未执行真实 apply/restore）===")
+    print("=== real_machine_check 家庭版扩展自测通过 2/2（累计 7/7；仅合成探针）===")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     _configure_windows_console()
-    parser = argparse.ArgumentParser(description="us-env v0.2 只读真机预检与 UTC 验收记录框架")
+    parser = argparse.ArgumentParser(description="us-env v0.2/v0.4 只读真机预检与 UTC 验收记录框架")
     parser.add_argument("--selftest", action="store_true", help="运行临时目录 dry-run 自测")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT, help="记录目录；默认仓库证据目录")
     args = parser.parse_args(argv)
@@ -416,7 +540,7 @@ def main(argv: list[str] | None = None) -> int:
         path, sidecar, created = create_record(report, args.output_dir)
         print(f"[记录] {path}（{'新建' if created else '已存在且未覆盖'}）")
         print(f"[哈希] {sidecar}（SHA-256，LF 归一化）")
-        print("[边界] 本次仅只读预检；七类真机验收仍为 UNKNOWN。")
+        print("[边界] 本次仅只读预检；七类真机验收仍为 UNKNOWN，家庭版 HOME_READY 也不等于验收通过。")
         return 0
     except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
         print(f"预检执行失败：{type(exc).__name__}: {exc}", file=sys.stderr)

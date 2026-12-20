@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-20T16:05:00+08:00
+updated_at: 2026-12-20T16:34:28+08:00
 ---
 
 # 任务：家庭版一键隔离真机矩阵验收清单（DESIGN_V04 §11 第 4 步真机部分准备）
