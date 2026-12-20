@@ -335,21 +335,88 @@ class SandboxieLifecycle:
                 raise HomeIsolationError("SANDBOX_CONFIG_READBACK_MISMATCH")
         return {"steps": ["sandbox_configure", "sandbox_config_readback"]}
 
+    def __init__(self, *, identity_inspector: Any = None) -> None:
+        # 缺省由同一个真实命令执行器运行固定 PowerShell 计划；离线测试可注入
+        # 带 run(command) -> QueryResult 的合成 inspector。接口/输出缺失绝不回退 PID-only。
+        self._identity_inspector = identity_inspector
+
+    def _identity_snapshot(self, pids: tuple[int, ...]) -> dict[int, dict[str, Any]] | None:
+        try:
+            command = sb.process_identity_command(pids)
+            if self._identity_inspector is None:
+                output = self._run(command)
+            else:
+                run = getattr(self._identity_inspector, "run", None)
+                if not callable(run):
+                    return None
+                result = run(command)
+                if (not isinstance(result, sb.QueryResult)
+                        or type(result.returncode) is not int or result.returncode != 0):
+                    return None
+                output = result.stdout
+            return sb.parse_process_identities(output)
+        except Exception:
+            return None
+
+    def _pid_snapshot(self, spec: sb.SandboxSpec, start: str) -> tuple[str, tuple[int, ...]]:
+        try:
+            output = self._run(sb.process_list_command(spec, start))
+            return output, sb.parse_pid_list(output)
+        except HomeIsolationError as exc:
+            raise HomeIsolationError(
+                "SANDBOX_BROWSER_IDENTITY_UNKNOWN", errors=[exc.code],
+                unknowns=["BROWSER_PROCESS_IDENTITY_UNKNOWN", "PROCESS_PID_ENUM_UNKNOWN"],
+            ) from exc
+        except (TypeError, ValueError) as exc:
+            raise HomeIsolationError(
+                "SANDBOX_BROWSER_IDENTITY_UNKNOWN",
+                unknowns=["BROWSER_PROCESS_IDENTITY_UNKNOWN", "PROCESS_PID_ENUM_UNKNOWN"],
+            ) from exc
+
     def launch(self, *, spec: sb.SandboxSpec, tools: Mapping[str, Any]) -> dict[str, Any]:
         start, _ = self._tools(tools)
+        # 启动前基线用于排除 box 内既有进程；新增 PID 的首次身份是启动基线，
+        # 第二次独立枚举/身份查询是当前观测。Start.exe 本身不提供新 PID 的创建证据。
+        _, before_pids = self._pid_snapshot(spec, start)
+        before = set(before_pids)
         self._run(sb.browser_launch_command(spec, start))
         pids: tuple[int, ...] = ()
+        output = ""
         for attempt in range(10):
-            output = self._run(sb.process_list_command(spec, start))
-            pids = sb.parse_pid_list(output)
+            output, current = self._pid_snapshot(spec, start)
+            pids = tuple(pid for pid in current if pid not in before)
             if pids:
                 break
             if attempt < 9:
                 time.sleep(0.25)
-        if not pids or not sb.process_identity_confirmed(spec, start, output, pids):
-            raise HomeIsolationError("SANDBOX_BROWSER_IDENTITY_UNKNOWN",
-                                     unknowns=["BROWSER_PROCESS_IDENTITY_UNKNOWN"])
-        return {"steps": ["browser_launch", "browser_pid_readback"], "pids": list(pids)}
+        if not pids:
+            raise HomeIsolationError(
+                "SANDBOX_BROWSER_IDENTITY_UNKNOWN",
+                unknowns=["BROWSER_PROCESS_IDENTITY_UNKNOWN", "PROCESS_PID_ENUM_UNKNOWN"],
+            )
+        expected_identities = self._identity_snapshot(pids)
+        output, _ = self._pid_snapshot(spec, start)
+        observed_identities = self._identity_snapshot(pids)
+        # 两张表都缺失时不得调用兼容入口：None/None 会触发旧 PID-only 分支。
+        confirmed = False if expected_identities is None and observed_identities is None else (
+            sb.process_identity_confirmed(
+                spec, start, output, pids,
+                expected_identities=expected_identities,
+                observed_identities=observed_identities,
+            )
+        )
+        if not confirmed:
+            identity = sb.process_identity_report(
+                spec, start, output, pids, expected_identities, observed_identities,
+            )
+            raise HomeIsolationError(
+                "SANDBOX_BROWSER_IDENTITY_UNKNOWN", errors=list(identity["errors"]),
+                unknowns=_unique(["BROWSER_PROCESS_IDENTITY_UNKNOWN"] + list(identity["unknowns"])),
+            )
+        return {
+            "steps": ["browser_launch", "browser_pid_readback", "browser_identity_readback"],
+            "pids": list(pids), "identity_mode": "pid_image_start_time",
+        }
 
     def cleanup(self, *, spec: sb.SandboxSpec, tools: Mapping[str, Any]) -> dict[str, Any]:
         start, _ = self._tools(tools)

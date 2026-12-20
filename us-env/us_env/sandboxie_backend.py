@@ -518,6 +518,66 @@ def process_list_command(spec: SandboxSpec, start_exe: str) -> list[str]:
     return [start_exe, "/box:" + spec.box_name, "/listpids"]
 
 
+_PS_PROCESS_IDENTITY = r"""
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$pids = @($args | ForEach-Object { [uint32][string]$_ })
+$rows = @($pids | ForEach-Object {
+    $process = Get-CimInstance Win32_Process -Filter ("ProcessId=" + $_) -ErrorAction SilentlyContinue
+    if ($null -ne $process) {
+        $created = ([DateTimeOffset]$process.CreationDate).ToUniversalTime()
+        [pscustomobject]@{
+            ProcessId=[uint32]$process.ProcessId;
+            ExecutablePath=$process.ExecutablePath;
+            StartTime=$created.ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ")
+        }
+    }
+})
+ConvertTo-Json -InputObject @($rows) -Compress -Depth 3
+"""
+
+
+def process_identity_command(pids: Iterable[int]) -> list[str]:
+    """固定 PowerShell 只读身份查询计划；PID 仅作为整数参数传入，不拼接脚本。"""
+    try:
+        values = tuple(pids)
+    except TypeError as exc:
+        raise ValueError("PROCESS_IDENTITY_PID_INVALID") from exc
+    if (not values or len(values) > 4096
+            or any(type(pid) is not int or pid <= 0 or pid > 0xFFFFFFFF for pid in values)
+            or len(set(values)) != len(values)):
+        raise ValueError("PROCESS_IDENTITY_PID_INVALID")
+    return [
+        "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
+        "-Command", _PS_PROCESS_IDENTITY, *(str(pid) for pid in values),
+    ]
+
+
+def parse_process_identities(output: Any) -> dict[int, dict[str, Any]] | None:
+    """解析身份 JSON；查询/结构失败返回 None，单条缺路径或时间留给 UNKNOWN 判定。"""
+    if not isinstance(output, str) or not output.strip():
+        return None
+    try:
+        value = json.loads(output)
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return None
+    rows = [value] if isinstance(value, dict) else value
+    if not isinstance(rows, list):
+        return None
+    identities: dict[int, dict[str, Any]] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            return None
+        pid = row.get("ProcessId")
+        if type(pid) is not int or pid <= 0 or pid > 0xFFFFFFFF or pid in identities:
+            return None
+        identities[pid] = {
+            "image_path": row.get("ExecutablePath"),
+            "start_time": row.get("StartTime"),
+        }
+    return identities
+
+
 def terminate_command(spec: SandboxSpec, start_exe: str) -> list[str]:
     _checked_spec(spec)
     _checked_tools(start_exe, r"C:\Program Files\Sandboxie-Plus\SbieIni.exe")
@@ -583,6 +643,10 @@ def _process_start_time(value: Any) -> float | None:
             except (ValueError, OverflowError):
                 return None
         elif re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", text, re.ASCII):
+            # 14 位整数前缀是缺少 UTC 偏移的 WMI/CIM 同形外观，不是合理的
+            # 当代 Unix 秒证据；即使基线与观测同形一致，也必须 UNKNOWN。
+            if re.fullmatch(r"[0-9]{14}(?:\.[0-9]+)?", text, re.ASCII):
+                return None
             seconds = float(text)
             return seconds if math.isfinite(seconds) and seconds > 0 else None
         else:
