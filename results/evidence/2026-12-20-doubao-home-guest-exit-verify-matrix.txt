@@ -1,0 +1,81 @@
+MIGRATION_SCOPE=历史FakeLifecycle增加来宾五类合成通过夹具；成功顺序增加verify_guest；第38/39项沿用清理双回读；第40项沿用三要素身份；其余断言逐字不变
+ACTUAL_REPLAY_PLATFORM=Linux
+LOCKED_2026-12-20-doubao-home-isolation-orchestration-test.py_LF_SHA256=0cbed354a13836d138886208a21eaf64f24f32ad6a0ffb0477432940c8d4d82e
+LOCKED_2026-12-20-doubao-home-isolation-fault-injection-matrix.py_LF_SHA256=5c08e81a999b4861203525f443b34a938decbfaa78be4435ebb132698453c424
+LOCKED_2026-12-20-doubao-home-identity-wiring-matrix-replay.py_LF_SHA256=1d05a3ae4565d03540cee4ed6c5af33af2ae097251882a0773b93d09967f0597
+LOCKED_2026-12-20-doubao-home-cleanup-readback-matrix-replay.py_LF_SHA256=86c1ce0a6cf615bf6a12c24ff76d46d43737bc99f81737087eea7153de172b57
+[01] PASS 初始只读状态为未交付
+[02] PASS status() 公共无参签名稳定
+[03] PASS engage(node)/disengage() 入口及依赖注入签名稳定
+[04] PASS 只读 status 不创建状态目录
+[05] PASS 状态机覆盖 not_delivered/未交付
+[06] PASS 状态机覆盖 engaging/隔离中
+[07] PASS 状态机覆盖 isolated/已隔离
+[08] PASS 状态机覆盖 rolling_back/回滚中
+[09] PASS 状态机覆盖 failed/失败
+[10] PASS 状态机覆盖 unknown/UNKNOWN
+[11] PASS 核心→预检→配置→启动→来宾校验成功后才进入已隔离
+[12] PASS engage 严格按核心/预检/沙箱/来宾校验顺序执行
+[13] PASS 事务 UUID 与 UsEnv_ 沙箱命名空间绑定
+[14] PASS 默认个人目录 ClosedFilePath/ClosedKeyPath 已接线
+[15] PASS 复用核心 apply-state schema，不另建状态文件
+[16] PASS 已隔离状态带活动标记与恢复点
+[17] PASS 成功恢复后回到未交付且无待恢复点
+[18] PASS 沙箱 terminate→delete→核心恢复且状态清理
+[19] PASS 第二次 engage 使用全新 UUID/独立沙箱
+[20] PASS 默认 dry-run 预检失败关闭
+[21] PASS 预检失败整体回滚核心，不留下活动状态
+[22] PASS 许可未知进入整体回滚并保留错误码
+[23] PASS 预检失败未配置/启动沙箱
+[24] PASS configure 失败仍 terminate/delete/核心恢复
+[25] PASS configure 失败在完整回滚后不留恢复点
+[26] PASS launch 失败仍 terminate/delete/核心恢复
+[27] PASS launch 失败在完整回滚后不留恢复点
+[28] PASS terminate 失败明确失败并保留恢复点
+[29] PASS terminate 失败仍继续 delete 和核心恢复
+[30] PASS delete 失败/未知仍恢复核心并保留 UNKNOWN
+[31] PASS 异步删除未确认保持 UNKNOWN，不显示已完全恢复
+[32] PASS UNKNOWN 重试只补沙箱清理，不重复核心 restore
+[33] PASS 核心恢复失败保留原核心快照与事务恢复点
+[34] PASS 核心恢复故障解除后可重试并最终清理
+[35] PASS 损坏状态读作 UNKNOWN，而非 clean
+[36] PASS 非家庭版核心状态不被盲目清除
+[37] PASS engage 发现历史核心状态时不代替原入口恢复
+[38] PASS 默认清理依次 terminate/listpids/delete/内容根回读/配置节移除回读
+[39] PASS 内容根为空且配置节移除后才解除删除UNCONFIRMED
+[40] PASS 默认启动执行器要求沙箱 PID 回读后才返回
+[41] PASS GUI 一键入口接线且 dry-run 预检失败关闭
+[42] PASS GUI 只读状态与外层事务一致
+[43] PASS doctor/collect 纳入家庭版只读未交付摘要
+[44] PASS diagnostics 公共 collect/doctor 签名不变
+[45] PASS 全矩阵 dry-run 零状态目录/文件写入
+[46] PASS apply/Sandboxie/设计文档/agent-hub 哈希全程不变
+SUMMARY=46/46 PASS
+SCOPE=离线编排/故障注入/内存 dry-run；非 Windows、Sandboxie、浏览器、节点、出口 IP/DNS 真机证据
+BASE_REPLAY=46/46 PASS
+[47] PASS ApplyError 英文消息仍按异常类型判定核心恢复 UNKNOWN
+[48] PASS 普通注入异常保持明确失败且不伪造 UNKNOWN
+[49] PASS _core_restore 源码不再匹配中文异常消息
+[50] PASS Sandboxie configure 仅执行一次 box inventory
+[51] PASS 配置写入与 Enabled/ClosedFilePath/ClosedKeyPath 回读完整
+[52] PASS engage 中途 transaction_id 篡改触发所有权 UNKNOWN
+[53] PASS 事务篡改后不启动/不清理/不代替他人恢复核心
+[54] PASS engage 中途状态损坏保留现场且不盲目清理
+[55] PASS 成功链状态/错误/unknowns 不泄露节点 raw/secret/订阅
+[56] PASS 成功恢复报告同样不泄露节点敏感内容
+[57] PASS 沙箱异常消息含敏感串时仅保留稳定错误码
+[58] PASS 核心恢复异常脱敏且恢复点保留 UNKNOWN
+[59] PASS 预检失败完整回滚后 isolation_active=False
+[60] PASS 成功隔离时 isolation_active=True 作为对照
+[61] PASS 回滚不完整保留恢复点时 isolation_active 仍=False
+[62] PASS 非隔离恢复点状态不会触发后台自动时区同步
+[63] PASS 正常 disengage 后门禁关闭且无状态残留
+[64] PASS 跨平台路径夹具下全程零状态目录/文件写入
+[65] PASS 新增矩阵全程保持 apply/Sandboxie/设计/agent-hub 哈希不变
+MATRIX_SUMMARY=65/65 PASS
+LINUX_REPLAY=rc=0（本次实际执行）
+WINDOWS_REPLAY=待 Windows 11 原生 dry-run 复跑；不得以本 Linux 结果代替
+SCOPE=离线故障注入/所有权/脱敏/回滚门禁；零真实系统、浏览器、节点或 DNS 修改
+THIRD_MIGRATED_MATRIX_REPLAY=PASS · rc=0
+LOCKED_HISTORICAL_FILES_UNCHANGED=PASS
+OFFLINE_BOUNDARY=三次临时迁移脚本执行后删除；原矩阵、原46项和前两轮迁移驱动不修改；零真实网络/代理/系统/Sandboxie调用

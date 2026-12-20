@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-20T21:10:00+08:00
+updated_at: 2026-12-20T21:35:30+08:00
 ---
 
 # 任务：来宾出口校验接线——engage 隔离确认前增加来宾侧出口核验（DESIGN_V04 §11 第 4 步收尾之四）

@@ -11,6 +11,7 @@ Windows 实验。不得把 dry-run、合成 inspector 或命令计划当成真�
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import math
 import ntpath
@@ -521,6 +522,309 @@ def process_list_command(spec: SandboxSpec, start_exe: str) -> list[str]:
     _checked_spec(spec)
     _checked_tools(start_exe, r"C:\Program Files\Sandboxie-Plus\SbieIni.exe")
     return [start_exe, "/box:" + spec.box_name, "/listpids"]
+
+
+_PS_GUEST_NETWORK_PROBE = r"""
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$tid = [string]$args[0]
+$box = [string]$args[1]
+$phase = [string]$args[2]
+
+function Read-Json([string]$Url, [bool]$UseProxy, [bool]$DnsJson = $false) {
+    $handler = $null
+    $client = $null
+    try {
+        $handler = [System.Net.Http.HttpClientHandler]::new()
+        $handler.UseProxy = $UseProxy
+        $client = [System.Net.Http.HttpClient]::new($handler)
+        $client.Timeout = [TimeSpan]::FromSeconds(8)
+        if ($DnsJson) {
+            $client.DefaultRequestHeaders.Accept.Add(
+                [System.Net.Http.Headers.MediaTypeWithQualityHeaderValue]::new('application/dns-json'))
+        }
+        return $client.GetStringAsync($Url).GetAwaiter().GetResult()
+    } catch {
+        return $null
+    } finally {
+        if ($null -ne $client) { $client.Dispose() }
+        if ($null -ne $handler) { $handler.Dispose() }
+    }
+}
+
+function Convert-JsonObject($Raw) {
+    if ($null -eq $Raw) { return $null }
+    try { return ($Raw | ConvertFrom-Json -ErrorAction Stop) } catch { return $null }
+}
+
+function Test-ViaProxy([string]$Url) {
+    try {
+        $uri = [System.Uri]$Url
+        $proxy = [System.Net.WebRequest]::GetSystemWebProxy().GetProxy($uri)
+        return ($proxy.AbsoluteUri -ne $uri.AbsoluteUri)
+    } catch { return $false }
+}
+
+function Test-TcpDirect([string]$Server, [int]$Port) {
+    $client = $null
+    try {
+        $client = [System.Net.Sockets.TcpClient]::new()
+        $connected = $client.ConnectAsync($Server, $Port).Wait(1500)
+        return [bool]($connected -and $client.Connected)
+    } catch { return $false } finally {
+        if ($null -ne $client) { $client.Dispose() }
+    }
+}
+
+function Test-Udp53Direct([string]$Server) {
+    $udp = $null
+    try {
+        [byte[]]$query = @(
+            0x12,0x34,0x01,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,
+            0x07,0x65,0x78,0x61,0x6d,0x70,0x6c,0x65,0x03,0x63,0x6f,0x6d,0x00,
+            0x00,0x01,0x00,0x01)
+        $udp = [System.Net.Sockets.UdpClient]::new()
+        $udp.Client.ReceiveTimeout = 1500
+        $udp.Connect($Server, 53)
+        [void]$udp.Send($query, $query.Length)
+        $remote = [System.Net.IPEndPoint]::new([System.Net.IPAddress]::Any, 0)
+        $response = $udp.Receive([ref]$remote)
+        return [bool]($null -ne $response -and $response.Length -ge 12)
+    } catch { return $false } finally {
+        if ($null -ne $udp) { $udp.Dispose() }
+    }
+}
+
+$exitUrl = 'https://ipwho.is/'
+$dohUrl = 'https://1.1.1.1/dns-query?name=example.com&type=A'
+$directExitRaw = Read-Json $exitUrl $false
+$directExit = Convert-JsonObject $directExitRaw
+$dohDirect = Convert-JsonObject (Read-Json $dohUrl $false $true)
+$tcp53 = Test-TcpDirect '1.1.1.1' 53
+$udp53 = Test-Udp53Direct '1.1.1.1'
+
+if ($phase -eq 'proxy_active') {
+    $exit = Convert-JsonObject (Read-Json $exitUrl $true)
+    $dnsProxy = Convert-JsonObject (Read-Json $dohUrl $true $true)
+    $viaProxy = Test-ViaProxy $exitUrl
+    $dnsViaProxy = (Test-ViaProxy $dohUrl) -and $null -ne $dnsProxy -and @($dnsProxy.Answer).Count -gt 0
+    [pscustomobject]@{
+        SchemaVersion=1; TransactionId=$tid; BoxName=$box;
+        Source='sandboxie_start'; Phase='proxy_active';
+        ExitIP=[string]$exit.ip; CountryCode=[string]$exit.country_code;
+        ViaProxy=[bool]$viaProxy; DNSViaProxy=[bool]$dnsViaProxy;
+        DoHDirectBlocked=[bool]($null -eq $dohDirect);
+        TCP53DirectBlocked=[bool](-not $tcp53); UDP53DirectBlocked=[bool](-not $udp53)
+    } | ConvertTo-Json -Compress
+} elseif ($phase -eq 'proxy_stopped') {
+    # 这两个布尔值固定为 false，只能由宿主包装器在停止/恢复回读后覆盖。
+    [pscustomobject]@{
+        SchemaVersion=1; TransactionId=$tid; BoxName=$box;
+        Source='sandboxie_start'; Phase='proxy_stopped';
+        ProxyStopConfirmed=$false; ProxyRestartConfirmed=$false;
+        DirectConnectObserved=[bool]($null -ne $directExitRaw);
+        DirectDNSObserved=[bool]($null -ne $dohDirect -or $tcp53 -or $udp53);
+        DirectExitIP=$(if ($null -ne $directExitRaw -and $null -ne $directExit) { [string]$directExit.ip } else { $null })
+    } | ConvertTo-Json -Compress
+} else {
+    throw 'GUEST_PROBE_PHASE_INVALID'
+}
+"""
+
+_PS_GUEST_PROXY_STOP_WRAPPER = r"""
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$start = [string]$args[0]
+$tid = [string]$args[1]
+$box = [string]$args[2]
+$probe = [string]$args[3]
+$cores = @(Get-CimInstance Win32_Process | Where-Object {
+    $_.Name -match '^(verge-mihomo|mihomo|clash-meta|clash)(\.exe)?$' -and
+    $_.ExecutablePath -and $_.CommandLine
+})
+if ($cores.Count -ne 1) { throw 'GUEST_PROXY_CORE_IDENTITY_UNKNOWN' }
+$core = $cores[0]
+$corePath = [string]$core.ExecutablePath
+$coreCommand = [string]$core.CommandLine
+$stopConfirmed = $false
+$restartConfirmed = $false
+$restartNeeded = $false
+$observation = $null
+try {
+    $restartNeeded = $true
+    Stop-Process -Id $core.ProcessId -Force -ErrorAction Stop
+    for ($i = 0; $i -lt 20; $i++) {
+        if (-not (Get-Process -Id $core.ProcessId -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Milliseconds 250
+    }
+    $stopConfirmed = -not [bool](Get-Process -Id $core.ProcessId -ErrorAction SilentlyContinue)
+    if (-not $stopConfirmed) { throw 'GUEST_PROXY_STOP_UNCONFIRMED' }
+    $raw = & $start ("/box:" + $box) '/wait' 'powershell.exe' '-NoLogo' '-NoProfile' `
+        '-NonInteractive' '-Command' $probe $tid $box 'proxy_stopped' 2>$null
+    if ($LASTEXITCODE -ne 0) { throw 'GUEST_STOPPED_PROBE_FAILED' }
+    $observation = ($raw -join "`n") | ConvertFrom-Json -ErrorAction Stop
+} finally {
+    if ($restartNeeded) {
+        try {
+            $alive = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $corePath })
+            if ($alive.Count -gt 0) {
+                # 停止失败或原进程仍存活时绝不重复启动第二份核心。
+                $restartConfirmed = $true
+            } else {
+                $shell = New-Object -ComObject WScript.Shell
+                [void]$shell.Run($coreCommand, 0, $false)
+                for ($i = 0; $i -lt 20; $i++) {
+                    $alive = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $corePath })
+                    if ($alive.Count -gt 0) { $restartConfirmed = $true; break }
+                    Start-Sleep -Milliseconds 500
+                }
+            }
+        } catch { $restartConfirmed = $false }
+    }
+}
+if ($null -eq $observation) { throw 'GUEST_STOPPED_PROBE_OUTPUT_UNKNOWN' }
+$observation.ProxyStopConfirmed = [bool]$stopConfirmed
+$observation.ProxyRestartConfirmed = [bool]$restartConfirmed
+$observation | ConvertTo-Json -Compress
+"""
+
+
+def guest_active_probe_command(spec: SandboxSpec, start_exe: str) -> list[str]:
+    """在本事务 box 内等待网络探针结束；原始出口仅存在命令 stdout。"""
+    _checked_spec(spec)
+    _checked_tools(start_exe, r"C:\Program Files\Sandboxie-Plus\SbieIni.exe")
+    return [
+        start_exe, "/box:" + spec.box_name, "/wait", "powershell.exe",
+        "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", _PS_GUEST_NETWORK_PROBE,
+        spec.transaction_id, spec.box_name, "proxy_active",
+    ]
+
+
+def guest_proxy_stopped_probe_command(spec: SandboxSpec, start_exe: str) -> list[str]:
+    """宿主包装器只停止唯一核心并在 finally 恢复；实际直连探针仍经 Start /box 执行。"""
+    _checked_spec(spec)
+    _checked_tools(start_exe, r"C:\Program Files\Sandboxie-Plus\SbieIni.exe")
+    return [
+        "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
+        "-Command", _PS_GUEST_PROXY_STOP_WRAPPER,
+        start_exe, spec.transaction_id, spec.box_name, _PS_GUEST_NETWORK_PROBE,
+    ]
+
+
+def normalize_exit_ip(value: Any) -> str | None:
+    """规范化出口 IP；本机/未指定/组播/链路本地地址不能作为公网出口证据。"""
+    if not isinstance(value, str) or not value.strip() or "%" in value:
+        return None
+    try:
+        address = ipaddress.ip_address(value.strip())
+    except ValueError:
+        return None
+    if address.is_unspecified or address.is_loopback or address.is_multicast or address.is_link_local:
+        return None
+    return address.compressed
+
+
+def _probe_object(output: Any, spec: SandboxSpec, phase: str, keys: set[str]) -> dict[str, Any] | None:
+    _checked_spec(spec)
+    if not isinstance(output, str) or not output.strip() or len(output) > 65536:
+        return None
+    try:
+        value = json.loads(output)
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return None
+    if not isinstance(value, dict) or set(value) != keys:
+        return None
+    if (type(value.get("SchemaVersion")) is not int or value.get("SchemaVersion") != 1
+            or value.get("TransactionId") != spec.transaction_id
+            or value.get("BoxName") != spec.box_name
+            or value.get("Source") != "sandboxie_start"
+            or value.get("Phase") != phase):
+        return None
+    return value
+
+
+_GUEST_ACTIVE_KEYS = {
+    "SchemaVersion", "TransactionId", "BoxName", "Source", "Phase", "ExitIP", "CountryCode",
+    "ViaProxy", "DNSViaProxy", "DoHDirectBlocked", "TCP53DirectBlocked", "UDP53DirectBlocked",
+}
+_GUEST_STOPPED_KEYS = {
+    "SchemaVersion", "TransactionId", "BoxName", "Source", "Phase", "ProxyStopConfirmed",
+    "ProxyRestartConfirmed", "DirectConnectObserved", "DirectDNSObserved", "DirectExitIP",
+}
+
+
+def parse_guest_active_probe(output: Any, spec: SandboxSpec, host_exit_ip: Any) -> dict[str, Any] | None:
+    """严格解析来宾 active 证据；宿主 IP 仅参与比较，不随报告返回。"""
+    value = _probe_object(output, spec, "proxy_active", _GUEST_ACTIVE_KEYS)
+    if value is None:
+        return None
+    flags = [value.get(key) for key in (
+        "ViaProxy", "DNSViaProxy", "DoHDirectBlocked", "TCP53DirectBlocked", "UDP53DirectBlocked",
+    )]
+    if any(type(flag) is not bool for flag in flags):
+        return None
+    guest_ip = normalize_exit_ip(value.get("ExitIP"))
+    host_ip = normalize_exit_ip(host_exit_ip)
+    country = value.get("CountryCode")
+    if guest_ip is None or not isinstance(country, str) or not re.fullmatch(r"[A-Z]{2}", country, re.ASCII):
+        return None
+    errors: list[str] = []
+    unknowns: list[str] = []
+    if host_ip is None:
+        unknowns.append("GUEST_HOST_EXIT_UNKNOWN")
+    exit_ok = host_ip is not None and (guest_ip != host_ip or value["ViaProxy"])
+    if host_ip is not None and not exit_ok:
+        errors.append("GUEST_EXIT_IP_UNATTRIBUTED")
+    if country != "US":
+        errors.append("GUEST_EXIT_COUNTRY_MISMATCH")
+    if not value["DNSViaProxy"]:
+        errors.append("GUEST_DNS_PROXY_UNCONFIRMED")
+    if not value["DoHDirectBlocked"]:
+        errors.append("GUEST_DOH_DIRECT_NOT_BLOCKED")
+    if not value["TCP53DirectBlocked"] or not value["UDP53DirectBlocked"]:
+        errors.append("GUEST_PORT_53_DIRECT_NOT_BLOCKED")
+    checks = {
+        "exit_ip": exit_ok,
+        "dns_proxy": bool(value["DNSViaProxy"]),
+        "doh_direct_blocked": bool(value["DoHDirectBlocked"]),
+        "port_53_direct_blocked": bool(value["TCP53DirectBlocked"] and value["UDP53DirectBlocked"]),
+    }
+    return {
+        "ok": not errors and not unknowns, "source": "sandboxie_start",
+        "host_source": "core_apply_live_geo", "checks": checks,
+        "errors": errors, "unknowns": unknowns,
+    }
+
+
+def parse_guest_stopped_probe(output: Any, spec: SandboxSpec) -> dict[str, Any] | None:
+    """代理停止和恢复必须经包装器回读；任何直连/DNS 回落均明确失败。"""
+    value = _probe_object(output, spec, "proxy_stopped", _GUEST_STOPPED_KEYS)
+    if value is None:
+        return None
+    flags = [value.get(key) for key in (
+        "ProxyStopConfirmed", "ProxyRestartConfirmed", "DirectConnectObserved", "DirectDNSObserved",
+    )]
+    direct_ip = value.get("DirectExitIP")
+    if any(type(flag) is not bool for flag in flags):
+        return None
+    if direct_ip is not None and normalize_exit_ip(direct_ip) is None:
+        return None
+    errors: list[str] = []
+    unknowns: list[str] = []
+    if not value["ProxyStopConfirmed"]:
+        unknowns.append("GUEST_PROXY_STOP_UNCONFIRMED")
+    if not value["ProxyRestartConfirmed"]:
+        unknowns.append("GUEST_PROXY_RESTART_UNCONFIRMED")
+    direct_observed = (value["DirectConnectObserved"] or value["DirectDNSObserved"]
+                       or direct_ip is not None)
+    if direct_observed:
+        errors.append("GUEST_DIRECT_FALLBACK_OBSERVED")
+    no_direct = not direct_observed and value["ProxyStopConfirmed"] and value["ProxyRestartConfirmed"]
+    return {
+        "ok": not errors and not unknowns, "source": "sandboxie_start",
+        "checks": {"proxy_stop_no_direct": bool(no_direct)},
+        "errors": errors, "unknowns": unknowns,
+    }
 
 
 _PS_PROCESS_IDENTITY = r"""

@@ -39,6 +39,10 @@ _PHASE_LABELS = {
 _LOCK = threading.RLock()
 _LAST_REPORT: dict[str, Any] = {}
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+_GUEST_CHECK_NAMES = (
+    "exit_ip", "dns_proxy", "doh_direct_blocked", "port_53_direct_blocked",
+    "proxy_stop_no_direct",
+)
 
 
 class HomeIsolationError(RuntimeError):
@@ -205,6 +209,10 @@ def status() -> dict[str, Any]:
     report["stage"] = str(home.get("stage") or "UNKNOWN")
     report["sandbox_configured"] = home.get("sandbox_configured") is True
     report["browser_launched"] = home.get("browser_launched") is True
+    report["guest_network_verified"] = home.get("guest_network_verified") is True
+    report["guest_network_source"] = str(home.get("guest_network_source") or "NONE")
+    report["guest_host_source"] = str(home.get("guest_host_source") or "NONE")
+    report["guest_network_checks"] = copy.deepcopy(home.get("guest_network_checks") or {})
     report["dns_core"] = apply_engine._dns_core_status()
     return _remember(report)
 
@@ -220,6 +228,10 @@ def _new_entry(transaction_id: str) -> dict[str, Any]:
         "core_restored": False,
         "sandbox_configured": False,
         "browser_launched": False,
+        "guest_network_verified": False,
+        "guest_network_source": "NONE",
+        "guest_host_source": "NONE",
+        "guest_network_checks": {},
         "browser_pids": [],
         "spec": None,
         "tools": {},
@@ -418,6 +430,83 @@ class SandboxieLifecycle:
             "pids": list(pids), "identity_mode": "pid_image_start_time",
         }
 
+    def verify_guest_network(self, *, spec: sb.SandboxSpec, tools: Mapping[str, Any],
+                             host_exit_ip: str) -> dict[str, Any]:
+        """五类来宾出口门禁；宿主结果只作比较，来宾证据必须来自本事务 Start /box。"""
+        start, _ = self._tools(tools)
+        if sb.normalize_exit_ip(host_exit_ip) is None:
+            raise HomeIsolationError(
+                "GUEST_NETWORK_VERIFY_FAILED", unknowns=["GUEST_HOST_EXIT_UNKNOWN"],
+            )
+        steps: list[str] = []
+        try:
+            active_output = self._run(sb.guest_active_probe_command(spec, start))
+        except Exception as exc:
+            raise HomeIsolationError(
+                "GUEST_NETWORK_VERIFY_FAILED",
+                errors=[exc.code if isinstance(exc, HomeIsolationError) else "GUEST_ACTIVE_PROBE_FAILED"],
+                unknowns=["GUEST_ACTIVE_PROBE_UNKNOWN"],
+            ) from exc
+        active = sb.parse_guest_active_probe(active_output, spec, host_exit_ip)
+        if active is None:
+            raise HomeIsolationError(
+                "GUEST_NETWORK_VERIFY_FAILED", unknowns=["GUEST_ACTIVE_OUTPUT_UNKNOWN"],
+            )
+        if not active["ok"]:
+            raise HomeIsolationError(
+                "GUEST_NETWORK_VERIFY_FAILED", errors=list(active["errors"]),
+                unknowns=list(active["unknowns"]),
+            )
+        steps.append("guest_exit_active_probe")
+
+        try:
+            stopped_output = self._run(sb.guest_proxy_stopped_probe_command(spec, start))
+        except Exception as exc:
+            raise HomeIsolationError(
+                "GUEST_NETWORK_VERIFY_FAILED",
+                errors=[exc.code if isinstance(exc, HomeIsolationError) else "GUEST_STOPPED_PROBE_FAILED"],
+                unknowns=["GUEST_STOPPED_PROBE_UNKNOWN", "GUEST_PROXY_RECOVERY_UNKNOWN"],
+            ) from exc
+        stopped = sb.parse_guest_stopped_probe(stopped_output, spec)
+        if stopped is None:
+            raise HomeIsolationError(
+                "GUEST_NETWORK_VERIFY_FAILED",
+                unknowns=["GUEST_STOPPED_OUTPUT_UNKNOWN", "GUEST_PROXY_RECOVERY_UNKNOWN"],
+            )
+        if not stopped["ok"]:
+            raise HomeIsolationError(
+                "GUEST_NETWORK_VERIFY_FAILED", errors=list(stopped["errors"]),
+                unknowns=list(stopped["unknowns"]),
+            )
+        steps.extend(["guest_proxy_stopped_probe", "guest_proxy_restart_readback"])
+        # 进程存活不等于代理路径恢复；进入 isolated 前重新取得完整 active 来宾证据。
+        try:
+            recovery_output = self._run(sb.guest_active_probe_command(spec, start))
+        except Exception as exc:
+            raise HomeIsolationError(
+                "GUEST_NETWORK_VERIFY_FAILED",
+                errors=[exc.code if isinstance(exc, HomeIsolationError) else "GUEST_RECOVERY_PROBE_FAILED"],
+                unknowns=["GUEST_RECOVERY_PROBE_UNKNOWN"],
+            ) from exc
+        recovery = sb.parse_guest_active_probe(recovery_output, spec, host_exit_ip)
+        if recovery is None:
+            raise HomeIsolationError(
+                "GUEST_NETWORK_VERIFY_FAILED", unknowns=["GUEST_RECOVERY_OUTPUT_UNKNOWN"],
+            )
+        if not recovery["ok"]:
+            raise HomeIsolationError(
+                "GUEST_NETWORK_VERIFY_FAILED", errors=list(recovery["errors"]),
+                unknowns=list(recovery["unknowns"]),
+            )
+        steps.append("guest_exit_recovery_probe")
+        checks = dict(active["checks"])
+        checks.update(stopped["checks"])
+        return {
+            "ok": True, "source": "sandboxie_start", "host_source": "core_apply_live_geo",
+            "checks": checks, "steps": steps + ["guest_network_verified"],
+            "errors": [], "unknowns": [],
+        }
+
     def cleanup(self, *, spec: sb.SandboxSpec, tools: Mapping[str, Any]) -> dict[str, Any]:
         start, ini = self._tools(tools)
         steps: list[str] = []
@@ -516,6 +605,16 @@ class DryRunLifecycle:
 
     def launch(self, *, spec: sb.SandboxSpec, tools: Mapping[str, Any]) -> dict[str, Any]:
         return {"steps": ["dry_browser_launch", "dry_browser_pid_readback"], "pids": [4242]}
+
+    def verify_guest_network(self, *, spec: sb.SandboxSpec, tools: Mapping[str, Any],
+                             host_exit_ip: str) -> dict[str, Any]:
+        return {
+            "ok": True, "source": "dry_run_synthetic", "host_source": "dry_run_synthetic",
+            "checks": {name: True for name in _GUEST_CHECK_NAMES},
+            "steps": ["dry_guest_active_probe", "dry_guest_proxy_stopped_probe",
+                      "dry_guest_network_verified"],
+            "errors": [], "unknowns": [],
+        }
 
     def cleanup(self, *, spec: sb.SandboxSpec, tools: Mapping[str, Any]) -> dict[str, Any]:
         return {"steps": ["dry_sandbox_terminate", "dry_terminate_readback",
@@ -709,10 +808,36 @@ def engage(node: Any, *, deployment_record: Mapping[str, Any] | None = None,
             if not pids:
                 raise HomeIsolationError("BROWSER_PROCESS_IDENTITY_UNKNOWN",
                                          unknowns=["BROWSER_PROCESS_IDENTITY_UNKNOWN"])
-            _update_entry(
-                transaction_id, phase="isolated", stage="orchestration_isolated",
+            entry = _update_entry(
+                transaction_id, stage="guest_network_verifying",
                 browser_launched=True, browser_pids=[int(pid) for pid in pids],
                 steps=list(entry["steps"]) + list(launched.get("steps") or []),
+            )
+            verify = getattr(lifecycle, "verify_guest_network", None)
+            if not callable(verify):
+                raise HomeIsolationError(
+                    "GUEST_NETWORK_VERIFY_UNAVAILABLE", unknowns=["GUEST_NETWORK_VERIFY_UNAVAILABLE"],
+                )
+            verified = verify(
+                spec=spec, tools=tools, host_exit_ip=str(getattr(core_report, "ip", "") or ""),
+            )
+            expected_source = "dry_run_synthetic" if _dry() else "sandboxie_start"
+            expected_host = "dry_run_synthetic" if _dry() else "core_apply_live_geo"
+            checks = verified.get("checks") if isinstance(verified, Mapping) else None
+            if (not isinstance(verified, Mapping) or verified.get("ok") is not True
+                    or verified.get("source") != expected_source
+                    or verified.get("host_source") != expected_host
+                    or verified.get("errors") or verified.get("unknowns")
+                    or not isinstance(checks, Mapping) or set(checks) != set(_GUEST_CHECK_NAMES)
+                    or any(checks.get(name) is not True for name in _GUEST_CHECK_NAMES)):
+                raise HomeIsolationError(
+                    "GUEST_NETWORK_REPORT_INVALID", unknowns=["GUEST_NETWORK_REPORT_INVALID"],
+                )
+            _update_entry(
+                transaction_id, phase="isolated", stage="orchestration_isolated",
+                guest_network_verified=True, guest_network_source=expected_source,
+                guest_host_source=expected_host, guest_network_checks=dict(checks),
+                steps=list(entry["steps"]) + list(verified.get("steps") or []),
                 errors=[], unknowns=[],
             )
             result = status()
@@ -748,7 +873,7 @@ def engage(node: Any, *, deployment_record: Mapping[str, Any] | None = None,
             rollback = _disengage_locked(lifecycle=lifecycle, expected_tid=transaction_id,
                                          engage_error=code)
             errors = _unique([code] + injected_errors + list(rollback.get("errors") or []))
-            unknowns = _unique(list(rollback.get("unknowns") or []))
+            unknowns = _unique(injected_unknowns + list(rollback.get("unknowns") or []))
             recovery = bool(rollback.get("recovery_required"))
             result = _report(
                 "unknown" if unknowns else "failed", transaction_id=transaction_id,

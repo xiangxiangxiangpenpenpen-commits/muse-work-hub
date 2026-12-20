@@ -35,7 +35,7 @@
 
 1. `gui.py` 的 `home_engage()` 调用 `home_isolation.engage(node)` 时未传 `deployment_record`，而 `sandboxie_backend.preflight()` 对缺失记录会返回 `LICENSE_UNKNOWN`。因此当前真实 GUI 一键链路可能在 Sandboxie 预检处以 `SANDBOX_PREFLIGHT_FAILED` 失败关闭。**直接命令行传入人工部署记录只能证明后端预检，不能证明 GUI 已接线。**
 2. **代码补证与外层接线已实现、待真机复核**：`sandboxie_backend.process_identity_report()` 支持 PID + 映像路径 + StartTime 三要素核验，`SandboxieLifecycle.launch()` 已在启动前排除沙箱既有 PID，并对新增 PID 的首次身份与第二次观测执行严格比对；身份接口或输出缺失均按 UNKNOWN 失败关闭，不再回退旧四参数 PID-only 判定。真机仍须复核同名宿主进程/PID 复用及真实 CIM 时间/路径采集，未实测前不得把“同名宿主进程不混淆”判为完整 PASS。
-3. `home_isolation.engage()` 在浏览器 PID 回读后即进入 `phase=isolated`，当前未见独立的来宾出口 IP、DNS、DoH、53 阻断和代理停止无直连校验。宿主结果不得替代来宾结果。
+3. **代码补证与来宾出口校验已实现、待真机复核**：`home_isolation.engage()` 已在浏览器身份回读后、`phase=isolated` 前接入本事务 `Start.exe /box:` 来宾探针；active 阶段核验出口 IP 来源、DNS 代理路径、DoH 直连阻断及 TCP/UDP 53 阻断，proxy-stopped 阶段核验代理停止、无直连/DNS 回落和代理恢复回读，随后再次执行 active 探针确认恢复。严格 JSON 任一缺失、失败或 UNKNOWN 均进入既有回滚链，宿主 `core_apply` 结果不得冒充来宾证据。真实探针输出、代理核心唯一归属、停止/恢复时序及实际网络路径仍须老大在受控真机复核，未实测前不得判隔离验收通过。
 4. `SandboxieLifecycle.cleanup()` 在真实 `delete_sandbox` 返回成功后仍固定加入 `SANDBOX_CONTENT_DELETE_UNCONFIRMED`。因此当前真实一键恢复应保留 UNKNOWN 和恢复点；这不是可忽略的普通提示，完整恢复不得判 PASS。
 5. **代码补证与清理双回读已实现、待真机复核**：`SandboxieLifecycle.cleanup()` 已在 `delete_sandbox` 后通过 `queryex FileRootPath` 取得本事务内容根，独立检查原根及 `__Delete_<box>_*` 待删除目录，并对 `spec.box_name` 配置节执行移除前枚举、整节移除和移除后枚举。只有删除发起、内容根为空和配置节移除均确认时才解除 `SANDBOX_CONTENT_DELETE_UNCONFIRMED`；命令失败、输出不可解析或有残留均保持 UNKNOWN。默认根无法展开、真实异步删除时序、事务档案和状态恢复点仍须真机验收，不得手工清理后倒填“自动恢复成功”。
 
