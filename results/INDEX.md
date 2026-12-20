@@ -1,6 +1,6 @@
 # 任务结果索引（评审闸门口径）
 
-生成于 2026-12-20 15:28:37 +0800；由 `python3 tools/status_board.py` 刷新。
+生成于 2026-12-20 17:09:13 +0900；由 `python3 tools/status_board.py` 刷新。
 
 完成需结果正文非空、VERDICT 存在、任务名匹配，并由 Muse / 第三方独立评审 PASS 且总分为 24–40；纯自评与 fallback 不计完成。
 
@@ -126,8 +126,9 @@
 | 2026-12-20-doubao-design-v04-r1-r2 | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 39/40 | `2026-12-20-doubao-design-v04-r1-r2.result.md` |
 | 2026-12-20-doubao-home-isolation-adapter-spike | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-20-doubao-home-isolation-adapter-spike.result.md` |
 | 2026-12-20-doubao-home-isolation-design | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 38/40 | `2026-12-20-doubao-home-isolation-design.result.md` |
-| 2026-12-20-doubao-home-isolation-fault-injection | 待独立评审 | self · PASS · 39/40 | — | `2026-12-20-doubao-home-isolation-fault-injection.result.md` |
+| 2026-12-20-doubao-home-isolation-fault-injection | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-20-doubao-home-isolation-fault-injection.result.md` |
 | 2026-12-20-doubao-home-isolation-orchestration | 已完成 | self · PASS · 40/40 | 第三方 · PASS · 39/40 | `2026-12-20-doubao-home-isolation-orchestration.result.md` |
+| 2026-12-20-doubao-home-realcheck-matrix | 已派发 | — | — | （缺失） |
 | 2026-12-20-doubao-replay-rerun-guard | 已完成 | self · PASS · 39/40 | 第三方 · PASS · 40/40 | `2026-12-20-doubao-replay-rerun-guard.result.md` |
 | 2026-12-20-doubao-v04-checker-windows-fix | 已完成 | self · PASS · 40/40 | 第三方 · PASS · 40/40 | `2026-12-20-doubao-v04-checker-windows-fix.result.md` |
 | 2026-12-20-doubao-v04-count-fix | 已完成 | self · PASS · 40/40 | 第三方 · PASS · 39/40 | `2026-12-20-doubao-v04-count-fix.result.md` |
