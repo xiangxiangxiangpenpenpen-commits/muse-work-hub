@@ -447,6 +447,36 @@ class Backend:
             self._log(f"[{_stamp()}] 恢复失败：{exc}")
             raise RuntimeError(f"恢复失败：{exc}") from exc
 
+    def home_status(self) -> dict[str, Any]:
+        """v0.4 外层事务只读状态；非 real 模式绝不读取真实状态目录。"""
+        try:
+            module = self._v03_module("home_isolation")
+            with self._v03_guard():
+                return module.status()
+        except Exception:
+            return {"phase": "unknown", "phase_label": "UNKNOWN", "ok": False,
+                    "delivered": False, "recovery_required": True,
+                    "errors": ["HOME_STATUS_READ_FAILED"]}
+
+    def home_engage(self) -> dict[str, Any]:
+        """一键家庭版隔离：核心九步 + Sandboxie；失败由外层整体回滚。"""
+        node = self.best_node()
+        module = self._v03_module("home_isolation")
+        with self._v03_guard():
+            report = module.engage(node)
+        self._log("home_isolation.engage 完成；phase=%s；delivered=%s；dry_run=%s",
+                  report.get("phase"), report.get("delivered"), report.get("dry_run"))
+        return report
+
+    def home_disengage(self) -> dict[str, Any]:
+        """一键恢复：清理本事务沙箱并逆序恢复核心，UNKNOWN 不粉饰。"""
+        module = self._v03_module("home_isolation")
+        with self._v03_guard():
+            report = module.disengage()
+        self._log("home_isolation.disengage 完成；phase=%s；recovery_required=%s",
+                  report.get("phase"), report.get("recovery_required"))
+        return report
+
     # 界面从 Status duck typing 读取的必需字段（Muse 已拍板的 §3.1 契约）
     _STATUS_FIELDS = ("ip", "geo", "timezone", "tun", "dns_leak")
 
@@ -690,6 +720,7 @@ class App(_TkBase):
         self.after(45000, self._tick_auto_tz)
         # 启动时拉一次状态，但真实 apply 需用户确认，不自动执行
         self._safe_refresh(initial=True)
+        self._refresh_home_status()
 
     def _start_daemon_services(self) -> None:
         from .tray import SingleInstanceServer, WindowsTray
@@ -704,6 +735,8 @@ class App(_TkBase):
             ("打开主界面", lambda: call_ui(self.show_from_tray)),
             ("---", None),
             ("一键纯净隔离", lambda: call_ui(lambda: (self.show_from_tray(), self.on_apply()))),
+            ("家庭版一键隔离", lambda: call_ui(lambda: (self.show_from_tray(), self.on_home_engage()))),
+            ("家庭版一键恢复", lambda: call_ui(lambda: (self.show_from_tray(), self.on_home_disengage()))),
             ("时区跟随节点位置", lambda: call_ui(self.on_sync_timezone)),
             ("启动隔离浏览器", lambda: call_ui(self.on_profile_launch)),
             ("恢复原状", lambda: call_ui(lambda: (self.show_from_tray(), self.on_restore()))),
@@ -883,6 +916,19 @@ class App(_TkBase):
                 row=i // 3 * 2, column=(i % 3) * 2 + 1, sticky="w")
             self.status_vars[key] = var
 
+        # v0.4 家庭版一键入口：编排完成也不等于真机验收/交付。
+        v04 = ttk.LabelFrame(self, text="v0.4 家庭版一键隔离（真机验收前未交付）", padding=8)
+        v04.pack(fill="x", padx=8, pady=(8, 0))
+        self.btn_home_engage = ttk.Button(v04, text="一键隔离", command=self.on_home_engage)
+        self.btn_home_engage.pack(side="left", padx=(0, 8))
+        self.btn_home_disengage = ttk.Button(v04, text="一键恢复", command=self.on_home_disengage)
+        self.btn_home_disengage.pack(side="left", padx=(0, 12))
+        self.home_status_var = tk.StringVar(value="未交付")
+        ttk.Label(v04, text="阶段：").pack(side="left")
+        ttk.Label(v04, textvariable=self.home_status_var, foreground="#8a5a00").pack(side="left")
+        ttk.Label(v04, text="  使用独立事务沙箱；UNKNOWN/失败不会显示已恢复",
+                  foreground="#8a5a00").pack(side="left", padx=(12, 0))
+
         # v0.3 功能区：沿用现有按钮、日志与二次确认，不另起界面。
         self._v03_controls: list[tuple[Any, str]] = []
         v03 = ttk.LabelFrame(self, text="v0.3 功能增强（自测始终 dry-run）", padding=8)
@@ -967,6 +1013,8 @@ class App(_TkBase):
         self.btn_refresh.configure(state=state)
         self.btn_sync_tz.configure(state=state)
         self.btn_sub_update.configure(state=state)
+        self.btn_home_engage.configure(state=state)
+        self.btn_home_disengage.configure(state=state)
         for widget, normal_state in self._v03_controls:
             widget.configure(state="disabled" if busy else normal_state)
         self._busy = busy
@@ -1144,6 +1192,47 @@ class App(_TkBase):
 
         self._async(self.backend.restore, done)
 
+    # -- v0.4 家庭版一键隔离/恢复 ------------------------------------------
+    def _refresh_home_status(self) -> None:
+        report = self.backend.home_status()
+        label = str(report.get("phase_label") or report.get("phase") or "UNKNOWN")
+        if report.get("recovery_required"):
+            label += " · 需恢复/确认"
+        self.home_status_var.set(label)
+
+    def _run_home(self, title: str, fn: Callable[[], dict]) -> None:
+        if self._busy:
+            return
+        self._busy_ui(True)
+        self.home_status_var.set("回滚中…" if "恢复" in title else "隔离中…")
+        self._log(f"[{_stamp()}] 用户点击：{title}（已确认）")
+
+        def done(report: dict) -> None:
+            self._busy_ui(False)
+            self._refresh_home_status()
+            self._show_report(title, report)
+
+        self._async(fn, done)
+
+    def on_home_engage(self) -> None:
+        if self._busy or not self.tree.get_children():
+            self._log(f"[{_stamp()}] 没有可用节点，家庭版一键隔离未启动")
+            return
+        if not self._confirm_v03(
+            "家庭版一键隔离",
+            "先执行核心九步，再做 Sandboxie 预检与独立沙箱编排；失败会整体回滚。真机验收前仍未交付。",
+        ):
+            return
+        self._run_home("家庭版一键隔离", self.backend.home_engage)
+
+    def on_home_disengage(self) -> None:
+        if not self._confirm_v03(
+            "家庭版一键恢复",
+            "将依次尝试本事务沙箱终止、内容删除和核心恢复；UNKNOWN 会保留恢复点。",
+        ):
+            return
+        self._run_home("家庭版一键恢复", self.backend.home_disengage)
+
     # -- v0.3 按钮回调与报告展示 -------------------------------------------
     def _show_report(self, title: str, report: dict) -> None:
         """完整报告显示在可滚动窗口；ok=False 同时明确弹错。"""
@@ -1155,6 +1244,8 @@ class App(_TkBase):
         header = "操作完成（以报告为准）" if ok else "操作失败"
         if title == "统一诊断" and ok:
             header = "诊断采集完成（不代表真机验收通过）"
+        elif title.startswith("家庭版") and ok:
+            header = "编排阶段完成（真机矩阵未验收，仍未交付）"
         elif title == "v0.3 一键自测" and ok:
             header = "离线自测通过"
         ttk.Label(window, text=header, foreground="#0a7d28" if ok else "#b42318",

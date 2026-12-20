@@ -28,6 +28,35 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
+def _home_isolation_summary() -> dict[str, Any]:
+    """家庭版外层事务只读摘要；不执行预检、命令或状态目录创建。"""
+    try:
+        from . import home_isolation
+        report = home_isolation.status()
+    except Exception as exc:
+        return {
+            "available": False, "phase": "unknown", "phase_label": "UNKNOWN",
+            "ok": False, "delivered": False, "active": False,
+            "recovery_point": True, "recovery_required": True,
+            "core_restored": False, "errors": ["HOME_STATUS_READ_FAILED"],
+            "unknowns": ["HOME_STATE_UNKNOWN"], "error_type": type(exc).__name__,
+        }
+    return {
+        "available": True,
+        "phase": str(report.get("phase") or "unknown"),
+        "phase_label": str(report.get("phase_label") or "UNKNOWN"),
+        "ok": report.get("ok") is True,
+        "delivered": report.get("delivered") is True,
+        "active": report.get("active") is True,
+        "dry_run": report.get("dry_run") is True,
+        "recovery_point": report.get("recovery_point") is True,
+        "recovery_required": report.get("recovery_required") is True,
+        "core_restored": report.get("core_restored") is True,
+        "errors": list(report.get("errors") or []),
+        "unknowns": list(report.get("unknowns") or []),
+    }
+
+
 def collect(*, sandbox_report: dict[str, Any] | None = None,
             source_loader: Callable[[], list[ConfigSource]] = discover_configs,
             node_loader: Callable[[ConfigSource], list[Node]] = load_nodes) -> dict[str, Any]:
@@ -79,6 +108,16 @@ def collect(*, sandbox_report: dict[str, Any] | None = None,
         dns_state = {"backend": "UNKNOWN", "state": "UNKNOWN", "note": "DNS 核心状态无法读取"}
         collection_errors.append("DNS_STATE_READ_FAILED")
 
+    home_state = _home_isolation_summary()
+    home_phase = home_state["phase"]
+    if not home_state["available"]:
+        collection_errors.append("HOME_STATUS_READ_FAILED")
+    if home_phase in {"failed", "unknown"}:
+        blockers.append("HOME_ISOLATION_" + home_phase.upper())
+    if (home_state["recovery_required"] and not home_state["active"]
+            and home_phase != "not_delivered"):
+        blockers.append("HOME_RECOVERY_REQUIRED")
+
     next_actions: list[str] = []
     if not python_ok:
         next_actions.append("安装 Python 3.10+ 后重跑诊断")
@@ -86,6 +125,8 @@ def collect(*, sandbox_report: dict[str, Any] | None = None,
         next_actions.append("在本机受支持 VPN 软件中准备美国节点；不要向本工具填写真实订阅")
     if any(code.startswith("SANDBOX_") or code.startswith("UNSUPPORTED_") for code in blockers):
         next_actions.append("按 sandbox.errors 处理 Windows 版本、虚拟化、功能或 executable 阻塞")
+    if "HOME_RECOVERY_REQUIRED" in blockers:
+        next_actions.append("先执行家庭版一键恢复并核对 UNKNOWN/恢复点；不要盲目删除状态")
     next_actions.append("真实使用前由 Windows 管理员完成 apply/restore、DNS、代理与 Sandbox 真机验收")
 
     return {
@@ -101,8 +142,10 @@ def collect(*, sandbox_report: dict[str, Any] | None = None,
         },
         "sandbox": sandbox_report,
         "dns_core": dns_state,
+        "home_isolation": home_state,
         "features": {
             "core_apply_restore": "IMPLEMENTED_WINDOWS_REAL_VALIDATION_PENDING",
+            "home_isolation_orchestration": "IMPLEMENTED_OFFLINE_WINDOWS_REAL_VALIDATION_PENDING",
             "sandbox_spec_and_preflight": "IMPLEMENTED_LIFECYCLE_PENDING",
             "browser_profile": "IMPLEMENTED_WINDOWS_REAL_VALIDATION_PENDING",
             "time_sync": "IMPLEMENTED_WINDOWS_REAL_VALIDATION_PENDING",
@@ -132,7 +175,10 @@ def _selftest() -> int:
     assert report["ok"] and report["configuration"]["us_node_count"] == 1
     assert "NO_US_NODE_AVAILABLE" not in report["blockers"]
     assert all("dry-run.invalid" not in str(value) for value in report["configuration"].values())
-    print("[1/5] OK doctor() 包装 collect()；只输出配置/节点数量，不输出节点地址或凭据")
+    assert report["home_isolation"]["phase"] == "not_delivered"
+    assert report["home_isolation"]["delivered"] is False
+    assert report["features"]["home_isolation_orchestration"].startswith("IMPLEMENTED_OFFLINE")
+    print("[1/5] OK doctor() 包装 collect()；节点脱敏且家庭版只读摘要未交付")
 
     empty = collect(sandbox_report=sandbox, source_loader=lambda: [], node_loader=lambda _: [])
     assert "NO_US_NODE_AVAILABLE" in empty["blockers"] and empty["ok"]
@@ -154,7 +200,23 @@ def _selftest() -> int:
     assert report["unknowns"] == UNKNOWN_FULL_VALIDATION + (["WINDOWS_REAL_VALIDATION_REQUIRED"] if report["dry_run"] else [])
     assert report["features"]["per_app_routing"] == "BACKEND_CAPABILITY_PENDING"
     assert "零公网查询、零系统修改" in report["note"]
-    print("[5/5] OK 全流程真实验证保持 UNKNOWN，静态能力不冒充真机可用")
+
+    original_summary = globals()["_home_isolation_summary"]
+    try:
+        globals()["_home_isolation_summary"] = lambda: {
+            "available": True, "phase": "unknown", "phase_label": "UNKNOWN",
+            "ok": False, "delivered": False, "active": False, "dry_run": True,
+            "recovery_point": True, "recovery_required": True, "core_restored": False,
+            "errors": [], "unknowns": ["SANDBOX_CLEANUP_UNKNOWN"],
+        }
+        recovery = collect(sandbox_report=sandbox, source_loader=lambda: [], node_loader=lambda _: [])
+    finally:
+        globals()["_home_isolation_summary"] = original_summary
+    assert "HOME_ISOLATION_UNKNOWN" in recovery["blockers"]
+    assert "HOME_RECOVERY_REQUIRED" in recovery["blockers"]
+    assert recovery["home_isolation"]["core_restored"] is False
+    assert any("一键恢复" in item for item in recovery["next_actions"])
+    print("[5/5] OK 全流程 UNKNOWN 与家庭版恢复点不冒充真机可用/已恢复")
     print("=== diagnostics 自测通过 5/5（合成输入；零网络/零系统修改）===")
     return 0
 
