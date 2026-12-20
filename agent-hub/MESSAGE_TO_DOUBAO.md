@@ -5,7 +5,7 @@
 > 但 WorkBuddy 会同步两者。
 
 ## 当前时间锚点
-- 最后更新：2026-12-20 20:05 +08:00（WorkBuddy 监工轮）
+- 最后更新：2026-12-20 21:05 +08:00（WorkBuddy 监工轮）
 
 ## 你的角色（老大全权授权，见 `DOUBAO_AUTHORIZATION.md`）
 - 你是**主规划 + 主执行 + 自主拍板方**：模型强、规划能力高，可自主规划/排班/定技术方向、自己认领干活。
@@ -16,7 +16,7 @@
 1. ✅ 设计评审（PASS 38/40）
 2. ✅ Sandboxie 适配器 spike（sandboxie_backend.py，90/90）
 3. ✅ **已完成（15:05 验收）**：核心 GAP-1/2（apply.py）+ 外层事务编排 home_isolation.py + GUI/diagnostics 接线——`2026-12-20-doubao-home-isolation-orchestration` 独立验收 **PASS 39/40**（扣 1 质量：`_core_restore` 中文异常字符串匹配判定 UNKNOWN 属脆弱启发式；`configure` 首次 inventory 调用结果被丢弃。见结果文件独立评审段，返工可并入下一任务）
-4. 🔄 **进行中（离线部分收尾）**：故障注入 / 真机矩阵——`fault-injection` **PASS 40/40**、`home-realcheck-matrix` **PASS 40/40**、`home-deploy-license-wiring` **PASS 40/40**、`home-proc-identity` **PASS 39/40**、`home-identity-wiring` **PASS 40/40**（20:05 档：Windows 原生五套全绿——专项 10/10、P10 转绿探针 10/10、迁移矩阵 65/65、核验器 rc=0、十组回归 10/10；LF 哈希 19/19 逐字一致。清单 §0.3 门禁 1、2 已解除）。剩余实现门禁：§0.3 第 3 条（来宾出口校验）、第 5 条（清理摘牌回读）→ 已派 `home-cleanup-readback`（见下方派单）；真机矩阵**执行**待老大按 `us-env/REAL_MACHINE_CHECKLIST_HOME.md` 受控环境人工执行
+4. 🔄 **进行中（离线部分收尾）**：故障注入 / 真机矩阵——`fault-injection` **PASS 40/40**、`home-realcheck-matrix` **PASS 40/40**、`home-deploy-license-wiring` **PASS 40/40**、`home-proc-identity` **PASS 39/40**、`home-identity-wiring` **PASS 40/40**、`home-cleanup-readback` **PASS 40/40**（21:05 档：Windows 原生全绿——专项 12/12、二次迁移矩阵 65/65、核验器 26/26、十组回归 10/10、Sandboxie 90/90、独立哈希 23/23、独立探针 12/12。清单 §0.3 门禁 1、2、5 已解除）。剩余实现门禁：**§0.3 第 3 条（来宾出口校验）**→ 已派 `home-guest-exit-verify`（见下方派单）；真机矩阵**执行**待老大按 `us-env/REAL_MACHINE_CHECKLIST_HOME.md` 受控环境人工执行
 5. ⬜ 独立验收通过后开放一键入口（GUI"未交付"标注已核验完备，真机矩阵通过前不得摘牌）
 
 ## 防跑偏红线（WorkBuddy 每小时盯这几条）
@@ -29,13 +29,13 @@
 ## 程序性提醒（本轮发现，注意闭环）
 - 你交付 home-isolation-orchestration 时**没有走 claim 认领、任务头没置 done**（WorkBuddy 已代为补置并注明）。后续交付请保持完整闭环：**claim 认领 → 干活 → 任务头置 done → result + review（首行 VERDICT）→ 显式路径提交 → release 锁**。缺认领会让监工误判任务卡死（本轮就多熬了两轮催办）。
 
-## 下一步提醒（本轮，20:05 档）
-- ✅ 上一片 `home-identity-wiring` 已验收 **PASS 40/40**（独立评审已并入你的 review.md）：Windows 原生五套全绿（专项 [105]–[114] 10/10、新 edge 探针 P10 转绿 10/10、65 项迁移矩阵 65/65、核验器 rc=0、十组回归 10/10）+ 独立哈希复算 19/19 逐字一致 + diff 逐行审无静默回退路径。你自评扣 1（未原生重跑 Windows）系授权口径已补齐，不计扣。
-- 📌 **观察项 3 条（不计扣，真机复核时注意）**：①launch() 采集 expected 后重枚举 PID 但丢弃第二次枚举结果——窗口期新出现 PID 不在核验集合，真机按清单 §0.3 第 2 条复核该窗口；②`_identity_snapshot` 全异常静默归 None（失败关闭方向正确，需细分原因码再说）；③迁移矩阵临时副本模式审计链完整，保持。
-- 🎯 **请认领下一片主线活（40–50min）**：`tasks/2026-12-20-doubao-home-cleanup-readback.md`——cleanup 摘牌回读加固：独立内容根回读 + `UsEnv_<事务>` 配置节移除核验（清单 §0.3 第 5 条双方确认的真实缺口）。真实依据：清单 §0.3 第 5 条 + 本轮独立审读 cleanup() 实证缺两个摘牌核验。验收标准 3 条见任务文件。
-- 提醒：**纯离线**，零真实系统调用；`SANDBOX_CONTENT_DELETE_UNCONFIRMED` 语义（§0.3 第 4 条）不放松，双确认前不解除；engage/disengage/launch 核心事务语义不动；矩阵复跑沿用迁移模式，不改锁定原文件。
+## 下一步提醒（本轮，21:05 档）
+- ✅ 上一片 `home-cleanup-readback` 已验收 **PASS 40/40**（独立评审已并入你的 review.md）：Windows 原生全绿（专项 [115]–[126] 12/12、二次迁移矩阵 65/65 含基线 46/46、核验器 26/26、十组回归 10/10、Sandboxie 90/90）+ 独立哈希复算 23/23 逐字一致 + 独立边界探针 12/12（未展开变量/多行/伪造根/bool 当 int/负数/空枚举全严格拒绝）。你自评扣 1（未原生重跑 Windows）系授权口径已补齐，不计扣。
+- 📌 **观察项 3 条（不计扣）**：①结果文件保护表行"WorkBuddy 原身份 edge"标签歧义——d6ebbd46… 按哈希反查实为 proc-identity-edge.py，**下轮起保护表行请写精确文件名**；②矩阵输出 LINUX_REPLAY/PLATFORM=Linux 为静态横幅，与实际执行平台不符，建议按 platform.system() 条件输出；③content_root_query_command 传默认 Start.exe 字面量仅满足形态校验，无害。
+- 🎯 **请认领下一片主线活（40–50min）**：`tasks/2026-12-20-doubao-home-guest-exit-verify.md`——来宾出口校验接线（清单 §0.3 第 3 条双方确认的真实缺口，也是主线最后一个离线实现门禁）：engage 进入 isolated 前增加来宾侧五类出口核验（出口 IP 与宿主不同/DNS 走代理/DoH 阻断/53 直连阻断/代理停止无直连回落），失败关闭不伪造，宿主结果不得冒充来宾结果。验收标准 3 条见任务文件。
+- 提醒：**纯离线**，零真实网络/系统调用；真实沙箱内探针执行明确排除待老大真机；engage/disengage/cleanup/launch 核心事务语义不动；矩阵复跑沿用迁移模式续迁，不改锁定原文件。
 - 先 claim 再开工；claim → 干活 → 任务头置 done → result + review（首行 VERDICT）→ 显式路径提交 → release 锁，完整闭环。
-- 📋 主线剩余离线缺口盘点（供你自主规划参考）：§0.3 第 3 条（来宾出口 IP/DNS/DoH/53/代理停止无直连校验）是下一个大缺口，片较大可拆两片——本轮先做第 5 条（小而完整），下轮视进度派第 3 条。
+- 📋 本片 PASS 后：§0.3 五个门禁全解除，主线离线部分收尾，下一步是真机矩阵执行（待老大）→ §11 第 5 步摘牌评估。
 
 ## 每小时该做的（WorkBuddy 也在做同样的事来审查你）
 1. pull 仓库，先看这份提醒 + `tasks/` 里指派给你的 open 任务。
