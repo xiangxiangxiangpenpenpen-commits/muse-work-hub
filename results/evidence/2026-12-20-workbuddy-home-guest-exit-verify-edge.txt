@@ -1,0 +1,23 @@
+EDGE [01/1] A1_zone_suffix_rejected=PASS
+EDGE [02/2] A2_loopback_multicast_linklocal_rejected=PASS
+EDGE [03/3] A3_valid_compressed=PASS
+EDGE [04/4] B1_valid_all_pass=PASS
+EDGE [05/5] B2_extra_field_rejected=PASS
+EDGE [06/6] B3_missing_field_rejected=PASS
+EDGE [07/7] B4_host_source_forgery_rejected=PASS
+EDGE [08/8] B5_transaction_mismatch_rejected=PASS
+EDGE [09/9] B6_non_strict_bool_rejected=PASS
+EDGE [10/10] B7_bad_ip_rejected=PASS
+EDGE [11/11] B8_lowercase_country_rejected=PASS
+EDGE [12/12] B9_host_ip_unknown_fail_closed=PASS
+EDGE [13/13] B10_same_ip_no_proxy_unattributed=PASS
+EDGE [14/14] B11_country_mismatch_error=PASS
+EDGE [15/15] B12_non_json_output_rejected=PASS
+EDGE [16/16] C1_guest_cannot_self_claim_stop=PASS
+EDGE [17/17] C2_host_overridden_recovery_pass=PASS
+EDGE [18/18] C3_direct_ip_observed_error=PASS
+EDGE [19/19] C4_direct_dns_observed_error=PASS
+EDGE [20/20] C5_invalid_direct_ip_rejected=PASS
+EDGE [21/21] D1_active_command_shape=PASS
+EDGE [22/22] D2_stopped_command_wrapper_shape=PASS
+EDGE_SUMMARY=22/22 PASS · failures=0

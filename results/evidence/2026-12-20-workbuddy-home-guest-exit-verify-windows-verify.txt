@@ -1,0 +1,40 @@
+# WorkBuddy Windows 原生复跑证据（2026-12-20 22:05 档，提交树 5028f97）
+PLATFORM=Windows/nt Py3.13.12
+
+== selftest (expect 19/19) ==
+GUEST_EXIT_VERIFY_SUMMARY=19/19 PASS · failures=0
+OFFLINE_BOUNDARY=全部网络、进程与Sandboxie结果均为合成注入；未执行PowerShell、Start、代理停止/恢复、网络/DNS或系统修改
+rc=0 (实跑)
+
+== matrix-replay (expect 65/65 + BASE 46/46) ==
+SUMMARY=46/46 PASS
+BASE_REPLAY=46/46 PASS
+MATRIX_SUMMARY=65/65 PASS
+THIRD_MIGRATED_MATRIX_REPLAY=PASS · rc=0
+LOCKED_HISTORICAL_FILES_UNCHANGED=PASS
+rc=0 (实跑)
+
+== regressions (expect 10/10 FAIL 0) ==
+REGRESSION_SUMMARY PASS 10/10 FAIL 0
+OFFLINE_BOUNDARY=核心/GUI/诊断 USENV_DRY_RUN=1 USENV_PROBE_LIVE=0；Sandboxie 90 项仅用合成 inspector；未执行真实 Sandboxie/节点/DNS/防火墙/系统地区修改
+rc=0 (实跑)
+
+== Sandboxie adapter (expect 90/90) ==
+SUMMARY=90/90 PASS · failures=0
+rc=0 (实跑)
+
+== delivery verifier ==
+rc=1 failures=1：唯一 FAIL=LF_ONLY_DELIVERY_TEXT（verify.py:234 对工作树原始字节断言无 \r，Windows CRLF checkout 必挂；LF 哈希 11/11 归一后逐字一致，实质不受影响）
+VERIFY_SUMMARY=36/37 PASS · failures=1
+REAL_MACHINE_EXECUTED=False
+REAL_NETWORK_PROBE_EXECUTED=False
+REAL_PROXY_STOP_EXECUTED=False
+DELIVERED=False
+
+== hash recheck（哈希归一化，22/22） ==
+RC=0 TOTAL checked=22 fails=0（11 申报 SHA 全部逐字一致 + 11 保护对象全 PASS）
+注：首版行数计法 split 含尾换行差 1（我方口径错误，已修正为申报口径，SHA 比对不受影响）
+
+== independent edge probe ==
+EDGE_SUMMARY=22/22 PASS · failures=0
+rc=0 (实跑)；探针初版 2 次夹具被 SandboxSpec 校验拒绝（browser_path/user_data_dir/closed_paths/HKEY 全形），修正后全绿
