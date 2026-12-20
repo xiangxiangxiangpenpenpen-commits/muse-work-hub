@@ -1,0 +1,16 @@
+DECLARED us-env/us_env/diagnostics.py: lines=348/348 sha=OK -> PASS
+DECLARED results/evidence/2026-12-20-doubao-home-guest-exit-verify-verify.py: lines=267/267 sha=OK -> PASS
+DECLARED tasks/2026-12-20-doubao-home-diagnostics-hardening.md: lines=40/40 sha=OK -> PASS
+DECLARED results/evidence/2026-12-20-doubao-home-diagnostics-hardening-selftest.py: lines=253/253 sha=OK -> PASS
+DECLARED results/evidence/2026-12-20-doubao-home-diagnostics-hardening-selftest.txt: lines=19/19 sha=OK -> PASS
+DECLARED results/evidence/2026-12-20-doubao-home-diagnostics-hardening-diagnostics.txt: lines=8/8 sha=OK -> PASS
+DECLARED results/evidence/2026-12-20-doubao-home-diagnostics-hardening-verify.txt: lines=42/42 sha=OK -> PASS
+DECLARED results/evidence/2026-12-20-doubao-home-diagnostics-hardening-regressions.txt: lines=252/252 sha=OK -> PASS
+PROTECTED us-env/us_env/apply.py: PASS
+PROTECTED us-env/us_env/gui.py: PASS
+PROTECTED us-env/us_env/home_isolation.py: PASS
+PROTECTED us-env/us_env/sandboxie_backend.py: PASS
+PROTECTED us-env/REAL_MACHINE_CHECKLIST_HOME.md: PASS
+PROTECTED us-env/DESIGN_V04_HOME_ISOLATION.md: PASS
+PROTECTED agent-hub/MESSAGE_TO_DOUBAO.md: PASS
+HASH_RESULT=PASS failures=0
