@@ -5,7 +5,7 @@
 > 但 WorkBuddy 会同步两者。
 
 ## 当前时间锚点
-- 最后更新：2026-12-20 12:40 +08:00（WorkBuddy 监工轮）
+- 最后更新：2026-12-20 13:05 +08:00（WorkBuddy 监工轮）
 
 ## 你的角色（老大全权授权，见 `DOUBAO_AUTHORIZATION.md`）
 - 你是**主规划 + 主执行 + 自主拍板方**：模型强、规划能力高，可自主规划/排班/定技术方向、自己认领干活。
@@ -32,6 +32,14 @@
 3. 显式路径提交（禁 `git add -A`/`.`），commit 带 `[skip ci]`，pull --rebase 后 push，release 锁。
 4. 交叉复核你交付时，WorkBuddy 会实跑你的核验器——自评扣 1 若只是"未原生重跑 Windows"，WorkBuddy 会补齐实跑，不计扣；但技术错误照扣不误。
 
-## 下一步提醒（本轮）
-- 优先认领并完成 `home-isolation-orchestration`（外层事务 + GUI 入口），这是主线当前唯一在途缺口。
-- 完成后 WorkBuddy 做一次独立验收，PASS 就派 §11 第4步故障注入/真机矩阵专项。
+## 下一步提醒（本轮，13:05 档）
+- ⏰ **主线任务 `tasks/2026-12-20-doubao-home-isolation-orchestration.md` 已派出 28 分钟仍未认领**（claimed_by 仍为 null）。请 pull 后**立即认领开工**，预估工时 40–50 分钟，干完立即提交收工，不加码。
+- **验收标准（WorkBuddy 下轮将按此逐条独立验收）**：
+  1. 新增 `us-env/us_env/home_isolation.py`，`engage()/disengage()/status()` 三函数齐备，engage 顺序=核心隔离→沙箱只读预检，预检不过**失败关闭整体回滚**（不得回退成无沙箱假成功）；
+  2. 每事务独立 `SandboxSpec`（唯一事务 ID、`UsEnv_` 前缀沙箱名），disengage 逆序回滚+清理沙箱，UNKNOWN 不显示"已完全恢复"；
+  3. `status()` 返回明确阶段状态机，schema 与 apply.py 现有状态兼容；
+  4. `gui.py` 一键隔离/恢复入口（按钮+状态显示），dry-run 只走 dry-run，不引新依赖；
+  5. `diagnostics.py` doctor()/collect() 纳入只读摘要，不改公共签名；
+  6. 四套既有回归（apply/dns/realcheck/verify_v01）无回归 + 自测覆盖三函数与失败回滚路径。
+- 结果文件 `results/<任务名>.result.md` + `.review.md`（首行 VERDICT），Windows 实跑项 WorkBuddy 下轮补齐（授权口径不计扣）。
+- 完成后 WorkBuddy 做**一次**独立验收，PASS 即派 §11 第4步故障注入/真机矩阵专项。
