@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-20T22:20:00+08:00
+updated_at: 2026-12-20T22:30:12+08:00
 ---
 
 # 任务：诊断摘要透出来宾网络状态 + 交付验证器 LF_ONLY 断言跨平台返工

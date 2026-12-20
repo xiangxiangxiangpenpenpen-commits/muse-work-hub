@@ -5,6 +5,7 @@ import ast
 import hashlib
 import inspect
 import json
+import subprocess
 import sys
 import uuid
 
@@ -25,6 +26,16 @@ TOTAL = 37
 
 def sha(path):
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")).hexdigest()
+
+
+def committed_blob(path):
+    """只读取 HEAD 提交 blob，显式定位仓库，不依赖工作树换行或当前目录。"""
+    relative = path.relative_to(ROOT).as_posix()
+    proc = subprocess.run(
+        ["git", "-C", str(ROOT), "show", f"HEAD:{relative}"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, timeout=30,
+    )
+    return proc.stdout if proc.returncode == 0 else None
 
 
 def check(name, condition):
@@ -112,7 +123,7 @@ def main():
     protected = {
         "us-env/us_env/apply.py": "45d0298020578c11b7af12ca9e3ac5b6ec2f927b124547c941b57f38e01913c6",
         "us-env/us_env/gui.py": "4e086233d562d034b38a3accb5c712611818022491ec8106f1e41c11aadc728b",
-        "us-env/us_env/diagnostics.py": "05370746b0c4b947d63ec3c85bfae0b320c99703f061ae70ec688aa0d29d8dd6",
+        "us-env/us_env/diagnostics.py": "3f989b49c9141a5021bada2413a0b5f7bfb03989f54f8e227b235affbcd8a5b1",
         "us-env/DESIGN_V04_HOME_ISOLATION.md": "9be4a1801cb9f9850bb0e11859436eca46e6ee979f4742144637fd05a7df5ca6",
         "results/evidence/2026-12-20-doubao-home-isolation-orchestration-test.py": "0cbed354a13836d138886208a21eaf64f24f32ad6a0ffb0477432940c8d4d82e",
         "results/evidence/2026-12-20-doubao-home-isolation-fault-injection-matrix.py": "5c08e81a999b4861203525f443b34a938decbfaa78be4435ebb132698453c424",
@@ -120,7 +131,7 @@ def main():
         "results/evidence/2026-12-20-doubao-home-cleanup-readback-matrix-replay.py": "86c1ce0a6cf615bf6a12c24ff76d46d43737bc99f81737087eea7153de172b57",
         "results/evidence/2026-12-20-doubao-home-isolation-adapter-spike-test.py": "585a110862a0bcbf7c40170a356533e0f1cc7a042b8e667cb46250b937ec5240",
         "results/evidence/2026-12-20-doubao-home-cleanup-readback-selftest.py": "f4b75e47220f4d9925f18b5c2586f974d4d1924b3f881d1c2db66616705a7934",
-        "agent-hub/MESSAGE_TO_DOUBAO.md": "34bed267ce51cd2aabcf5ab5f434fcad7e8fc874f125ed6e826b11ed31e74ac0",
+        "agent-hub/MESSAGE_TO_DOUBAO.md": "7640e21f3032292f28bd09db154aa50c35f49496dc910919dc4a0be2b84e7d23",
     }
     ordered = list(protected)
     for label, rel in zip(("APPLY", "GUI", "DIAGNOSTICS", "DESIGN"), ordered[:4]):
@@ -231,7 +242,10 @@ def main():
         ROOT / "results/2026-12-20-doubao-home-guest-exit-verify.result.md",
         ROOT / "results/2026-12-20-doubao-home-guest-exit-verify.review.md",
     ]
-    check("LF_ONLY_DELIVERY_TEXT", all(b"\r" not in path.read_bytes() for path in text_paths if path.is_file()))
+    check("LF_ONLY_DELIVERY_TEXT", all(
+        (blob := committed_blob(path)) is not None and b"\r" not in blob
+        for path in text_paths if path.is_file()
+    ))
     check("OFFLINE_AND_ACTUAL_PLATFORM_DISCLOSED",
           "ACTUAL_REPLAY_PLATFORM=Linux" in matrix
           and "零真实网络/代理/系统/Sandboxie调用" in matrix
