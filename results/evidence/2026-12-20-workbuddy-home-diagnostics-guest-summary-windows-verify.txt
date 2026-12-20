@@ -1,0 +1,49 @@
+# WorkBuddy 23:05 档 Windows 原生独立复跑（home-diagnostics-guest-summary 交付 6f90eaa）
+PLATFORM=Windows-11-10.0.26200-SP0
+UTC=2026-12-20T15:09:02.642053+00:00
+
+=== [1/6] 诊断自测 python -m us_env.diagnostics USENV_DRY_RUN=1 ===
+[5/6] OK 全流程 UNKNOWN 与家庭版恢复点不冒充真机可用/已恢复
+[6/6] OK 摘要透出来宾网络四字段、复制布尔映射且异常兜底不缺键
+=== diagnostics 自测通过 6/6（原回归口径 5/5 + 新增 1/1；合成输入；零网络/零系统修改）===
+RC=0
+
+=== [2/6] 豆包专项自检 selftest.py ===
+CHECK [10/10] CRLF_REPLAY_ACTUALLY_REWROTE_TEMP_WORKTREE=PASS
+DIAGNOSTICS_GUEST_SUMMARY_SUMMARY=10/10 PASS · failures=0
+ACTUAL_REPLAY_PLATFORM=win32
+WINDOWS_NATIVE_EXECUTED=False
+OFFLINE_BOUNDARY=仅本地git对象、合成状态与临时clone；零真实网络/代理/Sandboxie/系统修改；原仓库工作树不由CRLF重放改写
+RC=0
+
+=== [3/6] 返工后 guest-exit 验证器（LF_ONLY 断言 HEAD blob） ===
+REAL_NETWORK_PROBE_EXECUTED=False
+REAL_PROXY_STOP_EXECUTED=False
+DELIVERED=False
+RC=0
+
+=== [4/6] 十组离线回归 ===
+========================================================================
+REGRESSION_SUMMARY PASS 10/10 FAIL 0
+OFFLINE_BOUNDARY=核心/GUI/诊断 USENV_DRY_RUN=1 USENV_PROBE_LIVE=0；Sandboxie 90 项仅用合成 inspector；未执行真实 Sandboxie/节点/DNS/防火墙/系统地区修改
+RC=0
+
+=== [5/6] 独立哈希复算 15 项（8 交付 + 7 保护对象，LF 口径） ===
+HASH [15/15] agent-hub/MESSAGE_TO_DOUBAO.md PASS sha=7640e21f3032292f
+HASH_RESULT=PASS failures=0
+RC=0
+
+=== [6/6] 独立边界探针 7 组 ===
+EDGE [01/7] G3_verified_strict_isTrue=PASS :: got=False
+EDGE [02/7] G4_source_str_coerce=PASS :: got=123
+EDGE [03/7] G5_missing_keys_defaults=PASS :: defaults
+EDGE [04/7] G6_exception_fallback=PASS :: fallback-ok
+EDGE [05/7] G1_checks_list_behavior=PASS :: RAISE
+EDGE [06/7] G2_checks_str_behavior=PASS :: RAISE
+EDGE [07/7] G7_collect_propagation=PASS :: collect-propagates:RAISE:ValueError
+EDGE_RESULT=PASS failures=0
+RC=0
+
+NOTE: G1/G2(非映射 checks 抛 ValueError)/G7(穿透 collect) 为观察项：当前 home_isolation.status() 内部构造恒为 dict，路径不可达，属防御纵深建议，不计扣。
+NOTE: 探针初版 1 项 FAIL 系 WorkBuddy 占位符脚本口径错误，修正后 7/7 rc=0。
+OVERALL=ALL_GREEN
