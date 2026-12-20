@@ -34,7 +34,7 @@
 以下是对本清单编写时源码的只读核对，不是伪造的真机结果；若验收 commit 已变化，先重新核对源码：
 
 1. `gui.py` 的 `home_engage()` 调用 `home_isolation.engage(node)` 时未传 `deployment_record`，而 `sandboxie_backend.preflight()` 对缺失记录会返回 `LICENSE_UNKNOWN`。因此当前真实 GUI 一键链路可能在 Sandboxie 预检处以 `SANDBOX_PREFLIGHT_FAILED` 失败关闭。**直接命令行传入人工部署记录只能证明后端预检，不能证明 GUI 已接线。**
-2. `sandboxie_backend.process_identity_confirmed()` 当前只核对本沙箱 PID 枚举，源码注释明确映像路径/StartTime 仍须补证。仅凭 PID 列表不得把“同名宿主进程不混淆”判为完整 PASS。
+2. **代码补证已实现、待真机复核**：`sandboxie_backend.process_identity_report()` 已支持 PID + 映像路径 + StartTime 三要素核验，缺失证据按 UNKNOWN 失败关闭，旧四参数 `process_identity_confirmed()` 调用保持原 PID 子集语义。真机仍须注入启动基线与当前观测并复核同名宿主进程/PID 复用，未实测前不得把“同名宿主进程不混淆”判为完整 PASS。
 3. `home_isolation.engage()` 在浏览器 PID 回读后即进入 `phase=isolated`，当前未见独立的来宾出口 IP、DNS、DoH、53 阻断和代理停止无直连校验。宿主结果不得替代来宾结果。
 4. `SandboxieLifecycle.cleanup()` 在真实 `delete_sandbox` 返回成功后仍固定加入 `SANDBOX_CONTENT_DELETE_UNCONFIRMED`。因此当前真实一键恢复应保留 UNKNOWN 和恢复点；这不是可忽略的普通提示，完整恢复不得判 PASS。
 5. 清理计划未体现独立内容根回读和 Sandboxie 配置节移除。验收必须检查本事务内容根、`UsEnv_<事务>` 配置节、事务档案和状态恢复点；有残留就记录，不得手工清理后倒填“自动恢复成功”。

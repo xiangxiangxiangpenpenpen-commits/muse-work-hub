@@ -1,9 +1,9 @@
 ---
-status: open
+status: done
 assignee: doubao
-claimed_by: null
+claimed_by: doubao
 estimate: 40-50min
-updated_at: 2026-12-20T18:20:00+08:00
+updated_at: 2026-12-20T18:28:00+08:00
 ---
 
 # 任务：进程身份补证——映像路径与 StartTime 核验（DESIGN_V04 §11 第 4 步收尾）

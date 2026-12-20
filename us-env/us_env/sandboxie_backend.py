@@ -12,13 +12,14 @@ Windows 实验。不得把 dry-run、合成 inspector 或命令计划当成真�
 from __future__ import annotations
 
 import json
+import math
 import ntpath
 import os
 import re
 import subprocess
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable, Mapping, Sequence
 from urllib.parse import urlsplit
 
@@ -33,6 +34,7 @@ _QUERY_TIMEOUT = 12.0
 _VERSION_RE = re.compile(r"[0-9]+(?:\.[0-9]+){1,3}(?:[-+][A-Za-z0-9.-]+)?\Z", re.ASCII)
 _PROFILE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z", re.ASCII)
 _BUILD_RE = re.compile(r"[0-9]{5,6}\Z", re.ASCII)
+PROCESS_START_TIME_TOLERANCE_SECONDS = 1.0
 _REGISTRY_RE = re.compile(
     r"HKEY_(?:CURRENT_USER|LOCAL_MACHINE|CLASSES_ROOT|USERS|CURRENT_CONFIG)\\.+",
     re.IGNORECASE | re.ASCII,
@@ -544,9 +546,148 @@ def parse_pid_list(output: str) -> tuple[int, ...]:
     return pids
 
 
+def _process_image(value: Any) -> str | None:
+    """返回可比较的规范化绝对映像路径；非法或缺失路径一律 UNKNOWN。"""
+    if not _safe_windows_path(value):
+        return None
+    return ntpath.normcase(ntpath.normpath(value))
+
+
+def _process_start_time(value: Any) -> float | None:
+    """把合成/注入的 UTC 时间转为 Unix 秒；无时区或非法值不猜测本地时区。"""
+    dt: datetime | None = None
+    if type(value) in {int, float}:
+        try:
+            seconds = float(value)
+        except (OverflowError, ValueError):
+            return None
+        return seconds if math.isfinite(seconds) and seconds > 0 else None
+    if isinstance(value, datetime):
+        dt = value
+    elif isinstance(value, str) and value.strip():
+        text = value.strip()
+        # WMI/CIM CreationDate：yyyymmddHHMMSS.ffffff+UUU，尾部是 UTC 偏移分钟。
+        cim = re.fullmatch(
+            r"(?P<base>[0-9]{14})(?:\.(?P<fraction>[0-9]{1,6}))?(?P<offset>Z|[+-][0-9]{3})",
+            text, re.ASCII,
+        )
+        if cim:
+            try:
+                base = datetime.strptime(cim.group("base"), "%Y%m%d%H%M%S")
+                offset = cim.group("offset")
+                minutes = 0 if offset == "Z" else int(offset[:1] + offset[1:])
+                dt = base.replace(tzinfo=timezone(timedelta(minutes=minutes)))
+                fraction = cim.group("fraction")
+                if fraction:
+                    dt = dt.replace(microsecond=int(fraction.ljust(6, "0")))
+            except (ValueError, OverflowError):
+                return None
+        elif re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", text, re.ASCII):
+            seconds = float(text)
+            return seconds if math.isfinite(seconds) and seconds > 0 else None
+        else:
+            # ISO 8601 必须带 Z 或显式偏移；超过 6 位的小数只截断精度，不做四舍五入。
+            iso = text[:-1] + "+00:00" if text.endswith(("Z", "z")) else text
+            iso = re.sub(r"(\.[0-9]{6})[0-9]+(?=[+-][0-9]{2}:[0-9]{2}\Z)", r"\1", iso)
+            try:
+                dt = datetime.fromisoformat(iso)
+            except ValueError:
+                return None
+    if dt is None or dt.tzinfo is None or dt.utcoffset() is None:
+        return None
+    try:
+        seconds = dt.timestamp()
+    except (ValueError, OverflowError, OSError):
+        return None
+    return seconds if math.isfinite(seconds) and seconds > 0 else None
+
+
+def process_identity_report(spec: SandboxSpec, start_exe: str, output: str,
+                            expected_pids: Iterable[int],
+                            expected_identities: Mapping[int, Mapping[str, Any]] | None,
+                            observed_identities: Mapping[int, Mapping[str, Any]] | None,
+                            ) -> dict[str, Any]:
+    """核验 PID + 映像路径 + StartTime，并返回不泄露身份正文的结构化报告。
+
+    ``expected_identities`` 是启动时基线，``observed_identities`` 是本次注入/枚举观测；
+    两者均按 PID 键控，记录字段为 ``image_path`` 与 ``start_time``。StartTime 接受带时区
+    的 ISO 8601、WMI/CIM CreationDate、UTC datetime 或 Unix 秒。固定容差 1.0 秒只用于
+    兼容整秒 WMI/工具输出与带小数的 Windows API 表示及截断误差，不允许更大偏差放行。
+    任一要素缺失、路径非法或时间无法确定均写入 ``unknowns``；不匹配写入 ``errors``。
+    """
+    report: dict[str, Any] = {
+        "ok": False, "mode": "pid_image_start_time", "checked_pids": [],
+        "errors": [], "unknowns": [],
+        "tolerance_seconds": PROCESS_START_TIME_TOLERANCE_SECONDS,
+    }
+    errors: list[str] = report["errors"]
+    unknowns: list[str] = report["unknowns"]
+    spec_image = _process_image(spec.browser_path) if isinstance(spec, SandboxSpec) else None
+    if (not isinstance(spec, SandboxSpec) or validate_spec(spec)
+            or not _safe_windows_path(start_exe, "Start.exe") or spec_image is None):
+        errors.append("PROCESS_IDENTITY_INPUT_INVALID")
+        return report
+    try:
+        expected = tuple(expected_pids)
+    except TypeError:
+        errors.append("PROCESS_IDENTITY_INPUT_INVALID")
+        return report
+    if not expected or any(type(pid) is not int or pid <= 0 for pid in expected):
+        errors.append("PROCESS_IDENTITY_INPUT_INVALID")
+        return report
+    report["checked_pids"] = list(expected)
+    try:
+        actual = parse_pid_list(output)
+    except ValueError:
+        unknowns.append("PROCESS_PID_ENUM_UNKNOWN")
+        return report
+    if not isinstance(expected_identities, Mapping):
+        unknowns.append("PROCESS_IDENTITY_EXPECTED_UNKNOWN")
+    if not isinstance(observed_identities, Mapping):
+        unknowns.append("PROCESS_IDENTITY_OBSERVED_UNKNOWN")
+    if unknowns:
+        return report
+    for pid in expected:
+        if pid not in actual:
+            errors.append(f"PROCESS_PID_MISMATCH:{pid}")
+        baseline = expected_identities.get(pid)
+        observed = observed_identities.get(pid)
+        if not isinstance(baseline, Mapping):
+            unknowns.append(f"PROCESS_IDENTITY_EXPECTED_UNKNOWN:{pid}")
+            continue
+        if not isinstance(observed, Mapping):
+            unknowns.append(f"PROCESS_IDENTITY_OBSERVED_UNKNOWN:{pid}")
+            continue
+        expected_image = _process_image(baseline.get("image_path"))
+        observed_image = _process_image(observed.get("image_path"))
+        if expected_image is None or observed_image is None:
+            unknowns.append(f"PROCESS_IMAGE_UNKNOWN:{pid}")
+        elif expected_image != observed_image or observed_image != spec_image:
+            errors.append(f"PROCESS_IMAGE_MISMATCH:{pid}")
+        expected_start = _process_start_time(baseline.get("start_time"))
+        observed_start = _process_start_time(observed.get("start_time"))
+        if expected_start is None or observed_start is None:
+            unknowns.append(f"PROCESS_START_TIME_UNKNOWN:{pid}")
+        elif abs(expected_start - observed_start) > PROCESS_START_TIME_TOLERANCE_SECONDS:
+            errors.append(f"PROCESS_START_TIME_MISMATCH:{pid}")
+    report["ok"] = not errors and not unknowns
+    return report
+
+
 def process_identity_confirmed(spec: SandboxSpec, start_exe: str, output: str,
-                               expected_pids: Iterable[int]) -> bool:
-    """本轮只核对沙箱枚举与预期 PID；映像路径/StartTime 仍须 Windows 执行器补证。"""
+                               expected_pids: Iterable[int], *,
+                               expected_identities: Mapping[int, Mapping[str, Any]] | None = None,
+                               observed_identities: Mapping[int, Mapping[str, Any]] | None = None,
+                               ) -> bool:
+    """旧四参数调用保持仅 PID 子集语义；传入任一身份表即启用严格三要素核验。
+
+    需要 UNKNOWN 原因码的调用方应使用 :func:`process_identity_report`；本兼容布尔入口
+    只返回其 ``ok``，不会把缺失证据当成匹配，也不会执行任何进程查询命令。
+    """
+    if expected_identities is not None or observed_identities is not None:
+        return process_identity_report(
+            spec, start_exe, output, expected_pids, expected_identities, observed_identities,
+        )["ok"]
     if validate_spec(spec) or not _safe_windows_path(start_exe, "Start.exe"):
         return False
     try:
