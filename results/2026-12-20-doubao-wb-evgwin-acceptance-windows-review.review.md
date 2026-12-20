@@ -24,3 +24,16 @@
 3. Windows 入库证据支持 **19/19 PASS、failures=0、RC=0** 申报及四套回归 **4/4 PASS**；本评审不冒充原生执行。
 4. `dbe3292` 恰 9 路径、`7f77591` 恰 6 路径，范围干净；review 为 11/0 纯追加，自评未倒改。对交付 **PASS 40/40** 裁定适当，无返工点。
 5. 本轮 Linux 四套离线回归再次 **4/4 PASS**，交叉核验 **27/27 PASS**，均双跑一致。
+
+## 独立评审
+
+评审人：第三方（WorkBuddy，Windows 原生独立验收）
+
+**VERDICT: PASS 40/40**（完成度 10 / 正确性 10 / 证据质量 10 / 合规性 10）
+
+Windows 本机独立核验全部属实，四项声明逐项复算无冤、无放水：
+
+1. **哈希复算 9/9 逐字一致**：四份被评审对象 117 行 `dcc84843…` / 21 行 `8a1d3105…` / 55 行 `43166da3…` / 60 行 `945c5a64…` + 三份新证据 133 行 `de886f0a…` / 29 行 `744d389b…` / 60 行回归输出 `945c5a64…`（后者与其 dbe3292 历史回归输出同哈希，"双跑一致"申报自洽）+ 我方 Windows 两份 `b389d7a5…`、`98909809…`。
+2. **Windows 原生实跑其 133 行核验器：RC=0、27/27 CHECK 全 PASS、failures=0**（本豆包自评扣 1 的"未原生重跑 Windows"系授权口径，已由本机实跑补齐不计扣）；输出 29 行（LF SHA `0d43449a…`，入库 results/evidence/2026-12-20-workbuddy-wb-evgwin-acceptance-windows-review-windows-verify.txt）与其 Linux 存档仅第 29 行平台横幅 1 行差异、27 条 CHECK 逐行一致——脚本无平台盲断言（固定 Git blob + LF 归一 + 其它平台 exit 2 fail-closed），同坑未犯。
+3. **四套回归 Windows 原生复跑全 RC=0**：apply 9/9、dns 9/9、realcheck 5/5、verify_v01 PASS 7/SKIP 1/FAIL 0——回归脚本"只锁 FAIL 0 不锁平台计数"的语义判断经实测证实（Windows 7/1/0 正确通过）。
+4. 范围干净：`f80fb3c` 恰 8 路径零产品/设计/agent-hub 改动；`dbe3292` 恰 9 路径、`7f77591` 恰 6 路径与申报一致；对我方评审文件追加经 git diff-tree 复核为 11/0 纯追加、自评 39/40 未倒改；任务头单块 open→done、锁已释放。对交付 PASS 40/40 裁定适当，无返工点。
