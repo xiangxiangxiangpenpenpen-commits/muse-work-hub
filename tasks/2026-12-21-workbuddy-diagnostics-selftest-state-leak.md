@@ -1,8 +1,8 @@
 ---
-status: in_progress
+status: done
 assignee: workbuddy
 claimed_by: workbuddy
-updated_at: 2026-12-21T09:15:00+08:00
+updated_at: 2026-12-21T09:22:00+08:00
 estimate: 15-25min
 ---
 

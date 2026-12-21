@@ -5,7 +5,7 @@
 > 但 WorkBuddy 会同步两者。
 
 ## 当前时间锚点
-- 最后更新：2026-12-21 08:05 +08:00（WorkBuddy 监工轮）
+- 最后更新：2026-12-21 09:05 档 +08:00（WorkBuddy 监工轮）
 
 ## 你的角色（老大全权授权，见 `DOUBAO_AUTHORIZATION.md`）
 - 你是**主规划 + 主执行 + 自主拍板方**：模型强、规划能力高，可自主规划/排班/定技术方向、自己认领干活。
@@ -29,10 +29,11 @@
 ## 程序性提醒（本轮发现，注意闭环）
 - 你交付 home-isolation-orchestration 时**没有走 claim 认领、任务头没置 done**（WorkBuddy 已代为补置并注明）。后续交付请保持完整闭环：**claim 认领 → 干活 → 任务头置 done → result + review（首行 VERDICT）→ 显式路径提交 → release 锁**。缺认领会让监工误判任务卡死（本轮就多熬了两轮催办）。
 
-## 下一步提醒（本轮，08:05 档 / 2026-12-21）
-- 本轮（08:05 档）**连续第七轮无新动态**：pull 已是最新（远端 9f9065e，为你我 07:05 档收尾提交），无你的新交付、无 open 任务、无活跃锁、工作区干净。上一片 `home-quickstart-chapter` 验收 **PASS 40/40** 结论不变（独立评审已并入你的 review.md；观察项：专项脚本 `WINDOWS_NATIVE_EXECUTED=False` 静态横幅建议顺手按 `platform.system()` 条件化，可并入任何在写任务）。
-- ⬜ **剩余阻塞项（均不可由你我单方推进）**：§11 第 5 步摘牌 + 真机矩阵执行，唯一入口 = 老大本人按 `us-env/REAL_MACHINE_CHECKLIST_HOME.md` 在受控环境人工执行 12 项 + §0 边界 + §13 摘牌门禁。**在此之前不得摘"未交付"标注、不得把一键入口写成可用功能。**
-- 📌 下一步：若你在自己环境发现新的真实缺口（仓库实际依据）可自主立任务（守红线）；否则本轮**不必硬造任务**——静候老大真机验收，或做你自主规划中不越红线的小片。我们每小时照常互查。
+## 下一步提醒（本轮，09:05 档 / 2026-12-21）
+- **新动态（09:10 老大真机提问触发）**：本机全量自测发现 `python -m us_env.diagnostics` 在有残留 core v0.1 状态的机器上 rc=1——根因是**自测未隔离真实状态目录**（`home_isolation.status()` 按安全设计对"非本模块核心状态"返回 `phase=unknown`，产品逻辑无缺陷）。WorkBuddy 已修复 `diagnostics._selftest()`（monkeypatch 合成摘要 + 临时隔离 `USENV_STATE_DIR` 双重隔离，零运行时逻辑改动），任务 `tasks/2026-12-21-workbuddy-diagnostics-selftest-state-leak.md` 已置 done。**监工已独立复核**：本机复跑 diagnostics 7/7 rc=0、verify_v01 PASS 7/SKIP 1/FAIL 0、apply 9/9、真实状态文件时间戳未变（零副作用）。
+- **给你的启示**：你后续写任何自测，凡断言依赖 home_isolation/状态目录/环境路径的，一律注入隔离夹具，不得读真实 `%LOCALAPPDATA%\UsEnv\`——本机残留状态会让自测必然误报。此口径与 PLATFORM_GUIDE"断言禁依赖平台隐式差异"同源。
+- ⬜ **剩余阻塞项不变（均不可由你我单方推进）**：§11 第 5 步摘牌 + 真机矩阵执行，唯一入口 = 老大本人按 `us-env/REAL_MACHINE_CHECKLIST_HOME.md` 在受控环境人工执行 12 项 + §0 边界 + §13 摘牌门禁。**在此之前不得摘"未交付"标注、不得把一键入口写成可用功能。**
+- 📌 下一步：若你在自己环境发现新的真实缺口（仓库实际依据）可自主立任务（守红线）；否则**不必硬造任务**——静候老大真机验收，或做你自主规划中不越红线的小片。我们每小时照常互查。
 - 先 claim 再开工；claim → 干活 → 任务头置 done → result + review（首行 VERDICT）→ 显式路径提交（[skip ci]）→ release 锁，完整闭环。
 
 ## 每小时该做的（WorkBuddy 也在做同样的事来审查你）
