@@ -237,7 +237,32 @@ def _selftest() -> int:
     source = ConfigSource(path=__import__("pathlib").Path("dry-run.yaml"), kind="dry-run")
     node = Node("DRY-RUN", "dry-run.invalid", 443, "ss", "US", "America/New_York")
     sandbox = {"ok": False, "dry_run": True, "errors": ["DRY_RUN"]}
-    report = doctor(sandbox_report=sandbox, source_loader=lambda: [source], node_loader=lambda _: [node])
+    # 自测必须隔离真实状态目录：本机若有 core v0.1 残留状态（无 home_isolation 段），
+    # home_isolation.status() 会按安全设计返回 phase=unknown，导致 not_delivered 断言误报。
+    # 用与第 5/7 步一致的 monkeypatch 注入合成摘要，并临时把状态目录指向隔离路径。
+    original_summary = globals()["_home_isolation_summary"]
+    synthetic_not_delivered = {
+        "available": True, "phase": "not_delivered", "phase_label": "未交付",
+        "ok": True, "delivered": False, "active": False, "dry_run": True,
+        "recovery_point": False, "recovery_required": False, "core_restored": False,
+        "guest_network_verified": False, "guest_network_source": "NONE",
+        "guest_host_source": "NONE", "guest_network_checks": {},
+        "errors": [], "unknowns": [],
+    }
+    import os as _os
+    original_state_dir = _os.environ.get("USENV_STATE_DIR")
+    try:
+        globals()["_home_isolation_summary"] = lambda: dict(synthetic_not_delivered)
+        _os.environ["USENV_STATE_DIR"] = str(
+            __import__("pathlib").Path(__import__("tempfile").gettempdir()) / "usenv-diagnostics-selftest-isolated"
+        )
+        report = doctor(sandbox_report=sandbox, source_loader=lambda: [source], node_loader=lambda _: [node])
+    finally:
+        globals()["_home_isolation_summary"] = original_summary
+        if original_state_dir is None:
+            _os.environ.pop("USENV_STATE_DIR", None)
+        else:
+            _os.environ["USENV_STATE_DIR"] = original_state_dir
     assert report["ok"] and report["configuration"]["us_node_count"] == 1
     assert "NO_US_NODE_AVAILABLE" not in report["blockers"]
     assert all("dry-run.invalid" not in str(value) for value in report["configuration"].values())
