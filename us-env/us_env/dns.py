@@ -419,7 +419,8 @@ try {{ $null=Resolve-DnsName -Name 'example.com' -Type A -DnsOnly -ErrorAction S
         _validate_snapshot(snapshot)
         errors: list[str] = []
         try:
-            self._ps(f"Remove-NetFirewallRule -Group {_ps_quote(FIREWALL_GROUP)} -ErrorAction SilentlyContinue")
+            group = _ps_quote(FIREWALL_GROUP)
+            self._ps(f"$rules=@(Get-NetFirewallRule -Group {group} -ErrorAction SilentlyContinue); if ($rules.Count -gt 0) {{ $rules | Remove-NetFirewallRule -ErrorAction Stop }}")
         except Exception as exc:
             errors.append(str(exc))
         for entry in snapshot.get("dns", []):

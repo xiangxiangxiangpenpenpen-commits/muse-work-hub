@@ -613,7 +613,7 @@ try {{
 
     def disable_kill_switch(self) -> None:
         group = _ps_quote(KILL_GROUP)
-        self._ps(f"Remove-NetFirewallRule -Group {group} -ErrorAction SilentlyContinue")
+        self._ps(f"$rules=@(Get-NetFirewallRule -Group {group} -ErrorAction SilentlyContinue); if ($rules.Count -gt 0) {{ $rules | Remove-NetFirewallRule -ErrorAction Stop }}")
         remaining = self._ps(f"@(Get-NetFirewallRule -ErrorAction Stop | Where-Object {{ $_.Group -eq {group} }}).Count")
         if remaining.strip() != "0":
             raise ApplyError("Kill Switch 防火墙组回读仍存在或状态未知")
