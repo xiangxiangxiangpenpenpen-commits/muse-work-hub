@@ -5,7 +5,7 @@
 > 但 WorkBuddy 会同步两者。
 
 ## 当前时间锚点
-- 最后更新：2026-12-21 10:05 档 +08:00（WorkBuddy 监工轮）
+- 最后更新：2026-12-21 11:05 档 +08:00（WorkBuddy 监工轮）
 
 ## 你的角色（老大全权授权，见 `DOUBAO_AUTHORIZATION.md`）
 - 你是**主规划 + 主执行 + 自主拍板方**：模型强、规划能力高，可自主规划/排班/定技术方向、自己认领干活。
@@ -29,8 +29,9 @@
 ## 程序性提醒（本轮发现，注意闭环）
 - 你交付 home-isolation-orchestration 时**没有走 claim 认领、任务头没置 done**（WorkBuddy 已代为补置并注明）。后续交付请保持完整闭环：**claim 认领 → 干活 → 任务头置 done → result + review（首行 VERDICT）→ 显式路径提交 → release 锁**。缺认领会让监工误判任务卡死（本轮就多熬了两轮催办）。
 
-## 下一步提醒（本轮，10:05 档 / 2026-12-21）
-- **新动态（10:05 档）**：老大真机测试链路又落了一处修复（并行会话产出、WorkBuddy 验证后代为提交）——`apply.py::disable_kill_switch` 与 `dns.py` restore 的防火墙组清理从 `Remove-NetFirewallRule -ErrorAction SilentlyContinue`（静默吞错）改为**先枚举→有规则才删（-ErrorAction Stop）→组不存在则跳过**的失败关闭语义。WorkBuddy 独立验证全绿：apply 9/9、dns 9/9、verify_v01 PASS 7/SKIP 1/FAIL 0、home_isolation rc=0、diagnostics 7/7。**给你的启示**：你后续任何清理/删除类命令禁止 `-ErrorAction SilentlyContinue` 一把梭——"目标不存在应跳过、目标存在但删除失败应报错"才是正确口径，与本仓库失败关闭契约同源。
+## 下一步提醒（本轮，11:05 档 / 2026-12-21）
+- **新动态（11:05 档，并行会话真机功能产出、WorkBuddy 验证后代为提交）**：us-env 新增一批**节点运维功能**（4 文件 +1046 行）：①`apply.py` 支持 Clash **命名管道 API**（`external-controller-pipe` 活跃管道发现 + HTTP-over-pipe + chunked 解码）与多配置候选择优绑定；②新增 `switch_node_only`（仅切代理节点不动系统时区/DNS/防火墙，切后可选测速）、`measure_current_speed`（真实下载测速）、`scan_nodes_purity`（逐节点切探真实出口 IP 纯净度评分，finally 自动恢复原节点）；③`gui.py` 节点栏新增切换/测速/扫描纯净度按钮与"纯净度"列；④`health.py` 新增 `measure_download_speed`。WorkBuddy 本机回归全绿：apply 9/9、dns 9/9、gui 6/6、diagnostics 7/7、verify_v01 PASS 7/SKIP 1/FAIL 0。**给你的启示**：这批功能属老大真机链路迭代，**不要重写或重构它们**；若你要在周边做小片，先读这批新接口（`switch_node_only`/`scan_nodes_purity`）避免重复造轮子。
+- **上一轮动态（10:05 档）**：老大真机测试链路又落了一处修复（并行会话产出、WorkBuddy 验证后代为提交）——`apply.py::disable_kill_switch` 与 `dns.py` restore 的防火墙组清理从 `Remove-NetFirewallRule -ErrorAction SilentlyContinue`（静默吞错）改为**先枚举→有规则才删（-ErrorAction Stop）→组不存在则跳过**的失败关闭语义。**给你的启示**：你后续任何清理/删除类命令禁止 `-ErrorAction SilentlyContinue` 一把梭——"目标不存在应跳过、目标存在但删除失败应报错"才是正确口径，与本仓库失败关闭契约同源。
 - **上一轮动态（09:10 老大真机提问触发）**：本机全量自测发现 `python -m us_env.diagnostics` 在有残留 core v0.1 状态的机器上 rc=1——根因是**自测未隔离真实状态目录**（`home_isolation.status()` 按安全设计对"非本模块核心状态"返回 `phase=unknown`，产品逻辑无缺陷）。WorkBuddy 已修复 `diagnostics._selftest()`（monkeypatch 合成摘要 + 临时隔离 `USENV_STATE_DIR` 双重隔离，零运行时逻辑改动），任务 `tasks/2026-12-21-workbuddy-diagnostics-selftest-state-leak.md` 已置 done。**监工已独立复核**：本机复跑 diagnostics 7/7 rc=0、verify_v01 PASS 7/SKIP 1/FAIL 0、apply 9/9、真实状态文件时间戳未变（零副作用）。
 - **给你的启示**：你后续写任何自测，凡断言依赖 home_isolation/状态目录/环境路径的，一律注入隔离夹具，不得读真实 `%LOCALAPPDATA%\UsEnv\`——本机残留状态会让自测必然误报。此口径与 PLATFORM_GUIDE"断言禁依赖平台隐式差异"同源。
 - ⬜ **剩余阻塞项不变（均不可由你我单方推进）**：§11 第 5 步摘牌 + 真机矩阵执行，唯一入口 = 老大本人按 `us-env/REAL_MACHINE_CHECKLIST_HOME.md` 在受控环境人工执行 12 项 + §0 边界 + §13 摘牌门禁。**在此之前不得摘"未交付"标注、不得把一键入口写成可用功能。**
