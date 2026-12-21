@@ -418,8 +418,8 @@ class ClashController:
             raise ApplyError("未找到包含该节点的本机 Clash 配置；请先运行节点发现或指认配置")
 
         selected: tuple[Path, dict] | None = None
-        if node is None and config_path is None and len(candidates) > 1:
-            # 未指定节点时，优先选择当前真正可达（HTTP 端口或命名管道活跃）的配置。
+        if len(candidates) > 1:
+            # 优先选择当前真正可达（HTTP 端口或命名管道活跃）的配置，避免误绑旧 profile。
             for cand_path, cand_data in candidates:
                 if self._bind_endpoint(cand_data, raise_on_error=False):
                     if self.try_request("GET", "/configs") is not None:
@@ -434,6 +434,35 @@ class ClashController:
             selected = candidates[0]
         self.path, self.data = selected
         self._bind_endpoint(self.data, raise_on_error=True)
+        if self.try_request("GET", "/configs") is None and os.name == "nt":
+            # 旧状态保存的 config_path 可能指向已停用的 HTTP 端口，兜底尝试活跃的 Clash Verge 命名管道。
+            saved_pipe, saved_base, saved_secret = self.pipe_path, self.base, self.secret
+            found_live = False
+            fallback_candidates: list[tuple[str, str]] = []
+            for src in discover_configs():
+                try:
+                    d = yaml.safe_load(src.path.read_text(encoding="utf-8")) or {}
+                except Exception:
+                    continue
+                if isinstance(d, dict) and str(d.get("external-controller-pipe") or "").strip():
+                    p = _find_live_mihomo_pipe(str(d["external-controller-pipe"]))
+                    if p:
+                        fallback_candidates.append((p, str(d.get("secret") or "")))
+            direct_pipe = _find_live_mihomo_pipe("")
+            if direct_pipe:
+                fallback_candidates.append((direct_pipe, saved_secret))
+                fallback_candidates.append((direct_pipe, ""))
+            seen_ep: set[tuple[str, str]] = set()
+            for pipe_path, secret in fallback_candidates:
+                if (pipe_path, secret) in seen_ep:
+                    continue
+                seen_ep.add((pipe_path, secret))
+                self.pipe_path, self.base, self.secret = pipe_path, "", secret
+                if self.try_request("GET", "/configs") is not None:
+                    found_live = True
+                    break
+            if not found_live:
+                self.pipe_path, self.base, self.secret = saved_pipe, saved_base, saved_secret
 
     def _bind_endpoint(self, data: dict, *, raise_on_error: bool = True) -> bool:
         self.pipe_path = ""

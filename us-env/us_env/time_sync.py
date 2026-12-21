@@ -231,7 +231,7 @@ class WindowsTimeBackend:
         no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
         try:
             completed = subprocess.run(
-                args, capture_output=True, text=True, encoding="utf-8", errors="strict",
+                args, capture_output=True, text=True, encoding="utf-8", errors="replace",
                 timeout=timeout, check=False, creationflags=no_window,
             )
         except FileNotFoundError as exc:
@@ -240,12 +240,14 @@ class WindowsTimeBackend:
             raise TimeError("TIME_COMMAND_TIMEOUT") from exc
         except (OSError, UnicodeError) as exc:
             raise TimeError(failure) from exc
-        diagnostic = (completed.stderr + "\n" + completed.stdout).casefold()
+        stdout = completed.stdout or ""
+        stderr = completed.stderr or ""
+        diagnostic = (stderr + "\n" + stdout).casefold()
         if completed.returncode != 0:
             if any(word in diagnostic for word in ("access is denied", "access denied", "0x80070005", "requires elevation")):
                 raise TimeError("TIME_ADMIN_REQUIRED")
             raise TimeError(failure)
-        return completed.stdout
+        return stdout
 
     def snapshot(self) -> dict[str, Any]:
         script = (

@@ -227,8 +227,15 @@ class Backend:
                     try:
                         sources = self.nodes_mod.discover_configs()
                         loaded: list[Any] = []
+                        seen_names: set[str] = set()
                         for src in sources:
-                            loaded.extend(self.nodes_mod.load_nodes(src) or [])
+                            for n in (self.nodes_mod.load_nodes(src) or []):
+                                nname = str(_attr(n, "name", "") or "")
+                                if nname and nname in seen_names:
+                                    continue
+                                if nname:
+                                    seen_names.add(nname)
+                                loaded.append(n)
                     except Exception as exc:
                         discovery_queue.put(("error", exc))
                     else:
@@ -484,8 +491,15 @@ class Backend:
             raise RuntimeError("当前引擎不支持批量纯净度扫描")
         sources = self.nodes_mod.discover_configs()
         nodes: list[Any] = []
+        seen_names: set[str] = set()
         for src in sources:
-            nodes.extend(self.nodes_mod.load_nodes(src) or [])
+            for n in (self.nodes_mod.load_nodes(src) or []):
+                nname = str(_attr(n, "name", "") or "")
+                if nname and nname in seen_names:
+                    continue
+                if nname:
+                    seen_names.add(nname)
+                nodes.append(n)
         if not nodes:
             raise RuntimeError("没有可扫描的美国节点")
         results = fn(nodes, progress=progress)
@@ -959,6 +973,7 @@ class App(_TkBase):
         self._last_node_rows: list[dict] = []
         self._node_speeds: dict[str, float] = {}
         self._node_purity: dict[str, dict[str, Any]] = {}
+        self._node_regions: dict[str, str] = {}
         self._tray = None
         self._instance_srv = None
         self._build()
@@ -1122,9 +1137,9 @@ class App(_TkBase):
         cols = ("name", "region", "latency", "speed", "purity", "flag")
         self.tree = ttk.Treeview(mid, columns=cols, show="headings", height=8)
         for key, text, width in [
-            ("name", "节点", 210), ("region", "地区", 70),
-            ("latency", "延迟(ms)", 80), ("speed", "速度(Mbps)", 85),
-            ("purity", "纯净度", 145), ("flag", "标记", 110),
+            ("name", "节点", 200), ("region", "地区", 150),
+            ("latency", "延迟(ms)", 75), ("speed", "速度(Mbps)", 80),
+            ("purity", "纯净度", 145), ("flag", "标记", 105),
         ]:
             self.tree.heading(key, text=text)
             self.tree.column(key, width=width, anchor="w")
@@ -1407,8 +1422,9 @@ class App(_TkBase):
                 spd_val = self._node_speeds[r["name"]]
             purity_info = self._node_purity.get(r["name"])
             purity_text = str(purity_info.get("label") or "—") if purity_info else "—"
+            region_text = self._node_regions.get(r["name"], r["region"])
             iid = self.tree.insert("", "end", values=(
-                r["name"], r["region"], self._fmt(r["latency"]),
+                r["name"], region_text, self._fmt(r["latency"]),
                 self._fmt(spd_val), purity_text, flag,
             ))
             if not first_iid:
@@ -1565,6 +1581,15 @@ class App(_TkBase):
                 if key in self.status_vars and res.get(key) is not None:
                     self.status_vars[key].set(self._fmt(res.get(key)))
             self._apply_measured_speed(active, res.get("speed_mbps"))
+            real_region = self._format_real_region(res)
+            if real_region:
+                self._node_regions[active] = real_region
+                for iid in self.tree.get_children():
+                    vals = list(self.tree.item(iid, "values"))
+                    if vals and str(vals[0]) == active:
+                        vals[1] = real_region
+                        self.tree.item(iid, values=tuple(vals))
+                        break
             self._update_active_flags()
             lines = [f"节点：{active}"]
             if res.get("ip") is not None:
@@ -1598,13 +1623,27 @@ class App(_TkBase):
 
         self._async(lambda: self.backend.measure_speed(target), done)
 
+    @staticmethod
+    def _format_real_region(info: dict[str, Any]) -> str:
+        geo = str(info.get("geo") or "").strip()
+        cc = str(info.get("country_code") or "").strip().upper()
+        if geo and geo not in ("未知", "查询失败"):
+            compact = geo.replace("United States", "US").replace("United Kingdom", "UK")
+            return compact
+        return cc
+
     def _update_purity_cell(self, done_cnt: int, total: int, item: dict[str, Any]) -> None:
         name = str(item.get("name") or "")
         if name:
             self._node_purity[name] = item
+            real_region = self._format_real_region(item) if item.get("ok") else ""
+            if real_region:
+                self._node_regions[name] = real_region
             for iid in self.tree.get_children():
                 vals = list(self.tree.item(iid, "values"))
                 if vals and str(vals[0]) == name:
+                    if real_region:
+                        vals[1] = real_region
                     vals[4] = str(item.get("label") or "—")
                     self.tree.item(iid, values=tuple(vals))
                     break
@@ -1626,7 +1665,12 @@ class App(_TkBase):
             self.active_node_var.set(self._active_node_name or "未手动切换")
             for item in results:
                 if item.get("name"):
-                    self._node_purity[str(item["name"])] = item
+                    iname = str(item["name"])
+                    self._node_purity[iname] = item
+                    if item.get("ok"):
+                        real_region = self._format_real_region(item)
+                        if real_region:
+                            self._node_regions[iname] = real_region
             best = next((r for r in results if r.get("ok") and int(r.get("score", -1)) >= 0), None)
             self._cleanest_node_name = str(best["name"]) if best else ""
             if self._last_node_rows:
