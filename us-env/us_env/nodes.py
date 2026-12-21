@@ -140,7 +140,7 @@ _NOISE_HINTS = (
     "客服", "频道", "群组", "公告", "使用说明", "TRAFFIC", "EXPIRE", "RESET",
 )
 _PURE_HINTS = ("家宽", "住宅", "原生", "ISP", "双ISP", "静态", "纯净", "独享", "NATIVE", "RESIDENTIAL")
-_DIRTY_HINTS = ("0.1倍", "0.2倍", "0.3倍", "0.5倍", "0.1X", "0.2X", "0.3X", "0.5X", "公益", "免费", "共享", "FREE", "SHARED")
+_DIRTY_HINTS = ("0.01倍", "0.01X", "0.05倍", "0.05X", "0.1倍", "0.2倍", "0.3倍", "0.5倍", "0.1X", "0.2X", "0.3X", "0.5X", "公益", "免费", "共享", "FREE", "SHARED")
 
 
 def is_noise_node(name: str) -> bool:

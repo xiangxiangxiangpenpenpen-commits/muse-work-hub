@@ -31,6 +31,11 @@ LIVE = os.environ.get("USENV_PROBE_LIVE", "0") == "1"
 # 测速探针：请求一个稳定公开小负载，量下载耗时；generate_204 返回 0 字节无法算带宽。
 SPEED_URL = os.environ.get("USENV_SPEED_URL", "https://www.cloudflare.com/cdn-cgi/trace")
 _SPEED_CACHE: tuple[float, float | None] = (0.0, None)
+BANDWIDTH_URLS: tuple[str, ...] = (
+    "https://speed.cloudflare.com/__down?bytes=2000000",
+    "https://proof.ovh.net/files/1Mb.dat",
+)
+BANDWIDTH_MAX_BYTES = 2 * 1024 * 1024
 
 
 @dataclass
@@ -86,6 +91,72 @@ def _speed_probe(timeout: float) -> float | None:
         return None
 
 
+def measure_download_speed(
+    timeout: float = 10.0,
+    proxy_url: str | None = None,
+    urls: tuple[str, ...] | None = None,
+) -> dict[str, Any]:
+    """按需下载 1-2 MB 公开测速块估算当前代理真实下载速度（Mbps）。"""
+    import http.client
+
+    if urls is not None:
+        candidates = urls
+    else:
+        env_url = os.environ.get("USENV_BANDWIDTH_URL", "").strip()
+        candidates = ((env_url,) + BANDWIDTH_URLS) if env_url else BANDWIDTH_URLS
+
+    ctx = ssl.create_default_context()
+    handlers: list[Any] = [urllib.request.HTTPSHandler(context=ctx)]
+    if proxy_url:
+        handlers.insert(0, urllib.request.ProxyHandler({"http": proxy_url, "https": proxy_url}))
+    opener = urllib.request.build_opener(*handlers)
+
+    last_error = ""
+    for url in candidates:
+        if not url:
+            continue
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        total_bytes = 0
+        start = 0.0
+        try:
+            with opener.open(req, timeout=timeout) as resp:
+                start = time.perf_counter()
+                while total_bytes < BANDWIDTH_MAX_BYTES:
+                    chunk = resp.read(64 * 1024)
+                    if not chunk:
+                        break
+                    total_bytes += len(chunk)
+                    if time.perf_counter() - start >= timeout:
+                        break
+        except http.client.IncompleteRead as exc:
+            if start <= 0.0:
+                start = time.perf_counter()
+            total_bytes += len(exc.partial or b"")
+        except Exception as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+            continue
+        elapsed = time.perf_counter() - start if start > 0 else 0.0
+        if total_bytes >= 64 * 1024 and elapsed > 0:
+            mbps = round((total_bytes * 8) / elapsed / 1_000_000, 2)
+            return {
+                "ok": True,
+                "speed_mbps": mbps,
+                "bytes": total_bytes,
+                "elapsed_s": round(elapsed, 2),
+                "url": url,
+                "error": "",
+            }
+        last_error = f"有效数据不足（{total_bytes} 字节）"
+    return {
+        "ok": False,
+        "speed_mbps": None,
+        "bytes": 0,
+        "elapsed_s": 0.0,
+        "url": "",
+        "error": last_error or "下载测速失败",
+    }
+
+
 def probe(node: Node) -> ProbeResult:
     """测单节点延迟 + 速度；开发机非 LIVE 模式不真连，标 ok=False/None。"""
     purity, purity_label = node_purity_score(node.name)
@@ -94,7 +165,8 @@ def probe(node: Node) -> ProbeResult:
         return ProbeResult(node=node, latency_ms=None, speed_mbps=None, ok=False,
                            purity=purity, purity_label=purity_label)
     lat = _tcp_latency(node.server, node.port, CONNECT_TIMEOUT)
-    spd = _speed_probe(CONNECT_TIMEOUT)
+    # 批量发现只测 TCP 延迟；真实下载速度改为按需/切节点后单独测。
+    spd = None
     ok = lat is not None   # 至少延迟通才算可用；速度测不到不致命
     return ProbeResult(node=node, latency_ms=lat, speed_mbps=spd, ok=ok,
                        purity=purity, purity_label=purity_label)

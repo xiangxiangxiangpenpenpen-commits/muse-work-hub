@@ -12,6 +12,9 @@ import ctypes
 import ipaddress
 import json
 import os
+import re
+import socket
+import ssl
 import subprocess
 import tempfile
 import time
@@ -298,6 +301,98 @@ class DryRunBackend:
 # ---- Clash 本地 API / 文件后端（secret 仅内存） ----------------------------
 
 
+def _find_live_mihomo_pipe(configured_pipe: str = "") -> str:
+    """在 Windows 上查找可用的 Clash/mihomo 命名管道。"""
+    if os.name != "nt":
+        return ""
+    try:
+        names = os.listdir(r"\\.\pipe\\")
+    except OSError:
+        return ""
+    cleaned = str(configured_pipe or "").replace("/", "\\").rstrip("\\")
+    basename = cleaned.split("\\")[-1] if cleaned else ""
+    if basename and basename in names:
+        return r"\\.\pipe\\" + basename
+    candidates = [n for n in names if n.lower().startswith("verge-mihomo-")]
+    if not candidates:
+        return ""
+    # 若配置的管道名带尾部哈希，优先匹配同哈希（如 sidecar-release-<hash> -> production-<hash>）。
+    if basename and "-" in basename:
+        tail = basename.rsplit("-", 1)[-1]
+        if len(tail) >= 8:
+            for name in candidates:
+                if name.endswith(tail):
+                    return r"\\.\pipe\\" + name
+    for name in candidates:
+        if "production" in name.lower():
+            return r"\\.\pipe\\" + name
+    return r"\\.\pipe\\" + candidates[0]
+
+
+def _decode_chunked(data: bytes) -> bytes:
+    out = bytearray()
+    pos = 0
+    while pos < len(data):
+        line_end = data.find(b"\r\n", pos)
+        if line_end == -1:
+            break
+        size_text = data[pos:line_end].split(b";", 1)[0].strip()
+        try:
+            size = int(size_text, 16)
+        except ValueError:
+            break
+        pos = line_end + 2
+        if size == 0:
+            break
+        out.extend(data[pos:pos + size])
+        pos += size + 2
+    return bytes(out)
+
+
+def _pipe_http_request(pipe_path: str, method: str, path: str, body: bytes | None, secret: str) -> bytes:
+    header_lines = [
+        f"{method} {path} HTTP/1.1",
+        "Host: localhost",
+        "Connection: close",
+    ]
+    if secret:
+        header_lines.append(f"Authorization: Bearer {secret}")
+    if body is not None:
+        header_lines.append("Content-Type: application/json")
+        header_lines.append(f"Content-Length: {len(body)}")
+    payload = ("\r\n".join(header_lines) + "\r\n\r\n").encode("ascii") + (body or b"")
+    try:
+        with open(pipe_path, "r+b", buffering=0) as pipe:
+            pipe.write(payload)
+            chunks: list[bytes] = []
+            while True:
+                buf = pipe.read(4096)
+                if not buf:
+                    break
+                chunks.append(buf)
+    except OSError as exc:
+        raise ApplyError(f"Clash 管道 API 不可用（{type(exc).__name__}）") from exc
+    raw = b"".join(chunks)
+    if not raw:
+        return b""
+    head, sep, resp_body = raw.partition(b"\r\n\r\n")
+    if not sep:
+        return b""
+    head_lines = head.decode("latin1", errors="replace").split("\r\n")
+    if head_lines:
+        parts = head_lines[0].split()
+        if len(parts) >= 2 and parts[1].isdigit():
+            status = int(parts[1])
+            if status >= 400:
+                raise ApplyError(f"Clash 管道 API 返回 HTTP {status}")
+            if status == 204:
+                return b""
+    head_lower = head.decode("latin1", errors="replace").lower()
+    if "transfer-encoding: chunked" in head_lower:
+        return _decode_chunked(resp_body)
+    return resp_body
+
+
 class ClashController:
     def __init__(self, node: Node | None = None, config_path: Path | None = None):
         try:
@@ -305,8 +400,11 @@ class ClashController:
         except ImportError as exc:
             raise ApplyError("真实应用需要 PyYAML 解析本机 Clash 配置") from exc
         self.yaml = yaml
+        self.pipe_path = ""
+        self.base = ""
+        self.secret = ""
         sources = [ConfigSource(path=config_path, kind="saved")] if config_path else discover_configs()
-        selected = None
+        candidates: list[tuple[Path, dict]] = []
         for source in sources:
             try:
                 data = yaml.safe_load(source.path.read_text(encoding="utf-8")) or {}
@@ -315,20 +413,53 @@ class ClashController:
             if not isinstance(data, dict):
                 continue
             if node is None or self._contains_node(data, node.name):
-                selected = (source.path, data)
-                break
-        if selected is None:
+                candidates.append((source.path, data))
+        if not candidates:
             raise ApplyError("未找到包含该节点的本机 Clash 配置；请先运行节点发现或指认配置")
+
+        selected: tuple[Path, dict] | None = None
+        if node is None and config_path is None and len(candidates) > 1:
+            # 未指定节点时，优先选择当前真正可达（HTTP 端口或命名管道活跃）的配置。
+            for cand_path, cand_data in candidates:
+                if self._bind_endpoint(cand_data, raise_on_error=False):
+                    if self.try_request("GET", "/configs") is not None:
+                        selected = (cand_path, cand_data)
+                        break
+            if selected is None:
+                for cand_path, cand_data in candidates:
+                    if isinstance(cand_data.get("tun"), dict) and cand_data["tun"].get("enable"):
+                        selected = (cand_path, cand_data)
+                        break
+        if selected is None:
+            selected = candidates[0]
         self.path, self.data = selected
-        controller = str(self.data.get("external-controller", "127.0.0.1:9090"))
-        parsed = urllib.parse.urlsplit(controller if "://" in controller else "http://" + controller)
-        host = parsed.hostname or "127.0.0.1"
-        if host in {"0.0.0.0", "::"}:
-            host = "127.0.0.1"
-        if host not in {"127.0.0.1", "localhost", "::1"} or not parsed.port:
-            raise ApplyError("Clash external-controller 必须是带端口的回环地址")
-        self.base = f"http://{host}:{parsed.port}"
-        self.secret = str(self.data.get("secret", ""))
+        self._bind_endpoint(self.data, raise_on_error=True)
+
+    def _bind_endpoint(self, data: dict, *, raise_on_error: bool = True) -> bool:
+        self.pipe_path = ""
+        self.base = ""
+        self.secret = str(data.get("secret") or "")
+        controller = str(data.get("external-controller") or "").strip()
+        if controller:
+            parsed = urllib.parse.urlsplit(controller if "://" in controller else "http://" + controller)
+            host = parsed.hostname or "127.0.0.1"
+            if host in {"0.0.0.0", "::"}:
+                host = "127.0.0.1"
+            if host not in {"127.0.0.1", "localhost", "::1"} or not parsed.port:
+                if raise_on_error:
+                    raise ApplyError("Clash external-controller 必须是带端口的回环地址")
+                return False
+            self.base = f"http://{host}:{parsed.port}"
+            return True
+        configured_pipe = str(data.get("external-controller-pipe") or "").strip()
+        if configured_pipe:
+            pipe_path = _find_live_mihomo_pipe(configured_pipe)
+            if pipe_path:
+                self.pipe_path = pipe_path
+                return True
+        if raise_on_error:
+            raise ApplyError("Clash external-controller 必须是带端口的回环地址（且未检测到可用的命名管道）")
+        return False
 
     @staticmethod
     def _contains_node(data: dict, name: str) -> bool:
@@ -336,16 +467,19 @@ class ClashController:
 
     def _request(self, method: str, path: str, payload: Any = None) -> dict:
         body = json.dumps(payload).encode("utf-8") if payload is not None else None
-        request = urllib.request.Request(self.base + path, data=body, method=method)
-        if self.secret:
-            request.add_header("Authorization", f"Bearer {self.secret}")
-        if body is not None:
-            request.add_header("Content-Type", "application/json")
-        try:
-            with urllib.request.urlopen(request, timeout=4) as response:
-                raw = response.read()
-        except (OSError, urllib.error.HTTPError) as exc:
-            raise ApplyError(f"Clash 本地 API 不可用（{type(exc).__name__}）") from exc
+        if self.pipe_path:
+            raw = _pipe_http_request(self.pipe_path, method, path, body, self.secret)
+        else:
+            request = urllib.request.Request(self.base + path, data=body, method=method)
+            if self.secret:
+                request.add_header("Authorization", f"Bearer {self.secret}")
+            if body is not None:
+                request.add_header("Content-Type", "application/json")
+            try:
+                with urllib.request.urlopen(request, timeout=4) as response:
+                    raw = response.read()
+            except (OSError, urllib.error.HTTPError) as exc:
+                raise ApplyError(f"Clash 本地 API 不可用（{type(exc).__name__}）") from exc
         if not raw:
             return {}
         try:
@@ -882,6 +1016,441 @@ def apply_clean(node: Node) -> ApplyReport:
         elif has_dns:
             dns_core.restore()
     return apply(node)
+
+
+def _detect_local_http_proxy() -> str | None:
+    """若 TUN 未开启且本机 Clash/mihomo 代理端口确实在监听，则返回 HTTP 代理地址。"""
+    try:
+        controller = ClashController()
+        runtime = controller.try_request("GET", "/configs") or {}
+        tun_enabled = bool((runtime.get("tun") or controller.data.get("tun") or {}).get("enable"))
+        if tun_enabled:
+            return None
+        for key in ("mixed-port", "port"):
+            raw = runtime.get(key)
+            if raw is None:
+                raw = controller.data.get(key)
+            try:
+                port = int(raw)
+            except (TypeError, ValueError):
+                continue
+            if port <= 0:
+                continue
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=0.3):
+                    return f"http://127.0.0.1:{port}"
+            except OSError:
+                continue
+    except Exception:
+        return None
+    return None
+
+
+def measure_current_speed(timeout: float = 10.0) -> dict[str, Any]:
+    """测当前代理出口的真实下载速度（Mbps）；dry-run 不发起真实网络请求。"""
+    if os.name != "nt" or _dry_forced():
+        return {
+            "ok": True,
+            "dry_run": True,
+            "speed_mbps": None,
+            "bytes": 0,
+            "elapsed_s": 0.0,
+            "note": "dry-run：未发起真实下载测速",
+        }
+    from .health import measure_download_speed
+
+    proxy_url = _detect_local_http_proxy()
+    res = measure_download_speed(timeout=timeout, proxy_url=proxy_url)
+    if res.get("ok") and res.get("speed_mbps") is not None:
+        mb = res["bytes"] / (1024 * 1024)
+        note = f"当前节点下载速度：{res['speed_mbps']:.1f} Mbps（{mb:.2f} MB / {res['elapsed_s']:.2f}s）"
+    else:
+        note = f"下载测速失败：{res.get('error') or '无法连接测速服务器'}"
+    return {**res, "dry_run": False, "note": note}
+
+
+def switch_node_only(node: Node, *, measure_speed: bool = True) -> dict[str, Any]:
+    """仅切换代理核心中的当前节点，不修改系统时区/DNS/防火墙。"""
+    if os.name != "nt" or _dry_forced():
+        return {
+            "ok": True,
+            "dry_run": True,
+            "node": node.name,
+            "group": "DRY-RUN",
+            "speed_mbps": None,
+            "note": f"dry-run：已模拟切换节点至 {node.name}，未修改系统",
+        }
+    controller = ClashController(node)
+    try:
+        from .subscription import ensure_core_running, subscription_config_path
+        if controller.path.resolve() == subscription_config_path().resolve():
+            ensure_core_running(controller.path)
+    except Exception as exc:
+        if not controller.try_request("GET", "/configs"):
+            raise ApplyError(f"后台代理核心未就绪：{exc}") from exc
+    group = controller.group_for(node.name)["name"]
+    if not controller.select(group, node.name):
+        WindowsBackend(node).switch_node(node)
+    st: Status | None = None
+    try:
+        st = collect_status(node=node, force_live=True)
+    except Exception:
+        st = None
+    speed_mbps: float | None = None
+    if measure_speed:
+        try:
+            spd = measure_current_speed(timeout=8.0)
+            if spd.get("ok") and spd.get("speed_mbps") is not None:
+                speed_mbps = float(spd["speed_mbps"])
+        except Exception:
+            speed_mbps = None
+    return {
+        "ok": True,
+        "dry_run": False,
+        "node": node.name,
+        "group": group,
+        "ip": getattr(st, "ip", None),
+        "geo": getattr(st, "geo", None),
+        "timezone": getattr(st, "timezone", None),
+        "tun": getattr(st, "tun", None),
+        "dns_leak": getattr(st, "dns_leak", None),
+        "exit_purity": getattr(st, "exit_purity", None),
+        "speed_mbps": speed_mbps,
+        "note": f"已切换节点至 {node.name}（代理组：{group}）",
+    }
+
+
+def _parse_abuser_score(raw: Any) -> float | None:
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, (int, float)):
+        return float(raw)
+    if isinstance(raw, str):
+        match = re.search(r"([0-9]+(?:\.[0-9]+)?)", raw)
+        if match:
+            try:
+                return float(match.group(1))
+            except ValueError:
+                return None
+    return None
+
+
+def _score_exit_purity(info: dict[str, Any]) -> tuple[int, str]:
+    """根据真实出口 IP 体检字段计算纯净度评分 (0-100) 与简短标签。"""
+    score = 100
+    cc = str(info.get("country_code") or "").upper()
+    is_dc = info.get("is_datacenter")
+    is_vpn = info.get("is_vpn")
+    is_proxy = info.get("is_proxy")
+    is_tor = info.get("is_tor")
+    is_abuser = info.get("is_abuser")
+    asn_type = str(info.get("asn_type") or "").lower()
+    abuser = _parse_abuser_score(info.get("abuser_score"))
+
+    if cc != "US":
+        score -= 50
+    if is_dc is True or asn_type == "hosting":
+        score -= 25
+    elif asn_type == "business":
+        score -= 10
+    if is_vpn is True:
+        score -= 20
+    if is_proxy is True:
+        score -= 20
+    if is_tor is True:
+        score -= 30
+    if is_abuser is True:
+        score -= 15
+    if abuser is not None:
+        if abuser >= 0.1:
+            score -= 20
+        elif abuser >= 0.02:
+            score -= 12
+        elif abuser >= 0.005:
+            score -= 6
+        elif abuser >= 0.001:
+            score -= 2
+
+    score = max(0, min(100, score))
+
+    if cc != "US":
+        base = f"非美({cc or '?'})"
+    elif is_dc is True or asn_type == "hosting":
+        base = "机房"
+    elif asn_type == "isp":
+        base = "原生ISP"
+    elif asn_type == "business":
+        base = "商业网络"
+    else:
+        base = "常规"
+
+    tags: list[str] = []
+    if is_vpn is True:
+        tags.append("VPN")
+    if is_proxy is True:
+        tags.append("代理")
+    if is_tor is True:
+        tags.append("Tor")
+    if is_abuser is True:
+        tags.append("滥用")
+    label = f"{score}分 {base}"
+    if tags:
+        label += f"({'/'.join(tags)})"
+    return score, label
+
+
+def _probe_exit_purity(timeout: float = 6.0, proxy_url: str | None = None) -> dict[str, Any]:
+    """查询当前代理出口的真实 IP 纯净度；优先 ipapi.is，失败兜底 ip-api.com。"""
+    ctx = ssl.create_default_context()
+    handlers: list[Any] = [urllib.request.HTTPSHandler(context=ctx)]
+    if proxy_url:
+        handlers.insert(0, urllib.request.ProxyHandler({"http": proxy_url, "https": proxy_url}))
+    opener = urllib.request.build_opener(*handlers)
+
+    def fetch_json(url: str) -> dict[str, Any]:
+        req = urllib.request.Request(url, headers={"User-Agent": "us-env/0.1", "Accept": "application/json"})
+        with opener.open(req, timeout=timeout) as resp:
+            data = json.loads(resp.read(64 * 1024).decode("utf-8"))
+        return data if isinstance(data, dict) else {}
+
+    errors: list[str] = []
+    # 主源：api.ipapi.is（含 datacenter/vpn/proxy/tor/abuser_score 等丰富风控字段）
+    try:
+        data = fetch_json("https://api.ipapi.is/")
+        if data.get("error"):
+            raise ApplyError(f"ipapi.is: {data.get('error')}")
+        ip = str(data.get("ip") or "").strip()
+        if not ip:
+            raise ApplyError("ipapi.is 未返回 IP")
+        ipaddress.ip_address(ip)
+        loc = data.get("location") if isinstance(data.get("location"), dict) else {}
+        asn = data.get("asn") if isinstance(data.get("asn"), dict) else {}
+        company = data.get("company") if isinstance(data.get("company"), dict) else {}
+        cc = str(loc.get("country_code") or "").upper()
+        if not cc:
+            raise ApplyError("ipapi.is 缺少国家信息")
+        geo = ", ".join(
+            str(x).strip() for x in (loc.get("city"), loc.get("state"), loc.get("country") or cc) if x
+        )
+        abuser_raw = company.get("abuser_score") if company.get("abuser_score") is not None else asn.get("abuser_score")
+        info: dict[str, Any] = {
+            "ip": ip,
+            "country_code": cc,
+            "geo": geo or "未知",
+            "timezone": str(loc.get("timezone") or "").strip(),
+            "isp": str(asn.get("org") or company.get("name") or "").strip(),
+            "asn_type": str(asn.get("type") or "").strip().lower(),
+            "is_datacenter": bool(data["is_datacenter"]) if isinstance(data.get("is_datacenter"), bool) else None,
+            "is_vpn": bool(data["is_vpn"]) if isinstance(data.get("is_vpn"), bool) else None,
+            "is_proxy": bool(data["is_proxy"]) if isinstance(data.get("is_proxy"), bool) else None,
+            "is_tor": bool(data["is_tor"]) if isinstance(data.get("is_tor"), bool) else None,
+            "is_abuser": bool(data["is_abuser"]) if isinstance(data.get("is_abuser"), bool) else None,
+            "abuser_score": _parse_abuser_score(abuser_raw),
+            "source": "ipapi.is",
+        }
+        score, label = _score_exit_purity(info)
+        return {**info, "ok": True, "score": score, "label": label, "error": ""}
+    except Exception as exc:
+        errors.append(f"ipapi.is: {type(exc).__name__}")
+
+    # 兜底：ip-api.com
+    try:
+        data = fetch_json(
+            "http://ip-api.com/json/?fields=status,message,country,countryCode,city,regionName,timezone,isp,org,hosting,proxy,query"
+        )
+        mapped = _geo_from_ipapi_com(data)
+        hosting = data.get("hosting") if isinstance(data.get("hosting"), bool) else None
+        proxy = data.get("proxy") if isinstance(data.get("proxy"), bool) else None
+        asn_type = "hosting" if hosting is True else ("isp" if hosting is False else "")
+        info = {
+            "ip": mapped["ip"],
+            "country_code": mapped["country_code"],
+            "geo": mapped["geo"],
+            "timezone": mapped["timezone"],
+            "isp": mapped["isp"],
+            "asn_type": asn_type,
+            "is_datacenter": hosting,
+            "is_vpn": None,
+            "is_proxy": proxy,
+            "is_tor": None,
+            "is_abuser": None,
+            "abuser_score": None,
+            "source": "ip-api.com",
+        }
+        score, label = _score_exit_purity(info)
+        return {**info, "ok": True, "score": score, "label": label, "error": ""}
+    except Exception as exc:
+        errors.append(f"ip-api.com: {type(exc).__name__}")
+
+    # 兜底 3：ipwho.is
+    try:
+        data = fetch_json("https://ipwho.is/")
+        if data.get("success") is False:
+            raise ApplyError(str(data.get("message") or "ipwho.is 返回失败"))
+        ip = str(data.get("ip") or "").strip()
+        if not ip:
+            raise ApplyError("ipwho.is 未返回 IP")
+        ipaddress.ip_address(ip)
+        cc = str(data.get("country_code") or "").upper()
+        geo = ", ".join(
+            str(x).strip() for x in (data.get("city"), data.get("region"), data.get("country") or cc) if x
+        )
+        tz_obj = data.get("timezone") if isinstance(data.get("timezone"), dict) else {}
+        conn = data.get("connection") if isinstance(data.get("connection"), dict) else {}
+        info = {
+            "ip": ip,
+            "country_code": cc,
+            "geo": geo or "未知",
+            "timezone": str(tz_obj.get("id") or "").strip(),
+            "isp": str(conn.get("isp") or conn.get("org") or "").strip(),
+            "asn_type": "",
+            "is_datacenter": None,
+            "is_vpn": None,
+            "is_proxy": None,
+            "is_tor": None,
+            "is_abuser": None,
+            "abuser_score": None,
+            "source": "ipwho.is",
+        }
+        score, label = _score_exit_purity(info)
+        return {**info, "ok": True, "score": score, "label": label, "error": ""}
+    except Exception as exc:
+        errors.append(f"ipwho.is: {type(exc).__name__}")
+
+    raise ApplyError("；".join(errors) or "出口纯净度查询失败")
+
+
+def scan_nodes_purity(
+    nodes: list[Node],
+    *,
+    progress: Callable[[int, int, dict[str, Any]], None] | None = None,
+    timeout: float = 6.0,
+    max_nodes: int = 0,
+) -> list[dict[str, Any]]:
+    """逐个切换节点探测真实出口 IP 纯净度，结束后自动恢复原节点。"""
+    target = list(nodes[:max_nodes]) if max_nodes > 0 else list(nodes)
+    if not target:
+        return []
+    if os.name != "nt" or _dry_forced():
+        results: list[dict[str, Any]] = []
+        for idx, node in enumerate(target):
+            item: dict[str, Any] = {
+                "name": node.name,
+                "ok": True,
+                "dry_run": True,
+                "score": 0,
+                "label": "dry-run（未探测）",
+                "ip": "",
+                "country_code": "",
+                "geo": "",
+                "isp": "",
+                "abuser_score": None,
+                "error": "",
+            }
+            results.append(item)
+            if progress is not None:
+                progress(idx + 1, len(target), item)
+        return results
+
+    controller: ClashController | None = None
+    try:
+        active = ClashController()
+        if active.try_request("GET", "/configs") is not None:
+            active_names = {
+                str(p.get("name")) for p in (active.data.get("proxies") or []) if isinstance(p, dict) and p.get("name")
+            }
+            if any(n.name in active_names for n in target):
+                controller = active
+                matched = [n for n in target if n.name in active_names]
+                if matched:
+                    target = matched
+    except Exception:
+        controller = None
+    if controller is None:
+        controller = ClashController(target[0])
+    try:
+        from .subscription import ensure_core_running, subscription_config_path
+        if controller.path.resolve() == subscription_config_path().resolve():
+            ensure_core_running(controller.path)
+    except Exception as exc:
+        if not controller.try_request("GET", "/configs"):
+            raise ApplyError(f"后台代理核心未就绪：{exc}") from exc
+
+    proxy_url = _detect_local_http_proxy()
+    saved_groups: dict[str, str] = {}
+    results = []
+    try:
+        for idx, node in enumerate(target):
+            try:
+                group = controller.group_for(node.name)["name"]
+            except Exception as exc:
+                item = {
+                    "name": node.name,
+                    "ok": False,
+                    "dry_run": False,
+                    "score": -1,
+                    "label": "未在代理组",
+                    "ip": "",
+                    "country_code": "",
+                    "geo": "",
+                    "isp": "",
+                    "abuser_score": None,
+                    "error": str(exc),
+                }
+                results.append(item)
+                if progress is not None:
+                    progress(idx + 1, len(target), item)
+                continue
+
+            if group not in saved_groups:
+                saved_groups[group] = controller.selected(group)
+
+            if not controller.select(group, node.name):
+                item = {
+                    "name": node.name,
+                    "ok": False,
+                    "dry_run": False,
+                    "score": -1,
+                    "label": "切换失败",
+                    "ip": "",
+                    "country_code": "",
+                    "geo": "",
+                    "isp": "",
+                    "abuser_score": None,
+                    "error": "Clash API 切换未生效",
+                }
+            else:
+                time.sleep(0.25)
+                try:
+                    info = _probe_exit_purity(timeout=timeout, proxy_url=proxy_url)
+                    item = {"name": node.name, "dry_run": False, **info}
+                except Exception as exc:
+                    item = {
+                        "name": node.name,
+                        "ok": False,
+                        "dry_run": False,
+                        "score": -1,
+                        "label": "检测失败",
+                        "ip": "",
+                        "country_code": "",
+                        "geo": "",
+                        "isp": "",
+                        "abuser_score": None,
+                        "error": str(exc),
+                    }
+            results.append(item)
+            if progress is not None:
+                progress(idx + 1, len(target), item)
+    finally:
+        for group, orig in saved_groups.items():
+            if orig:
+                try:
+                    controller.select(group, orig)
+                except Exception:
+                    pass
+
+    results.sort(key=lambda r: (-int(r.get("score", -1)), not bool(r.get("ok"))))
+    return results
 
 
 def sync_timezone_to_exit() -> dict[str, Any]:

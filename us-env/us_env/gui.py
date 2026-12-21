@@ -363,6 +363,10 @@ class Backend:
             if node is None:
                 raise RuntimeError("没有可用节点，请检查本机 VPN 配置或指认配置文件")
             return node
+        if selected_name:
+            for n in _DEMO_NODES:
+                if _attr(n, "name", "") == selected_name:
+                    return n
         return _DEMO_NODES[0]
 
     # -- 应用 / 恢复 / 状态 ------------------------------------------------
@@ -393,6 +397,108 @@ class Backend:
         except Exception as exc:
             self._log(f"[{_stamp()}] 一键纯净隔离失败：{exc}")
             raise RuntimeError(f"一键纯净隔离失败：{exc}") from exc
+
+    def switch_node(self, selected_name: str) -> dict:
+        selected_name = str(selected_name or "").strip()
+        if not selected_name:
+            raise RuntimeError("请先选择一个节点")
+        node = self.best_node(selected_name=selected_name)
+        name = _attr(node, "name", selected_name)
+        if self.mode == "demo":
+            note = f"演示模式：已切换至 {name}（未改动系统）"
+            self._log(f"[{_stamp()}] [演示] 切换节点 -> {name}（未修改系统）")
+            return {"ok": True, "dry_run": True, "node": name, "note": note}
+        if self.mode == "dry-run":
+            note = f"演练模式：已切换至 {name}（未改动系统）"
+            self._log(f"[{_stamp()}] [演练] 切换节点 -> {name}（未修改系统）")
+            return {"ok": True, "dry_run": True, "node": name, "note": note}
+        if not self.apply_mod:
+            raise RuntimeError("当前引擎未加载，无法切换节点")
+        fn = getattr(self.apply_mod, "switch_node_only", None)
+        if not callable(fn):
+            raise RuntimeError("当前引擎不支持单独切换节点")
+        res = fn(node)
+        self._log(f"[{_stamp()}] {res.get('note', f'已切换节点 -> {name}')}")
+        return res
+
+    def measure_speed(self, node_name: str = "") -> dict:
+        target = str(node_name or "").strip()
+        if self.mode == "demo":
+            spd = _DEMO_SPEED.get(target, 120.5)
+            note = f"演示模式：{spd:.1f} Mbps（未访问网络）"
+            self._log(f"[{_stamp()}] [演示] 测当前节点速度 -> {target or '当前节点'}：{spd:.1f} Mbps（未访问网络）")
+            return {"ok": True, "dry_run": True, "node": target, "speed_mbps": spd, "note": note}
+        if self.mode == "dry-run":
+            note = "演练模式：未发起真实测速"
+            self._log(f"[{_stamp()}] [演练] 测当前节点速度：未发起真实测速")
+            return {"ok": True, "dry_run": True, "node": target, "speed_mbps": None, "note": note}
+        if not self.apply_mod:
+            raise RuntimeError("当前引擎未加载，无法测速")
+        fn = getattr(self.apply_mod, "measure_current_speed", None)
+        if not callable(fn):
+            raise RuntimeError("当前引擎不支持测速")
+        res = dict(fn())
+        res["node"] = target
+        self._log(f"[{_stamp()}] {res.get('note', '测速完成')}")
+        return res
+
+    def scan_purity(
+        self,
+        progress: Callable[[int, int, dict], None] | None = None,
+    ) -> list[dict]:
+        if self.mode == "demo":
+            scores = [(96, "96分 原生ISP"), (88, "88分 商业网络"), (72, "72分 机房")]
+            results: list[dict] = []
+            for idx, n in enumerate(_DEMO_NODES):
+                sc, lbl = scores[idx % len(scores)]
+                item = {
+                    "name": n.name, "ok": True, "dry_run": True,
+                    "score": sc, "label": f"{lbl}（演示）",
+                    "ip": "DEMO", "country_code": "US", "geo": "DEMO US",
+                    "isp": "DEMO ISP", "abuser_score": 0.0, "error": "",
+                }
+                results.append(item)
+                if progress is not None:
+                    progress(idx + 1, len(_DEMO_NODES), item)
+            results.sort(key=lambda r: -int(r.get("score", -1)))
+            self._log(f"[{_stamp()}] [演示] 纯净度扫描完成：{len(results)} 个演示节点")
+            return results
+        if self.mode == "dry-run":
+            results = []
+            for idx, n in enumerate(_DEMO_NODES):
+                item = {
+                    "name": n.name, "ok": True, "dry_run": True,
+                    "score": 0, "label": "dry-run（未探测）",
+                    "ip": "", "country_code": "", "geo": "",
+                    "isp": "", "abuser_score": None, "error": "",
+                }
+                results.append(item)
+                if progress is not None:
+                    progress(idx + 1, len(_DEMO_NODES), item)
+            self._log(f"[{_stamp()}] [演练] 纯净度扫描：未发起真实网络探测")
+            return results
+        if not self.apply_mod or not self.nodes_mod:
+            raise RuntimeError("当前引擎未加载，无法扫描纯净度")
+        fn = getattr(self.apply_mod, "scan_nodes_purity", None)
+        if not callable(fn):
+            raise RuntimeError("当前引擎不支持批量纯净度扫描")
+        sources = self.nodes_mod.discover_configs()
+        nodes: list[Any] = []
+        for src in sources:
+            nodes.extend(self.nodes_mod.load_nodes(src) or [])
+        if not nodes:
+            raise RuntimeError("没有可扫描的美国节点")
+        results = fn(nodes, progress=progress)
+        ok_rows = [r for r in results if r.get("ok") and int(r.get("score", -1)) >= 0]
+        if ok_rows:
+            top = ok_rows[0]
+            self._log(
+                f"[{_stamp()}] 纯净度扫描完成：{len(ok_rows)}/{len(results)} 个成功；"
+                f"最干净：{top['name']}（{top['label']}）"
+            )
+        else:
+            self._log(f"[{_stamp()}] 纯净度扫描完成：0/{len(results)} 个成功")
+        return results
 
     def sync_timezone(self) -> dict:
         if self.mode != "real" or not self.apply_mod:
@@ -848,6 +954,11 @@ class App(_TkBase):
         self._busy = False
         self._quitting = False
         self._last_auto_ip = ""
+        self._active_node_name = ""
+        self._cleanest_node_name = ""
+        self._last_node_rows: list[dict] = []
+        self._node_speeds: dict[str, float] = {}
+        self._node_purity: dict[str, dict[str, Any]] = {}
         self._tray = None
         self._instance_srv = None
         self._build()
@@ -1008,11 +1119,12 @@ class App(_TkBase):
         # 节点列表
         mid = ttk.Frame(self, padding=(8, 0))
         mid.pack(fill="both", expand=True)
-        cols = ("name", "region", "latency", "speed", "flag")
+        cols = ("name", "region", "latency", "speed", "purity", "flag")
         self.tree = ttk.Treeview(mid, columns=cols, show="headings", height=8)
         for key, text, width in [
-            ("name", "节点", 220), ("region", "地区", 90),
-            ("latency", "延迟(ms)", 90), ("speed", "速度(Mbps)", 100), ("flag", "标记", 90),
+            ("name", "节点", 210), ("region", "地区", 70),
+            ("latency", "延迟(ms)", 80), ("speed", "速度(Mbps)", 85),
+            ("purity", "纯净度", 145), ("flag", "标记", 110),
         ]:
             self.tree.heading(key, text=text)
             self.tree.column(key, width=width, anchor="w")
@@ -1020,6 +1132,29 @@ class App(_TkBase):
         sb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
+        self.tree.bind("<<TreeviewSelect>>", self._on_tree_select)
+        self.tree.bind("<Double-1>", lambda _e: self.on_switch_node())
+
+        # 节点选择与直接切换栏
+        sel_bar = ttk.Frame(self, padding=(8, 6, 8, 0))
+        sel_bar.pack(fill="x")
+        ttk.Label(sel_bar, text="已选节点：").pack(side="left")
+        self.selected_node_var = tk.StringVar(value="")
+        self.node_combo = ttk.Combobox(
+            sel_bar, textvariable=self.selected_node_var,
+            values=(), width=38, state="readonly",
+        )
+        self.node_combo.pack(side="left", padx=(0, 8))
+        self.node_combo.bind("<<ComboboxSelected>>", self._on_combo_select)
+        self.btn_switch_node = ttk.Button(sel_bar, text="切换节点", command=self.on_switch_node)
+        self.btn_switch_node.pack(side="left", padx=(0, 8))
+        self.btn_speed_test = ttk.Button(sel_bar, text="测当前节点速度", command=self.on_speed_test)
+        self.btn_speed_test.pack(side="left", padx=(0, 8))
+        self.btn_purity_scan = ttk.Button(sel_bar, text="扫描最干净节点", command=self.on_purity_scan)
+        self.btn_purity_scan.pack(side="left", padx=(0, 10))
+        self.active_node_var = tk.StringVar(value="未手动切换")
+        ttk.Label(sel_bar, text="当前节点：").pack(side="left")
+        ttk.Label(sel_bar, textvariable=self.active_node_var, foreground="#0a7d28").pack(side="left")
 
         # 按钮区
         btns = ttk.Frame(self, padding=8)
@@ -1047,6 +1182,7 @@ class App(_TkBase):
         for i, (key, label) in enumerate([
             ("ip", "出口 IP"), ("geo", "归属地"), ("timezone", "时区"),
             ("tun", "TUN"), ("dns_leak", "DNS 泄漏"), ("exit_purity", "节点纯净度"),
+            ("speed", "下载速度"),
         ]):
             ttk.Label(stf, text=label + "：").grid(row=i // 3 * 2, column=(i % 3) * 2, sticky="e")
             var = tk.StringVar(value="—")
@@ -1151,6 +1287,10 @@ class App(_TkBase):
         self.btn_refresh.configure(state=state)
         self.btn_sync_tz.configure(state=state)
         self.btn_sub_update.configure(state=state)
+        self.btn_switch_node.configure(state=state)
+        self.btn_speed_test.configure(state=state)
+        self.btn_purity_scan.configure(state=state)
+        self.node_combo.configure(state="disabled" if busy else "readonly")
         self.btn_home_engage.configure(state=state)
         self.btn_home_disengage.configure(state=state)
         for widget, normal_state in self._v03_controls:
@@ -1191,19 +1331,115 @@ class App(_TkBase):
             msg = (f"当前为{self.backend.mode}模式，“{action}”不会改动系统。\n确定继续演示吗？")
         return messagebox.askokcancel("权限确认", msg, parent=self)
 
+    def _node_flag(self, row: dict) -> str:
+        flag = "★ 最优" if row["best"] else ("可用" if row["ok"] else "不可用")
+        if not row["ok"] and "超时" in row.get("note", ""):
+            flag = "超时"
+        if self._cleanest_node_name and row["name"] == self._cleanest_node_name:
+            flag = "★ 最干净"
+        if self._active_node_name and row["name"] == self._active_node_name:
+            flag = f"● 当前（{flag}）"
+        return flag
+
+    def _on_tree_select(self, _event: Any = None) -> None:
+        sel = self.tree.selection()
+        if not sel:
+            return
+        vals = self.tree.item(sel[0], "values")
+        if vals:
+            self.selected_node_var.set(str(vals[0]))
+
+    def _on_combo_select(self, _event: Any = None) -> None:
+        target = self.selected_node_var.get().strip()
+        if not target:
+            return
+        for iid in self.tree.get_children():
+            vals = self.tree.item(iid, "values")
+            if vals and str(vals[0]) == target:
+                self.tree.selection_set(iid)
+                self.tree.focus(iid)
+                self.tree.see(iid)
+                break
+
+    def _current_selected_node(self) -> str:
+        name = self.selected_node_var.get().strip()
+        if name:
+            return name
+        sel = self.tree.selection()
+        if sel:
+            vals = self.tree.item(sel[0], "values")
+            if vals:
+                return str(vals[0])
+        return ""
+
+    def _update_active_flags(self) -> None:
+        by_name = {r["name"]: r for r in self._last_node_rows}
+        for iid in self.tree.get_children():
+            vals = list(self.tree.item(iid, "values"))
+            if not vals:
+                continue
+            row = by_name.get(str(vals[0]))
+            if row is not None:
+                vals[5] = self._node_flag(row)
+                self.tree.item(iid, values=tuple(vals))
+                tags = []
+                if row["best"]:
+                    tags.append("best")
+                if self._active_node_name and row["name"] == self._active_node_name:
+                    tags.append("active")
+                self.tree.item(iid, tags=tuple(tags))
+
     def _render_nodes(self, rows: list[dict]) -> None:
+        previous = self.selected_node_var.get().strip()
+        self._last_node_rows = [dict(r) for r in rows]
         self.tree.delete(*self.tree.get_children())
+        node_names: list[str] = []
+        best_name = ""
+        target_iid = ""
+        first_iid = ""
         for r in rows:
-            flag = "★ 最优" if r["best"] else ("可用" if r["ok"] else "不可用")
-            if not r["ok"] and "超时" in r.get("note", ""):
-                flag = "超时"
+            node_names.append(r["name"])
+            if r["best"] and not best_name:
+                best_name = r["name"]
+            flag = self._node_flag(r)
+            spd_val = r["speed"]
+            if spd_val is None and r["name"] in self._node_speeds:
+                spd_val = self._node_speeds[r["name"]]
+            purity_info = self._node_purity.get(r["name"])
+            purity_text = str(purity_info.get("label") or "—") if purity_info else "—"
             iid = self.tree.insert("", "end", values=(
                 r["name"], r["region"], self._fmt(r["latency"]),
-                self._fmt(r["speed"]), flag,
+                self._fmt(spd_val), purity_text, flag,
             ))
+            if not first_iid:
+                first_iid = iid
+            tags = []
             if r["best"]:
-                self.tree.item(iid, tags=("best",))
+                tags.append("best")
+            if self._active_node_name and r["name"] == self._active_node_name:
+                tags.append("active")
+            if tags:
+                self.tree.item(iid, tags=tuple(tags))
+            if previous and r["name"] == previous:
+                target_iid = iid
         self.tree.tag_configure("best", foreground="#0a7d28")
+        self.tree.tag_configure("active", background="#e6f4ea")
+        self.node_combo.configure(values=tuple(node_names))
+        if node_names:
+            chosen = previous if previous in node_names else (best_name or node_names[0])
+            self.selected_node_var.set(chosen)
+            if not target_iid:
+                for iid in self.tree.get_children():
+                    vals = self.tree.item(iid, "values")
+                    if vals and str(vals[0]) == chosen:
+                        target_iid = iid
+                        break
+            if target_iid or first_iid:
+                pick = target_iid or first_iid
+                self.tree.selection_set(pick)
+                self.tree.focus(pick)
+        else:
+            self.selected_node_var.set("")
 
     def _safe_refresh(self, initial: bool = False) -> None:
         if self._busy:
@@ -1264,12 +1500,7 @@ class App(_TkBase):
             self._log(f"[{_stamp()}] 没有可用节点：未发现美国节点，请确认 Clash Verge 已安装且订阅里有美国节点")
             return
         self._busy_ui(True)
-        selected_name = ""
-        sel = self.tree.selection()
-        if sel:
-            vals = self.tree.item(sel[0], "values")
-            if vals:
-                selected_name = str(vals[0])
+        selected_name = self._current_selected_node()
         self._log(f"[{_stamp()}] 用户点击：一键纯净隔离（{'已选节点：' + selected_name if selected_name else '自动选优'}）")
         prefer_pure = bool(self.prefer_pure_var.get())
         isolate_browser = bool(self.isolate_browser_var.get())
@@ -1297,6 +1528,141 @@ class App(_TkBase):
             ),
             done,
         )
+
+    def _apply_measured_speed(self, node_name: str, speed_mbps: float | None) -> None:
+        if "speed" in self.status_vars:
+            self.status_vars["speed"].set(f"{speed_mbps:.1f} Mbps" if speed_mbps is not None else "—")
+        if speed_mbps is None or not node_name:
+            return
+        val = float(speed_mbps)
+        self._node_speeds[node_name] = val
+        for row in self._last_node_rows:
+            if row.get("name") == node_name:
+                row["speed"] = val
+        for iid in self.tree.get_children():
+            vals = list(self.tree.item(iid, "values"))
+            if vals and str(vals[0]) == node_name:
+                vals[3] = self._fmt(val)
+                self.tree.item(iid, values=tuple(vals))
+                break
+
+    def on_switch_node(self) -> None:
+        if self._busy:
+            return
+        selected_name = self._current_selected_node()
+        if not selected_name:
+            messagebox.showwarning("提示", "请先在上方列表点击或下拉选择一个节点", parent=self)
+            return
+        self._busy_ui(True)
+        self._log(f"[{_stamp()}] 用户点击：切换节点 -> {selected_name}")
+
+        def done(res: dict) -> None:
+            self._busy_ui(False)
+            active = str(res.get("node") or selected_name)
+            self._active_node_name = active
+            self.active_node_var.set(active)
+            for key in ("ip", "geo", "timezone", "tun", "dns_leak", "exit_purity"):
+                if key in self.status_vars and res.get(key) is not None:
+                    self.status_vars[key].set(self._fmt(res.get(key)))
+            self._apply_measured_speed(active, res.get("speed_mbps"))
+            self._update_active_flags()
+            lines = [f"节点：{active}"]
+            if res.get("ip") is not None:
+                lines.append(f"出口 IP：{self._fmt(res.get('ip'))}")
+            if res.get("geo") is not None:
+                lines.append(f"归属地：{self._fmt(res.get('geo'))}")
+            if res.get("speed_mbps") is not None:
+                lines.append(f"下载速度：{float(res['speed_mbps']):.1f} Mbps")
+            note = str(res.get("note") or "")
+            if note:
+                lines.append("")
+                lines.append(note)
+            messagebox.showinfo("节点切换完成", "\n".join(lines), parent=self)
+
+        self._async(lambda: self.backend.switch_node(selected_name), done)
+
+    def on_speed_test(self) -> None:
+        if self._busy:
+            return
+        target = self._active_node_name or self._current_selected_node()
+        self._busy_ui(True)
+        self._log(f"[{_stamp()}] 用户点击：测当前节点速度（{target or '当前出口'}）")
+
+        def done(res: dict) -> None:
+            self._busy_ui(False)
+            if res.get("ok") and res.get("speed_mbps") is not None:
+                self._apply_measured_speed(str(res.get("node") or target), float(res["speed_mbps"]))
+                messagebox.showinfo("测速完成", str(res.get("note") or "测速完成"), parent=self)
+            else:
+                messagebox.showwarning("测速未取得结果", str(res.get("note") or "测速失败"), parent=self)
+
+        self._async(lambda: self.backend.measure_speed(target), done)
+
+    def _update_purity_cell(self, done_cnt: int, total: int, item: dict[str, Any]) -> None:
+        name = str(item.get("name") or "")
+        if name:
+            self._node_purity[name] = item
+            for iid in self.tree.get_children():
+                vals = list(self.tree.item(iid, "values"))
+                if vals and str(vals[0]) == name:
+                    vals[4] = str(item.get("label") or "—")
+                    self.tree.item(iid, values=tuple(vals))
+                    break
+        self.active_node_var.set(f"扫描中 {done_cnt}/{total}...")
+
+    def on_purity_scan(self) -> None:
+        if self._busy:
+            return
+        self._busy_ui(True)
+        self._log(f"[{_stamp()}] 用户点击：扫描最干净节点（遍历所有美国节点测真实出口 IP 纯净度，扫完自动恢复原节点）")
+        self.active_node_var.set("准备扫描...")
+
+        def progress(done_cnt: int, total: int, item: dict[str, Any]) -> None:
+            snap = dict(item)
+            self._queue.put(lambda: self._update_purity_cell(done_cnt, total, snap))
+
+        def done(results: list[dict[str, Any]]) -> None:
+            self._busy_ui(False)
+            self.active_node_var.set(self._active_node_name or "未手动切换")
+            for item in results:
+                if item.get("name"):
+                    self._node_purity[str(item["name"])] = item
+            best = next((r for r in results if r.get("ok") and int(r.get("score", -1)) >= 0), None)
+            self._cleanest_node_name = str(best["name"]) if best else ""
+            if self._last_node_rows:
+                ordered = sorted(
+                    self._last_node_rows,
+                    key=lambda r: (
+                        -int(self._node_purity.get(r["name"], {}).get("score", -2)),
+                        not bool(r.get("ok")),
+                    ),
+                )
+                if self._cleanest_node_name:
+                    self.selected_node_var.set(self._cleanest_node_name)
+                self._render_nodes(ordered)
+            lines = []
+            for idx, r in enumerate(results[:15], 1):
+                ip = r.get("ip") or "—"
+                geo = r.get("geo") or "—"
+                isp = r.get("isp") or ""
+                ab = r.get("abuser_score")
+                ab_text = f"  abuser={ab}" if ab is not None else ""
+                lines.append(f"{idx}. [{r.get('label', '—')}] {r.get('name', '?')}  |  {ip} ({geo}) {isp}{ab_text}")
+            if len(results) > 15:
+                lines.append(f"… 共 {len(results)} 个节点，完整结果已填入上方表格「纯净度」列并按得分降序排列。")
+            self._show_report(
+                "节点纯净度扫描结果",
+                {
+                    "ok": bool(best),
+                    "total": len(results),
+                    "cleanest": best["name"] if best else "",
+                    "cleanest_label": best.get("label", "") if best else "",
+                    "top_nodes": lines,
+                    "all_results": results,
+                },
+            )
+
+        self._async(lambda: self.backend.scan_purity(progress), done)
 
     def on_sync_timezone(self) -> None:
         if self._busy or not self._confirm_admin("时区跟随节点真实位置"):
